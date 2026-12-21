@@ -9,3 +9,7 @@ data,ticker,evento,selo,preco,da_max_52s,margem_graham,preco_teto_bazin,margem_b
 2026-12-20T23:48-03:00,LREN3,na lista (início),Graham,8.95,-44.2,111.9,11.61,29.7,7.8
 2026-12-20T23:48-03:00,VIVA3,na lista (início),Graham,14.29,-59.9,84.2,11.64,-18.6,4.9
 2026-12-20T23:48-03:00,TIMS3,na lista (início),Bazin,21.46,-24.3,-5.8,29.94,39.5,8.4
+2026-12-21T00:07-03:00,ABCB4,na lista (início),Graham + Bazin,22.93,-23.2,129.0,33.82,47.5,8.9
+2026-12-21T00:07-03:00,BBDC3,na lista (início),Graham,12.91,-35.4,143.0,21.41,65.9,10.0
+2026-12-21T00:07-03:00,BBDC4,na lista (início),Graham,14.2,-37.7,121.4,23.56,65.9,10.0
+2026-12-21T00:07-03:00,TIMS3,na lista (início),Bazin,21.46,-24.3,-5.8,29.94,39.5,8.4
