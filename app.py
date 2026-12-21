@@ -43,6 +43,26 @@ for (const w of [window.parent, window.top]) {{
       m.content = v;
     }}
     d.title = 'Quedas B3';
+    // Esconde o botão "Manage app" do Streamlit Cloud (só aparece para o dono, na página externa).
+    if (!d.getElementById('esconde-manage')) {{
+      const st_ = d.createElement('style'); st_.id = 'esconde-manage';
+      st_.textContent = '[data-testid="manage-app-button"],[class*="manageApp"]{{display:none!important}}';
+      h.appendChild(st_);
+      const some = () => d.querySelectorAll('button, a, div[role="button"]').forEach(b => {{
+        if ((b.innerText || '').trim() === 'Manage app') {{
+          // Sobe no máximo 4 níveis até a caixa fixa do botão, sem nunca pegar um bloco que contenha o app.
+          let el = b;
+          for (let i = 0; i < 4 && w.getComputedStyle(el).position !== 'fixed'; i++) {{
+            const pai = el.parentElement;
+            if (!pai || pai === d.body || pai.querySelector('iframe')) break;
+            el = pai;
+          }}
+          el.style.setProperty('display', 'none', 'important');
+        }}
+      }});
+      some();
+      new w.MutationObserver(some).observe(d.body, {{childList: true, subtree: true}});
+    }}
   }} catch (e) {{}}
 }}
 </script>""", height=0)
