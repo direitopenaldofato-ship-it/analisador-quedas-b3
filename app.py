@@ -8,6 +8,7 @@ import importlib
 
 import analise as a
 import bazin as bz
+import dados_oficiais as do
 import graham as g
 import investidor10 as i10
 import parecer as pc
@@ -15,9 +16,9 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (i10, a, g, bz, pl, pc):
+for _m in (do, i10, a, g, bz, pl, pc):
     importlib.reload(_m)
-VERSAO_DADOS = 5   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
+VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
 from pathlib import Path
 
@@ -189,7 +190,7 @@ def carregar_alertas():
 
 
 @st.cache_data(ttl=86400, show_spinner="Lendo balanços e dividendos (uma vez por dia)…")
-def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
+def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS, oficiais: str = ""):
     return g.baixar_fundamentos(list(tickers))
 
 
@@ -250,14 +251,15 @@ if tab.empty:
     st.stop()
 
 # ---------------- Graham + Bazin ----------------
-fund = fundamentos(tuple(sorted(dados)))
+fund = fundamentos(tuple(sorted(dados)), VERSAO_DADOS, do.versao())   # novos arquivos da CVM/B3 renovam o cache
 tab, aval, avb = pl.combinar(tab, dados, fund, taxa_rf, receita_min, dy_min)
 
-# De onde vieram os dados (o Investidor10 só entra quando o Yahoo falha).
+# De onde vieram os dados: CVM (balanços), B3 (proventos), Yahoo (cotações, LPA, VPA) e Investidor10 (reserva).
 _fp = a.fontes(dados)
 _ff: dict[str, int] = {}
 for _v in fund.values():
-    _ff[_v.get("fonte", "Yahoo")] = _ff.get(_v.get("fonte", "Yahoo"), 0) + 1
+    for _f in _v.get("fontes") or [_v.get("fonte", "Yahoo")]:
+        _ff[_f] = _ff.get(_f, 0) + 1
 _NOMES = {"lucros": "lucros anuais", "lpa": "LPA", "vpa": "VPA", "receita": "receita", "liquidez_info": "liquidez",
           "ac": "balanço", "pc": "balanço", "dlp": "balanço", "pt": "balanço", "pl": "balanço",
           "div_datas": "dividendos", "div_ano": "dividendos", "anos_div": "dividendos"}
@@ -342,7 +344,7 @@ def analise_individual(tk: str, k: str = ""):
         st.markdown("\n".join(f"- {x}" for x in pr["gatilhos"]))
         if pr["simulacao"]:
             st.markdown(pr["simulacao"])
-    st.caption("Parecer automático a partir dos critérios dos livros e dos dados do Yahoo/Investidor10. "
+    st.caption("Parecer automático a partir dos critérios dos livros e dos dados da CVM, da B3 e do Yahoo. "
                "Não é recomendação: confira os balanços e as notícias da empresa.")
     st.divider()
     df = dados[tk]
@@ -382,8 +384,13 @@ def analise_individual(tk: str, k: str = ""):
     with c2:
         st.markdown("**Investidor empreendedor (cap. 15)**")
         st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_empreendedor"]))
-    st.caption("➖ = sem dados ou não se aplica. O Yahoo fornece só ~4 anos de balanços; Graham pedia 10 anos "
-               "de lucros e 20 de dividendos (contados aqui desde 2005, quando há histórico).")
+    _fv = fund.get(tk, {})
+    _anos = _fv.get("anos_lucros") or []
+    st.caption("➖ = sem dados ou não se aplica. Graham pedia 10 anos de lucros e 20 de dividendos "
+               "(contados aqui desde 2005, quando há histórico)."
+               + (f" Lucros de {_anos[0]} a {_anos[-1]} da CVM" if _anos else "")
+               + (f"; balanço de {pd.Timestamp(_fv['balanco_ref']):%d/%m/%Y}" if _fv.get("balanco_ref") else "")
+               + f". Fontes desta ação: {_fv.get('fonte', 'Yahoo')}.")
 
     # ---- Bazin ----
     bv = avb[tk]
@@ -586,7 +593,7 @@ with aba_comprar:
             "claramente melhor ou quando a empresa deixar de passar nos critérios.\n"
             "- **Os dois:** nunca venda só porque o preço caiu. Queda com a empresa sã é o Sr. Mercado deprimido, "
             "e é hora de comprar, não de vender.")
-    st.caption("Resultado de critérios mecânicos sobre dados do Yahoo Finance, que podem ter erros. Não é "
+    st.caption("Resultado de critérios mecânicos sobre dados da CVM, da B3 e do Yahoo Finance, que podem ter erros. Não é "
                "recomendação de investimento: confira os balanços e os fatos relevantes antes de comprar.")
 
 with aba_graham:
@@ -997,9 +1004,11 @@ O app mantém esses indicadores só como contexto.
 - Bazin não define “endividamento excessivo” com um número; o app usa dívida de longo prazo maior que o
   patrimônio como alerta. Bancos ficam fora desse teste.
 - O yield de cada ano usa o preço médio daquele ano; dividendos extraordinários podem inflar a média.
-- O Yahoo Finance traz só ~4 anos de demonstrações; os critérios 3 e 5 usam esse período.
-- Algumas empresas publicam balanços em dólar no Yahoo; por isso o app usa apenas razões dos balanços e
-  tira LPA e VPA em reais da cotação.
+- Lucros de 10 anos, receita e balanço vêm das demonstrações entregues à **CVM** (DFP e ITR), em reais.
+  Os proventos dos últimos meses vêm da **B3**, com a data com e o valor de cada classe de ação; como a B3
+  mostra só cerca de um ano, os anos anteriores vêm do Yahoo. LPA, VPA e cotações vêm do Yahoo, e o
+  Investidor10 cobre o que faltar.
+- O lucro usado é o atribuído aos sócios da controladora; o patrimônio é o consolidado.
 - Bancos e seguradoras não têm ativo/passivo circulante; o critério 2 não se aplica a eles.
 - Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
 """)

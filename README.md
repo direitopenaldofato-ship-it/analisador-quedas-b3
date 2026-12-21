@@ -62,9 +62,20 @@ Para receber os avisos: instale o app **ntfy** na App Store, toque em **+** e as
 
 ## Fontes de dados
 
-O app usa o **Yahoo Finance** como fonte principal. Quando o Yahoo limita o acesso ou deixa dados faltando, o
-**Investidor10** (`investidor10.py`) completa o que faltou:
-- cotações diárias de 5 anos (abertura, máxima, mínima, fechamento e volume, sem ajuste por proventos);
-- LPA, VPA, liquidez corrente, receita e lucro anuais de até 10 anos, balanço e histórico de dividendos.
+| Dado | Fonte principal | Reserva |
+|---|---|---|
+| Lucros anuais (10 anos), receita e balanço | **CVM** — demonstrações DFP e ITR ([dados.cvm.gov.br](https://dados.cvm.gov.br)) | Yahoo, Investidor10 |
+| Proventos dos últimos ~12 meses (data com e valor por ação) | **B3** — página de proventos de cada empresa | Yahoo, Investidor10 |
+| Dividendos dos anos anteriores | Yahoo Finance | Investidor10 |
+| Cotações, LPA e VPA | Yahoo Finance | Investidor10 |
 
-O menu lateral mostra de qual fonte vieram os dados. Quando a reserva é usada, um aviso no topo do app diz quais dados foram completados.
+Os dados da CVM e da B3 são baixados todo dia às 6h37 (Brasília) pelo workflow `.github/workflows/dados.yml`,
+que roda `atualizar_dados.py` e salva `data/cvm_fundamentos.json` e `data/proventos_b3.json` no repositório.
+O app e os alertas só leem esses arquivos, então ficam rápidos e não dependem de a CVM ou a B3 estarem no ar.
+Como a B3 mostra só cerca de um ano de proventos, o arquivo vai acumulando o histórico a cada execução.
+
+Detalhes: o lucro é o atribuído aos sócios da controladora (consolidado; individual quando a empresa não
+publica consolidado); a dívida de longo prazo é a conta "Empréstimos e Financiamentos" do passivo não
+circulante; restituições de capital não contam como provento.
+
+O menu lateral mostra quantas ações usaram cada fonte, e a análise individual diz as fontes de cada ação.

@@ -7,11 +7,12 @@ Referências aos capítulos do livro:
             capital de giro ("net-nets").
   cap. 20 – a margem de segurança como conceito central.
 
-Limitações dos dados do Yahoo Finance (ditas também na tela do app):
-  * Demonstrações anuais cobrem só ~4 anos (Graham pedia 10).
-  * Algumas empresas (ex.: Petrobras) têm as demonstrações em dólar e o preço em real.
-    Por isso só usamos RAZÕES das demonstrações (que não dependem da moeda) e tiramos
-    LPA e VPA em reais do resumo da cotação.
+Fontes dos fundamentos:
+  * CVM (data/cvm_fundamentos.json): 10 anos de lucros, receita e o balanço mais recente,
+    em reais, direto das demonstrações entregues pelas companhias.
+  * B3 (data/proventos_b3.json): proventos dos últimos meses, com data com e valor por ação.
+  * Yahoo Finance: LPA, VPA, liquidez e o histórico longo de dividendos; também cobre
+    o que faltar na CVM. Investidor10: reserva quando o Yahoo falha.
 """
 from __future__ import annotations
 
@@ -75,7 +76,18 @@ def _um(ticker: str) -> dict:
     except Exception:
         out["anos_div"], out["div_ano"], out["div_datas"] = [], {}, []
         div_falhou = True
-    out["fonte"] = "Yahoo"
+    fontes = ["Yahoo"] if info or out["lucros"] or not div_falhou else []
+
+    # Fontes oficiais (arquivos em data/, atualizados todo dia pelo GitHub Actions):
+    # CVM para lucros, receita e balanço; B3 para os proventos recentes.
+    try:
+        import dados_oficiais as do
+        c = do.cvm(ticker)
+    except Exception:
+        do, c = None, {}
+    if c:
+        out.update(c)
+        fontes.append("CVM")
 
     # Reserva: se o Yahoo limitou o acesso ou deixou dados essenciais faltando, completa com o Investidor10.
     if not info or _vazio(out["lpa"]) or _vazio(out["vpa"]) or not out["lucros"] or div_falhou:
@@ -91,7 +103,23 @@ def _um(ticker: str) -> dict:
             out[k] = extra[k]
         out["complementos"] = sorted(set(usados))
         if usados:
-            out["fonte"] = "Investidor10" if not info else "Yahoo + Investidor10"
+            fontes.append("Investidor10")
+
+    if do is not None:
+        try:
+            datas, usou_b3 = do.mesclar_proventos(list(out.get("div_datas") or []), ticker)
+        except Exception:
+            usou_b3 = False
+        if usou_b3:
+            out["div_datas"] = datas
+            out["anos_div"] = sorted({int(d[:4]) for d, _ in datas})
+            div_ano: dict[int, float] = {}
+            for d, v in datas:
+                div_ano[int(d[:4])] = div_ano.get(int(d[:4]), 0.0) + v
+            out["div_ano"] = div_ano
+            fontes.append("B3")
+    out["fontes"] = fontes
+    out["fonte"] = " + ".join(fontes) or "—"
     return out
 
 
@@ -158,7 +186,16 @@ def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: floa
     anos_div = anos_seguidos_dividendos(f.get("anos_div", []))
     paga_div = anos_div >= 1
     sem_prejuizo = bool(lucros) and all(x > 0 for x in lucros)
-    cresc = (lucros[-1] / lucros[0] - 1) * 100 if len(lucros) >= 2 and lucros[0] > 0 else np.nan
+    sem_prejuizo_5 = bool(lucros) and all(x > 0 for x in lucros[-5:])        # cap. 15: últimos 5 anos
+    # Cap. 14: crescimento de pelo menos 1/3 em 10 anos, comparando médias de 3 anos no início e no fim.
+    if len(lucros) >= 6:
+        ini, fim_ = float(np.mean(lucros[:3])), float(np.mean(lucros[-3:]))
+        cresc_txt = "média de 3 anos, início × fim"
+    else:
+        ini, fim_ = (lucros[0], lucros[-1]) if len(lucros) >= 2 else (np.nan, np.nan)
+        cresc_txt = "primeiro × último ano"
+    cresc = (fim_ / ini - 1) * 100 if pd.notna(ini) and ini > 0 else np.nan
+    cresc_simples = (lucros[-1] / lucros[0] - 1) * 100 if len(lucros) >= 2 and lucros[0] > 0 else np.nan
     receita = f.get("receita") or np.nan
 
     def ok(cond):
@@ -183,7 +220,7 @@ def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: floa
          else f"houve prejuízo nos {len(lucros)} anos disponíveis" if lucros else "sem dados"),
         ("4. Histórico de dividendos", ok(anos_div >= 20), f"{anos_div} anos seguidos (mín. 20)"),
         ("5. Crescimento dos lucros", ok(pd.notna(cresc) and cresc >= 100 / 3) if pd.notna(cresc) else None,
-         f"{cresc:+.0f}% em {len(lucros) - 1} anos (Graham: +33% em 10)" if pd.notna(cresc) else "sem dados"),
+         f"{cresc:+.0f}% em {len(lucros)} anos, {cresc_txt} (Graham: +33% em 10)" if pd.notna(cresc) else "sem dados"),
         ("6. P/L moderado", ok(pd.notna(pl3) and pl3 <= 15),
          f"P/L sobre lucro médio de 3 anos = {pl3:.1f} (máx. 15)" if pd.notna(pl3) else "sem lucro"),
         ("7. Preço/patrimônio moderado",
@@ -206,10 +243,12 @@ def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: floa
         ("Condição financeira", ok(cond_fin_e) if cond_fin_e is not None else None,
          "liquidez ≥ 1,5 e dívida LP ≤ 110% do capital de giro" if not (fin or conc)
          else "não se aplica" if fin else "dívida LP ≤ 2× patrimônio"),
-        ("Sem prejuízo recente", ok(sem_prejuizo) if lucros else None, f"{len(lucros)} anos disponíveis"),
+        ("Sem prejuízo recente", ok(sem_prejuizo_5) if lucros else None,
+         f"últimos {min(len(lucros), 5)} anos (Graham: 5)"),
         ("Paga dividendos", ok(paga_div), "algum dividendo atual"),
-        ("Lucro maior que no início do período", ok(pd.notna(cresc) and cresc > 0) if pd.notna(cresc) else None,
-         f"{cresc:+.0f}%" if pd.notna(cresc) else "sem dados"),
+        ("Lucro maior que no início do período",
+         ok(pd.notna(cresc_simples) and cresc_simples > 0) if pd.notna(cresc_simples) else None,
+         f"{cresc_simples:+.0f}% em {len(lucros)} anos" if pd.notna(cresc_simples) else "sem dados"),
         ("Preço ≤ 120% do patrimônio", ok(pd.notna(pvpa) and pvpa <= 1.2),
          f"P/VPA {pvpa:.2f}" if pd.notna(pvpa) else "sem dados"),
     ]
