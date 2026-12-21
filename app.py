@@ -10,11 +10,12 @@ import analise as a
 import bazin as bz
 import graham as g
 import investidor10 as i10
+import parecer as pc
 import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (i10, a, g, bz, pl):
+for _m in (i10, a, g, bz, pl, pc):
     importlib.reload(_m)
 VERSAO_DADOS = 5   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -304,6 +305,10 @@ if so_abaixo_mm200:
 if so_graham:
     f = f[f["Aprovada"]]
 
+def l_preco(tk: str) -> float:
+    return float(tab.set_index("Ticker").loc[tk, "Preço (R$)"])
+
+
 def nome_empresa(tk: str) -> str:
     return a.NOMES.get(tk) or (fund.get(tk) or {}).get("nome") or ""
 
@@ -314,6 +319,32 @@ def analise_individual(tk: str, k: str = ""):
     setor = tab.set_index("Ticker").loc[tk, "Setor"]
     st.markdown(f"### {tk}" + (f" · {nome}" if nome else ""))
     st.caption(setor)
+
+    # ---- Parecer escrito: Graham + Bazin ----
+    pr = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
+    caixa = {"otimo": st.success, "bom": st.success, "atencao": st.warning, "ruim": st.error, "neutro": st.info}
+    icone = {"otimo": "🟢", "bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
+    caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
+    if pr["comprar_ate"]:
+        cartoes([("Comprar até", f"R$ {pr['comprar_ate'][1]:.2f}", pr["comprar_ate"][0], None),
+                 ("Folga", f"{(pr['comprar_ate'][1] / l_preco(tk) - 1) * 100:+.0f}%", "até o limite de compra",
+                  sinal(pr["comprar_ate"][1] - l_preco(tk)))])
+    with st.expander("📘 O que Graham diria", expanded=True):
+        st.markdown("\n".join(f"- {x}" for x in pr["graham"]))
+    with st.expander("📗 O que Bazin diria", expanded=True):
+        st.markdown("\n".join(f"- {x}" for x in pr["bazin"]))
+    with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção"):
+        if pr["fortes"]:
+            st.markdown("**Pontos fortes**\n" + "\n".join(f"- ✅ {x}" for x in pr["fortes"]))
+        if pr["atencao"]:
+            st.markdown("**Pontos de atenção**\n" + "\n".join(f"- ⚠️ {x}" for x in pr["atencao"]))
+    with st.expander("🔔 Quando reavaliar"):
+        st.markdown("\n".join(f"- {x}" for x in pr["gatilhos"]))
+        if pr["simulacao"]:
+            st.markdown(pr["simulacao"])
+    st.caption("Parecer automático a partir dos critérios dos livros e dos dados do Yahoo/Investidor10. "
+               "Não é recomendação: confira os balanços e as notícias da empresa.")
+    st.divider()
     df = dados[tk]
     l = tab.set_index("Ticker").loc[tk]
 
