@@ -454,17 +454,23 @@ with aba_graham:
                "de Graham: essas ações não aparecem no gráfico.")
 
     st.subheader("Oportunidades, pela ótica de Graham e Bazin")
+    n_ap = int(f["Aprovada"].sum())
+    ver_todas = st.toggle("Mostrar também as reprovadas", value=False, key="ver_reprovadas",
+                          help="Por padrão a lista mostra só as ações aprovadas por Graham, por Bazin ou pelos dois.")
+    st.caption(f"{n_ap} aprovadas por Graham ou Bazin" + (", seguidas das reprovadas." if ver_todas else
+                                                       ". Ligue a chave acima para ver as demais."))
     ordem = {c: i for i, c in enumerate(CORES)}
-    lista = f.assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
+    lista = (f if ver_todas else f[f["Aprovada"]]).assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
                                                                                 ascending=[True, False])
     lista = lista.assign(_s=lista["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1}).fillna(2)
                          ).sort_values(["_s", "_o", "Margem de Graham %"], ascending=[True, True, False])
-    gc = (["Ticker", "Margem de Graham %", "Graham", "Bazin"] if CELULAR else
-          ["Ticker", "Setor", "Selo", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
+    lista["Aprovada por"] = lista["Selo"].replace("", "—")
+    gc = (["Ticker", "Aprovada por", "Margem de Graham %", "Graham", "Bazin"] if CELULAR else
+          ["Ticker", "Setor", "Aprovada por", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
            "Preço teto Bazin (R$)", "Margem Bazin %", "DY médio 3a %", "P/L médio 3a", "P/VPA",
            "Rendimento dos lucros %", "Prêmio sobre renda fixa %", "Anos seguidos de dividendos",
            "Critérios defensivos", "Classificação de Graham", "Classificação Bazin", "Sr. Mercado"])
-    st.dataframe(lista[gc], hide_index=True, width="stretch", height=480,
+    st.dataframe(lista[gc], hide_index=True, width="stretch", height=min(480, 38 + 35 * max(len(lista), 1)),
                  column_config={
                      "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
                      "Nº de Graham (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
