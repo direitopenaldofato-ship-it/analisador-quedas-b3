@@ -81,6 +81,8 @@ def pagina(ticker: str) -> dict:
     out["ticker_id"] = m.group(1) if m else None
     m = re.search(r"companyId\s*=\s*'?(\d+)", s)
     out["company_id"] = m.group(1) if m else None
+    m = re.search(r"<title>\s*([^<]+?)\s*</title>", s)
+    out["nome"] = html.unescape(m.group(1)).split(" - ")[1].strip() if m and " - " in m.group(1) else None
     out["indicadores"] = {html.unescape(k): _float(v) for k, v in
                           re.findall(r'data-indicator="([^"]+)"\s+data-current-value="([^"]*)"', s)}
     divs = []
@@ -130,7 +132,7 @@ def fundamentos(ticker: str) -> dict:
     if not p:
         return {}
     ind = p.get("indicadores", {})
-    out: dict = {"lpa": ind.get("LPA"), "vpa": ind.get("VPA"), "liquidez_info": ind.get("Liquidez Corrente")}
+    out: dict = {"nome": p.get("nome"), "lpa": ind.get("LPA"), "vpa": ind.get("VPA"), "liquidez_info": ind.get("Liquidez Corrente")}
 
     cid = p.get("company_id")
     if cid:

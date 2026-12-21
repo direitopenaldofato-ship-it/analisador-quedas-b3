@@ -32,6 +32,29 @@ SETORES: dict[str, list[str]] = {
 SETOR_DE = {t: s for s, ts in SETORES.items() for t in ts}
 TICKERS_PADRAO = list(SETOR_DE)
 
+# Nome de cada empresa (sem depender de internet). Tickers extras usam o nome vindo do Yahoo/Investidor10.
+NOMES: dict[str, str] = {
+    "ITUB4": "Itaú Unibanco", "BBDC4": "Bradesco", "BBDC3": "Bradesco", "BBAS3": "Banco do Brasil",
+    "SANB11": "Santander Brasil", "BPAC11": "BTG Pactual", "ABCB4": "Banco ABC Brasil", "ITSA4": "Itaúsa",
+    "B3SA3": "B3", "BBSE3": "BB Seguridade", "CXSE3": "Caixa Seguridade", "PSSA3": "Porto Seguro",
+    "IRBR3": "IRB Re", "PETR4": "Petrobras", "PETR3": "Petrobras", "PRIO3": "PRIO", "BRAV3": "Brava Energia",
+    "RECV3": "PetroRecôncavo", "CSAN3": "Cosan", "UGPA3": "Ultrapar", "VBBR3": "Vibra Energia",
+    "RAIZ4": "Raízen", "VALE3": "Vale", "CMIN3": "CSN Mineração", "BRAP4": "Bradespar", "GGBR4": "Gerdau",
+    "GOAU4": "Metalúrgica Gerdau", "CSNA3": "CSN (Siderúrgica Nacional)", "USIM5": "Usiminas",
+    "EQTL3": "Equatorial", "CMIG4": "Cemig", "EGIE3": "Engie Brasil", "ENGI11": "Energisa", "TAEE11": "Taesa",
+    "CPFE3": "CPFL Energia", "ENEV3": "Eneva", "ISAE4": "ISA Energia (antiga Transmissão Paulista)",
+    "SBSP3": "Sabesp", "SAPR11": "Sanepar", "CSMG3": "Copasa", "MGLU3": "Magazine Luiza",
+    "LREN3": "Lojas Renner", "AZZA3": "Azzas 2154 (Arezzo e Soma)", "ASAI3": "Assaí Atacadista",
+    "PCAR3": "GPA (Pão de Açúcar)", "VIVA3": "Vivara", "NATU3": "Natura", "ABEV3": "Ambev", "CVCB3": "CVC",
+    "SMFT3": "Smart Fit", "BEEF3": "Minerva", "MBRF3": "MBRF (Marfrig e BRF)", "SLCE3": "SLC Agrícola",
+    "SMTO3": "São Martinho", "RDOR3": "Rede D'Or", "HAPV3": "Hapvida", "FLRY3": "Fleury",
+    "RADL3": "Raia Drogasil", "HYPE3": "Hypera", "CYRE3": "Cyrela", "MRVE3": "MRV", "DIRR3": "Direcional",
+    "MULT3": "Multiplan", "IGTI11": "Iguatemi", "ALOS3": "Allos", "RAIL3": "Rumo", "MOTV3": "Motiva (antiga CCR)",
+    "RENT3": "Localiza", "VAMO3": "Vamos", "POMO4": "Marcopolo", "SUZB3": "Suzano", "KLBN11": "Klabin",
+    "BRKM5": "Braskem", "TOTS3": "Totvs", "VIVT3": "Vivo (Telefônica Brasil)", "TIMS3": "TIM",
+    "COGN3": "Cogna", "YDUQ3": "Yduqs", "WEGE3": "WEG",
+}
+
 # Os 5 setores do BESST: Bancos, Energia elétrica, Saneamento, Seguros e Telecomunicações.
 BESST: dict[str, dict] = {
     "Bancos": {"desc": "serviços financeiros e crédito com demanda recorrente.",

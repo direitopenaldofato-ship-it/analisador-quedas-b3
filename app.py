@@ -304,8 +304,16 @@ if so_abaixo_mm200:
 if so_graham:
     f = f[f["Aprovada"]]
 
+def nome_empresa(tk: str) -> str:
+    return a.NOMES.get(tk) or (fund.get(tk) or {}).get("nome") or ""
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
+    nome = nome_empresa(tk)
+    setor = tab.set_index("Ticker").loc[tk, "Setor"]
+    st.markdown(f"### {tk}" + (f" · {nome}" if nome else ""))
+    st.caption(setor)
     df = dados[tk]
     l = tab.set_index("Ticker").loc[tk]
 
@@ -420,7 +428,6 @@ def analise_individual(tk: str, k: str = ""):
 
 @st.dialog("Análise individual", width="large")
 def abrir_analise(tk: str):
-    st.markdown(f"### {tk}")
     analise_individual(tk, "_dlg")
 
 
@@ -882,7 +889,8 @@ with aba_setor:
 
 with aba_detalhe:
     opcoes = list(f["Ticker"]) or list(tab["Ticker"])
-    tk = st.selectbox("Ação", opcoes)
+    tk = st.selectbox("Ação", opcoes,
+                      format_func=lambda t_: f"{t_} · {nome_empresa(t_)}" if nome_empresa(t_) else t_)
     analise_individual(tk)
 
 with aba_licoes:

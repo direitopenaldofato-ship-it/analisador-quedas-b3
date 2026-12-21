@@ -43,6 +43,7 @@ def _um(ticker: str) -> dict:
         info = t.info or {}
     except Exception:
         info = {}
+    out["nome"] = info.get("longName") or info.get("shortName")
     out["lpa"] = info.get("trailingEps")
     out["vpa"] = info.get("bookValue")
     out["receita"] = info.get("totalRevenue")
