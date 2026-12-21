@@ -602,7 +602,7 @@ with aba_graham:
     st.caption(f"{n_ap} aprovadas por Graham ou Bazin" + (", seguidas das reprovadas." if ver_todas else
                                                        ". Ligue a chave acima para ver as demais.")
                + (" Colunas Graham e Bazin: quanto o preço pode subir até o nº de Graham e até o preço teto."
-                  if CELULAR else "") + " Toque numa linha para abrir a análise da ação.")
+                  if CELULAR else "") + " Toque numa ação da tabela para abrir a análise.")
     ordem = {c: i for i, c in enumerate(CORES)}
     lista = (f if ver_todas else f[f["Aprovada"]]).assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
                                                                                 ascending=[True, False])
@@ -614,7 +614,7 @@ with aba_graham:
            "Preço teto Bazin (R$)", "Margem Bazin %", "DY médio 3a %", "P/L médio 3a", "P/VPA",
            "Rendimento dos lucros %", "Prêmio sobre renda fixa %", "Anos seguidos de dividendos",
            "Critérios defensivos", "Classificação de Graham", "Classificação Bazin", "Sr. Mercado"])
-    ev_op = st.dataframe(lista[gc], hide_index=True, on_select="rerun", selection_mode="single-row", key=f"tab_oport_{ver_todas}",
+    ev_op = st.dataframe(lista[gc], hide_index=True, on_select="rerun", selection_mode="single-cell", key=f"tab_oport_{ver_todas}",
                          width="stretch", height=min(480, 38 + 35 * max(len(lista), 1)),
                  column_config={
                      "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
@@ -637,8 +637,8 @@ with aba_graham:
                      "DY médio 3a %": st.column_config.NumberColumn("Dividend yield", format="%.1f%%"),
                  })
     # Toque numa linha: abre a análise individual (só quando a seleção muda, para não reabrir a cada ação).
-    _sel = ev_op.selection.rows if ev_op else []
-    _tk_sel = lista[gc].iloc[_sel[0]]["Ticker"] if _sel else None
+    _sel = list(getattr(ev_op.selection, "cells", []) or []) if ev_op else []
+    _tk_sel = lista[gc].iloc[int(_sel[0][0])]["Ticker"] if _sel else None
     if _tk_sel and _tk_sel != st.session_state.get("ult_oport"):
         st.session_state["ult_oport"] = _tk_sel
         abrir_analise(_tk_sel)
