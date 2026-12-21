@@ -88,6 +88,7 @@ def _um(ticker: str) -> dict:
             usados += [k for k in ("anos_div", "div_ano", "div_datas") if k not in usados]
         for k in usados:
             out[k] = extra[k]
+        out["complementos"] = sorted(set(usados))
         if usados:
             out["fonte"] = "Investidor10" if not info else "Yahoo + Investidor10"
     return out

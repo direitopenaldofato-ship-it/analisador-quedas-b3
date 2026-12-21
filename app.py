@@ -16,7 +16,7 @@ import pipeline as pl
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
 for _m in (i10, a, g, bz, pl):
     importlib.reload(_m)
-VERSAO_DADOS = 4   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
+VERSAO_DADOS = 5   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
 from pathlib import Path
 
@@ -217,6 +217,14 @@ _fp = a.fontes(dados)
 _ff: dict[str, int] = {}
 for _v in fund.values():
     _ff[_v.get("fonte", "Yahoo")] = _ff.get(_v.get("fonte", "Yahoo"), 0) + 1
+_NOMES = {"lucros": "lucros anuais", "lpa": "LPA", "vpa": "VPA", "receita": "receita", "liquidez_info": "liquidez",
+          "ac": "balanço", "pc": "balanço", "dlp": "balanço", "pt": "balanço", "pl": "balanço",
+          "div_datas": "dividendos", "div_ano": "dividendos", "anos_div": "dividendos"}
+_cont: dict[str, int] = {}
+for _v in fund.values():
+    for _c in {_NOMES.get(c_, c_) for c_ in _v.get("complementos", [])}:
+        _cont[_c] = _cont.get(_c, 0) + 1
+_campos = ", ".join(f"{c_} ({n_})" for c_, n_ in sorted(_cont.items(), key=lambda x: -x[1]))
 _reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Investidor10" in k_)
 st.sidebar.caption(
     "Fontes · cotações: " + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
@@ -224,7 +232,7 @@ st.sidebar.caption(
 if _reserva:
     st.caption(f"ℹ️ O Yahoo Finance limitou ou falhou em parte dos dados; o Investidor10 completou "
                f"{_fp.get('Investidor10', 0)} cotações e {sum(n_ for k_, n_ in _ff.items() if 'Investidor10' in k_)} "
-               "fundamentos.")
+               "fundamentos." + (f" Dados completados: {_campos}." if _campos else ""))
 
 faltando = sorted(set(universo) - set(dados))
 if faltando:
