@@ -218,14 +218,103 @@ if so_abaixo_mm200:
 if so_graham:
     f = f[f["Aprovada"]]
 
-aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
-    ["Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
+aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
+    ["Para comprar", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
          "Sem margem de segurança": "#9aa4b2", "Especulação: sem lucro": "#c23b3b",
          "Dados inconsistentes no Yahoo": "#d0d4da"}
+
+with aba_comprar:
+    ind = pl.indicadas(tab)
+    escopo = "dos 5 setores do BESST" if so_besst else "do universo escolhido no menu"
+    st.markdown(
+        f"Ações {escopo} que **O Investidor Inteligente** e **Faça Fortuna com Ações** indicam comprar hoje. "
+        "Cada uma passa nos critérios de pelo menos um dos livros **e** ainda está abaixo do preço máximo de "
+        "compra: o número de Graham, o preço teto de Bazin ou o menor dos dois quando ambos aprovam.")
+    if ind.empty:
+        st.info("Nenhuma ação passa hoje. Graham e Bazin concordam: quando nada está barato, fique na renda fixa "
+                "e espere o Sr. Mercado ficar deprimido.")
+    else:
+        dois = int((ind["Nível"] == "Os dois livros aprovam").sum())
+        cartoes([("Indicadas", f"{len(ind)}", f"de {len(tab)} analisadas", None),
+                 ("Os dois livros aprovam", f"{dois}", "Graham + Bazin", "verde" if dois else None),
+                 ("Em promoção", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None),
+                 ("Dividend yield médio", f"{ind['DY médio 3a %'].mean():.1f}%", "média de 3 anos", None)])
+        from html import escape as esc
+        def nf2(v, fmt_, pre="", suf=""):
+            return "—" if pd.isna(v) else f"{pre}{v:{fmt_}}{suf}"
+        def card(r):
+            nivel = ('<span class="sl">Graham + Bazin</span>' if r["Nível"] == "Os dois livros aprovam"
+                     else f'<span class="sl um">{esc(r["Selo"])}</span>')
+            promo = '<span class="sl nv">Em promoção</span>' if r["Em promoção"] else ""
+            dados_ = [("Preço", nf2(r["Preço (R$)"], ".2f", "R$ ")),
+                      ("Comprar até", nf2(r["Comprar até (R$)"], ".2f", "R$ ")),
+                      ("Folga", nf2(r["Folga %"], "+.0f", suf="%")),
+                      ("Dividend yield", nf2(r["DY médio 3a %"], ".1f", suf="%"))]
+            cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
+            mot = "".join(f"<li>{esc(x)}</li>" for x in r["Motivos"])
+            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{nivel}{promo}'
+                    f'<span class="cr">{esc(r["Setor"])}</span></div><div class="dg">{cel}</div>'
+                    f'<ul class="mt">{mot}</ul></div>')
+        st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
+                    'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
+                    '.dg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}'
+                    '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
+                    '.um{background:#59b36b}.nv{background:#d07a00}'
+                    '.mt{margin:8px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.85}'
+                    '@media(max-width:640px){.dg{grid-template-columns:1fr 1fr}}</style>'
+                    + "".join(card(r) for _, r in ind.iterrows()), unsafe_allow_html=True)
+        st.caption("**Comprar até** é o preço máximo que ainda respeita a margem de segurança. **Folga** é quanto "
+                   "o preço pode subir até lá. **Em promoção** = caiu 20% ou mais desde a máxima, ou tem "
+                   "pontuação de queda ≥ 50.")
+
+        st.subheader("Carteira sugerida em cotas iguais")
+        st.caption("Graham (cap. 5) pede de 10 a 30 ações; Bazin divide o dinheiro em partes iguais entre as "
+                   "aprovadas. A carteira usa as primeiras da lista acima.")
+        valor_c = st.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_comprar")
+        qtd = st.slider("Quantas ações", 1, len(ind), min(len(ind), 30), key="qtd_comprar") if len(ind) > 1 else 1
+        cart_ = ind.head(qtd)
+        cota_ = valor_c / len(cart_)
+        cc = cart_[["Ticker", "Preço (R$)", "Comprar até (R$)", "Dividendo médio 3a (R$)"]].copy()
+        cc["Ações"] = (cota_ // cc["Preço (R$)"]).astype(int)
+        cc["Investido (R$)"] = cc["Ações"] * cc["Preço (R$)"]
+        cc["Dividendos/ano (R$)"] = cc["Ações"] * cc["Dividendo médio 3a (R$)"].fillna(0)
+        ti, td = cc["Investido (R$)"].sum(), cc["Dividendos/ano (R$)"].sum()
+        cartoes([("Ações", f"{len(cc)}", f"R$ {cota_:,.0f} em cada".replace(",", "."), None),
+                 ("Investido", f"R$ {ti:,.0f}".replace(",", "."), "ações inteiras", None),
+                 ("Dividendos esperados/ano", f"R$ {td:,.0f}".replace(",", "."),
+                  f"{td / ti * 100:.1f}% ao ano, se a média de 3 anos se repetir" if ti else "", "verde")])
+        st.dataframe(cc.drop(columns=["Dividendo médio 3a (R$)"]), hide_index=True, width="stretch",
+                     column_config={
+                         "Preço (R$)": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
+                         "Comprar até (R$)": st.column_config.NumberColumn("Comprar até", format="R$ %.2f"),
+                         "Investido (R$)": st.column_config.NumberColumn("Investido", format="R$ %.2f"),
+                         "Dividendos/ano (R$)": st.column_config.NumberColumn("Dividendos/ano", format="R$ %.2f")})
+        if len(cc) < 10:
+            st.warning(f"Só {len(cc)} ações. Os dois livros pedem pelo menos 10 para diluir o risco: complete a "
+                       "carteira aos poucos, conforme novas ações entrarem nesta lista, e mantenha o resto na "
+                       "renda fixa enquanto isso." + (" Desligar a chave do BESST no menu amplia a busca."
+                                                     if so_besst else ""))
+        exp_ = ind[["Ticker", "Setor", "Nível", "Selo", "Em promoção", "Preço (R$)", "Comprar até (R$)", "Folga %",
+                    "Nº de Graham (R$)", "Margem de Graham %", "Preço teto Bazin (R$)", "Margem Bazin %",
+                    "DY médio 3a %", "Da máx. 52s %", "Classificação de Graham", "Classificação Bazin"]]
+        st.download_button("Baixar lista (CSV)", exp_.round(2).to_csv(index=False, sep=";", decimal=",")
+                           .encode("utf-8-sig"), "acoes_para_comprar.csv", "text/csv")
+
+    with st.expander("Quando vender, segundo os livros"):
+        st.markdown(
+            "- **Bazin:** venda quando o dividend yield ficar abaixo de 6% por **2 anos seguidos**, quando a "
+            "empresa se endividar demais ou quando o preço subir tanto que o rendimento perca o sentido.\n"
+            "- **Graham:** a margem de segurança acaba quando o preço passa bem do valor (aqui, do número de "
+            "Graham). Ações aprovadas que só ficaram mais caras podem ser mantidas; venda quando houver troca "
+            "claramente melhor ou quando a empresa deixar de passar nos critérios.\n"
+            "- **Os dois:** nunca venda só porque o preço caiu. Queda com a empresa sã é o Sr. Mercado deprimido, "
+            "e é hora de comprar, não de vender.")
+    st.caption("Resultado de critérios mecânicos sobre dados do Yahoo Finance, que podem ter erros. Não é "
+               "recomendação de investimento: confira os balanços e os fatos relevantes antes de comprar.")
 
 with aba_graham:
     caiu = (tab["Da máx. 52s %"] <= -20) | (tab["Pontuação de queda"] >= 50)

@@ -50,3 +50,46 @@ def deprimidas(tab: pd.DataFrame) -> pd.DataFrame:
     dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")].copy()
     dep["_o"] = dep["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1})
     return dep.sort_values(["_o", "Margem de Graham %"], ascending=[True, False]).drop(columns="_o")
+
+
+def indicadas(tab: pd.DataFrame) -> pd.DataFrame:
+    """Ações indicadas para compra pela leitura conjunta dos dois livros.
+
+    Entra quem passa nos critérios de Graham (defensivo, empreendedor ou net-net) ou de Bazin (dividendos
+    de pelo menos 6% por 3 anos, preço abaixo do teto, sem dívida excessiva) **e** ainda está abaixo do
+    preço máximo de compra: o número de Graham, o preço teto de Bazin ou o menor dos dois quando ambos aprovam.
+    """
+    t = tab[tab["Aprovada"] & ~tab["Classificação de Graham"].str.startswith("Dados")].copy()
+    if t.empty:
+        return t.assign(**{"Nível": [], "Comprar até (R$)": [], "Folga %": [], "Em promoção": [], "Motivos": []})
+
+    def teto(r):
+        limites = []
+        if r["Aprovada Graham"] and pd.notna(r["Nº de Graham (R$)"]):
+            limites.append(r["Nº de Graham (R$)"])
+        if r["Bazin aprovada"] and pd.notna(r["Preço teto Bazin (R$)"]):
+            limites.append(r["Preço teto Bazin (R$)"])
+        return min(limites) if limites else float("nan")
+
+    def motivos(r):
+        m = []
+        if r["Aprovada Graham"]:
+            m.append(f"Graham: {r['Classificação de Graham'].lower()}, {int(r['Critérios defensivos'])} de 7 "
+                     f"critérios defensivos, margem de {r['Margem de Graham %']:+.0f}% sobre o nº de Graham")
+        if r["Bazin aprovada"]:
+            m.append(f"Bazin: dividendos médios de {r['DY médio 3a %']:.1f}% ao ano nos últimos 3 anos, "
+                     f"{r['Margem Bazin %']:+.0f}% abaixo do preço teto")
+        if r["Em promoção"]:
+            m.append(f"Sr. Mercado deprimido: {r['Da máx. 52s %']:.0f}% desde a máxima de 52 semanas")
+        return m
+
+    t["Comprar até (R$)"] = t.apply(teto, axis=1)
+    # Graham empreendedor e net-net não exigem preço abaixo do nº de Graham; aqui exigimos dos dois livros
+    # que o preço ainda deixe margem de segurança.
+    t = t[t["Comprar até (R$)"].notna() & (t["Preço (R$)"] <= t["Comprar até (R$)"])].copy()
+    t["Folga %"] = (t["Comprar até (R$)"] / t["Preço (R$)"] - 1) * 100
+    t["Nível"] = t["Selo"].map({"Graham + Bazin": "Os dois livros aprovam"}).fillna("Um livro aprova")
+    t["Em promoção"] = t["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")
+    t["Motivos"] = t.apply(motivos, axis=1)
+    t["_n"] = (t["Nível"] != "Os dois livros aprovam").astype(int)
+    return t.sort_values(["_n", "Em promoção", "Folga %"], ascending=[True, False, False]).drop(columns="_n")
