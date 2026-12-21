@@ -11,13 +11,14 @@ import bazin as bz
 import dados_oficiais as do
 import graham as g
 import graham_detalhe as gd
+import bazin_detalhe as bd
 import investidor10 as i10
 import parecer as pc
 import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bz, pl, pc):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -332,14 +333,14 @@ def _medidor_html(m, status=None) -> str:
         return ""
     v, lim = max(m["valor"], 0.0), m["limite"]
     escala = lim if m.get("cheio") else max(lim * 2, v * 1.15)
-    passa = (v >= lim if m["maior_melhor"] else v <= lim) if status is None else status
+    passa = (v >= lim if m["maior_melhor"] else v <= lim) if status is None or m.get("cor_propria") else status
     cor = "#1f8a4c" if passa else "#c23b3b"
     return (f'<div class="gm"><div class="gmt"><div class="gmf" style="width:{min(v / escala, 1) * 100:.1f}%;'
             f'background:{cor}"></div><div class="gml" style="left:{lim / escala * 100:.1f}%"></div></div>'
             f'<div class="gms"><span style="color:{cor}">{m["txt_valor"]}</span><span>{m["txt_limite"]}</span></div></div>')
 
 
-def _cartao_criterio(it, numerado=True) -> str:
+def _cartao_criterio(it, numerado=True, livro="📖 O que Graham diz") -> str:
     from html import escape as e
     st_ = it["status"]
     cls = {True: "gok", False: "gno", None: "gna"}[st_]
@@ -353,7 +354,7 @@ def _cartao_criterio(it, numerado=True) -> str:
     h += f'<p class="gp"><b>Nesta empresa:</b> {e(it["leitura"])}</p>'
     if it.get("falta"):
         h += f'<p class="gp"><b>{"🎯 Para passar" if st_ is False else "🎯 Limite"}:</b> {e(it["falta"])}</p>'
-    h += f'<details class="gd"><summary>📖 O que Graham diz</summary><p class="gp">{e(it["graham"])}</p></details></div>'
+    h += f'<details class="gd"><summary>{livro}</summary><p class="gp">{e(it["graham"])}</p></details></div>'
     return h
 
 
@@ -440,6 +441,73 @@ def graham_detalhado(tk, av, setor, preco):
 
 
 
+def _grafico_yield(gy):
+    serie = gy["serie"]
+    if not serie:
+        return
+    dy_ = gy["dy_min"]
+    x = [str(a_) + ("*" if a_ == gy["ano_atual"] else "") for a_, *_ in serie]
+    ys = [y for *_, y in serie]
+    cores = [("#1f8a4c" if y >= dy_ else "#c23b3b") for y in ys]
+    fig = go.Figure(go.Bar(
+        x=x, y=ys, marker_color=cores,
+        marker_opacity=[1 if a_ in gy["anos3"] else 0.45 for a_, *_ in serie],
+        text=[f"{y:.1f}%".replace(".", ",") for y in ys], textposition="outside", cliponaxis=False,
+        customdata=[[dv, pm] for _, dv, pm, _ in serie],
+        hovertemplate="%{x}: %{y:.1f}%<br>dividendo R$ %{customdata[0]:.2f}<br>preço médio R$ %{customdata[1]:.2f}"
+                      "<extra></extra>"))
+    fig.add_hline(y=dy_, line_dash="dot", line_color="#6b7280",
+                  annotation_text=f"mínimo {dy_:g}%", annotation_position="top left")
+    fig.update_layout(title="Yield por ano (sobre o preço médio)", margin=dict(l=10, r=10, t=40, b=10),
+                      yaxis_ticksuffix="%", xaxis_type="category")
+    mostrar(fig, 280, 260)
+    st.caption(f"Cores fortes: os 3 anos que contam para Bazin ({gy['anos3'][0]} a {gy['anos3'][-1]}). "
+               f"{gy['ano_atual']}\\* ainda está em andamento.")
+
+
+def bazin_detalhado(tk, bv, setor, preco, precos, lpa):
+    det = bd.detalhar(fund.get(tk, {}), bv, preco, precos, setor, dy_min, lpa, do.proventos(tk), tk)
+    r = det["resumo"]
+    (nd, td), (ns, ts) = r["dividendos"], r["solidez"]
+    teto = r["teto"]
+    cartoes([
+        ("Dividendos", f"{nd} de {td}", "critérios 1 a 3", "verde" if nd == td else "vermelho"),
+        ("Solidez", f"{ns} de {ts}" if ts else "—", "dívida e lucro", "verde" if ns == ts else "vermelho"),
+        ("Preço teto", "—" if pd.isna(teto) else f"R$ {teto:.2f}".replace(".", ","),
+         "" if pd.isna(teto) else f"{(teto / preco - 1) * 100:+.0f}% do preço atual",
+         None if pd.isna(teto) else sinal(teto - preco)),
+    ])
+    {"bom": st.success, "atencao": st.warning, "ruim": st.error}[r["tom"]](r["diagnostico"])
+    n_ok = sum(1 for x in det["criterios"] if x["status"])
+    n_ap = sum(1 for x in det["criterios"] if x["status"] is not None)
+    t1, t2 = st.tabs([f"Critérios · {n_ok}/{n_ap}", "Renda e venda"])
+    with t1:
+        st.caption("Faça Fortuna com Ações: primeiro a pré-qualificação pelo yield, depois a regularidade dos "
+                   "dividendos, o preço teto e a solidez da empresa.")
+        for it in det["criterios"]:
+            st.markdown(_cartao_criterio(it, livro="📗 O que Bazin diz"), unsafe_allow_html=True)
+            if it["n"] == 2:
+                _grafico_yield(det["grafico"])
+    with t2:
+        from html import escape as e
+        for nome_, val, sub, txt in det["renda"]:
+            st.markdown(f'<div class="gc gna"><div class="gh"><span class="gt">{e(nome_)}</span>'
+                        + (f'<span class="gb">{e(val)}</span>' if val else "")
+                        + f'</div><div class="gr">{e(sub)}</div><p class="gp">{e(txt)}</p></div>',
+                        unsafe_allow_html=True)
+        if det["tabela"]:
+            st.markdown("**Proventos dos últimos 12 meses (B3)**")
+            st.dataframe(pd.DataFrame(det["tabela"]), hide_index=True, width="stretch")
+            st.caption("Valores brutos por ação, como a B3 informa. ⏳ = ainda não pago. Quem tem a ação no fim "
+                       "da data com recebe o provento, mesmo que venda depois.")
+        else:
+            st.caption("A B3 não listou proventos desta ação nos últimos 12 meses; os números acima vêm das "
+                       "outras fontes.")
+    st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
+               "negativas ameaçam o lucro e os dividendos, nunca só porque o preço caiu.")
+
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -507,27 +575,7 @@ def analise_individual(tk: str, k: str = ""):
     # ---- Bazin ----
     bv = avb[tk]
     st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
-    cartoes([
-        ("Preço teto", fmt(bv["Preço teto Bazin (R$)"]), f"dividendo médio × {100 / dy_min:.2f}", None),
-        ("Margem Bazin", "—" if pd.isna(bv["Margem Bazin %"]) else f"{bv['Margem Bazin %']:+.0f}%",
-         "acima de 0: preço abaixo do teto",
-         sinal(bv["Margem Bazin %"]) if pd.notna(bv["Margem Bazin %"]) else None),
-        ("Yield 12 meses", "—" if pd.isna(bv["DY 12m %"]) else f"{bv['DY 12m %']:.1f}%", f"mínimo {dy_min:g}%",
-         sinal(bv["DY 12m %"] - dy_min) if pd.notna(bv["DY 12m %"]) else None),
-        ("Teto a 5% (20×)", fmt(bv["Teto 20x (R$)"]), "limite do aceitável", None),
-    ])
-    yb = go.Figure(go.Bar(x=[str(a_) for a_ in bv["_anos"]], y=[0 if pd.isna(y) else y for y in bv["_ys"]],
-                          marker_color=["#1f8a4c" if pd.notna(y) and y >= dy_min else "#c23b3b" for y in bv["_ys"]],
-                          text=[("—" if pd.isna(y) else f"{y:.1f}%") + f"<br>R$ {d_:.2f}"
-                                for y, d_ in zip(bv["_ys"], bv["_divs"])], textposition="auto"))
-    yb.add_hline(y=dy_min, line_dash="dot", annotation_text=f"mínimo de Bazin ({dy_min:g}%)")
-    yb.update_layout(margin=dict(l=10, r=10, t=30, b=10), yaxis_ticksuffix="%", xaxis_type="category",
-                     title="Yield por ano" if CELULAR else
-                     "Yield de cada ano sobre o preço médio do ano (dividendo por ação no rótulo)")
-    mostrar(yb, 280, 260)
-    st.markdown("\n".join(f"- {marca[v]} **{n_}**: {t_}" for n_, v, t_ in bv["_bazin"]))
-    st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
-               "negativas ameaçam o lucro e os dividendos.")
+    bazin_detalhado(tk, bv, setor, float(l["Preço (R$)"]), df["Close"], av.get("LPA (R$)"))
 
     janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A", "5A"], horizontal=True,
                       index=0 if CELULAR else 2, key=f"janela{k}")
