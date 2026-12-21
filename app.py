@@ -43,6 +43,7 @@ for (const w of [window.parent, window.top]) {{
       m.content = v;
     }}
     d.title = 'Quedas B3';
+    d.documentElement.lang = 'pt-BR';   // permite hifenizar o texto justificado
     // Esconde o botão "Manage app" do Streamlit Cloud (só aparece para o dono, na página externa).
     if (!d.getElementById('esconde-manage')) {{
       const st_ = d.createElement('style'); st_.id = 'esconde-manage';
@@ -79,6 +80,8 @@ st.markdown("""<style>
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
 }
+[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{text-align:justify;
+-webkit-hyphens:auto;hyphens:auto}
 .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:.4rem 0 1rem}
 .cd{border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:10px 12px}
 .cr{font-size:.85rem;opacity:.75}.cv{font-size:1.45rem;font-weight:600;line-height:1.25}.cx{font-size:.85rem}
