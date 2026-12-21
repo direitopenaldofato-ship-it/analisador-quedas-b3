@@ -64,7 +64,9 @@ st.markdown("""<style>
 .cdl summary{list-style:none;cursor:pointer}.cdl summary::-webkit-details-marker{display:none}
 .cy{font-size:.75rem;color:#d64545;margin-top:4px}.cdl[open] .cy{display:none}
 .cdl[open]{grid-column:1/-1}.cl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.ck{background:rgba(128,128,128,.14);border-radius:6px;padding:2px 8px;font-size:.9rem;font-weight:600}
+.ck{background:rgba(128,128,128,.14);border-radius:6px;padding:4px 10px;font-size:.9rem;font-weight:600;
+color:inherit!important;text-decoration:none!important}.ck::after{content:" ›";opacity:.5}
+a.tk{text-decoration:none!important}
 @media (max-width:640px){.cg{grid-template-columns:1fr 1fr}.cv{font-size:1.25rem}}
 </style>""", unsafe_allow_html=True)
 
@@ -82,13 +84,18 @@ def cartoes(itens):
                  + (f'<div class="cx" style="color:{cor[c]}">{e(d)}</div>' if d else ""))
         if len(it) > 4 and it[4] is not None:
             acoes = list(it[4])
-            lista = ("".join(f'<span class="ck">{e(t)}</span>' for t in acoes) if acoes
+            lista = ("".join(f'<a class="ck" href="{link_acao(t)}" target="_self">{e(t)}</a>' for t in acoes) if acoes
                      else '<span class="cr">nenhuma</span>')
             partes.append(f'<details class="cd cdl"><summary>{corpo}<div class="cy">ver ações ▾</div></summary>'
                           f'<div class="cl">{lista}</div></details>')
         else:
             partes.append(f'<div class="cd">{corpo}</div>')
     st.markdown(f'<div class="cg">{"".join(partes)}</div>', unsafe_allow_html=True)
+
+
+def link_acao(t: str) -> str:
+    """Link que recarrega o app abrindo a análise individual da ação (mantém o universo escolhido)."""
+    return f"?acao={t}" + ("" if so_besst else "&todos=1")
 
 
 def acoes_onde(mask):
@@ -148,7 +155,7 @@ st.sidebar.header("Universo de ações")
 CELULAR = st.sidebar.toggle("Visão compacta (celular)", value=CELULAR)
 st.sidebar.markdown("**Os 5 setores do BESST**\n\n" + "\n".join(
     f"- **{nome}:** {d['desc']}" for nome, d in a.BESST.items()))
-so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value=True,
+so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value="todos" not in st.query_params,
                              help="Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações, "
                                   "os setores perenes preferidos por quem investe para receber dividendos.")
 if so_besst:
@@ -358,6 +365,16 @@ def abrir_analise(tk: str):
     analise_individual(tk, "_dlg")
 
 
+# Toque num ticker (links ?acao=XXXX3): abre a análise individual por cima da página.
+_pedida = st.query_params.get("acao")
+if _pedida:
+    del st.query_params["acao"]
+    if _pedida in dados and _pedida in set(tab["Ticker"]):
+        abrir_analise(_pedida)
+    else:
+        st.toast(f"{_pedida} não está no universo analisado agora.")
+
+
 aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ["Para comprar", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
@@ -531,7 +548,8 @@ with aba_graham:
             cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
             selo = f'<span class="sl">{esc(r["Selo"])}</span>' + (
                 '<span class="sl nv">NOVA</span>' if r["Ticker"] in novas else "")
-            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{selo}'
+            return (f'<div class="cd dp"><div class="dh"><a class="tk" href="{link_acao(r["Ticker"])}" '
+                    f'target="_self"><b>{esc(r["Ticker"])} ›</b></a>{selo}'
                     f'<span class="cr">{esc(r["Setor"])} · Graham: {esc(r["Graham"])} · Bazin: {esc(r["Bazin"])}'
                     f'</span></div><div class="dg">{cel}</div></div>')
         st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
