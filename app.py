@@ -177,6 +177,39 @@ with aba_graham:
         ("Aprovadas no critério defensivo", f"{(tab['Classificação de Graham'] == 'Defensivo: aprovada').sum()}",
          "os 7 critérios do cap. 14", None),
     ])
+    # ---- Lista: Sr. Mercado deprimido ----
+    dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")].sort_values(
+        "Margem de Graham %", ascending=False)
+    st.subheader(f"Sr. Mercado deprimido: {len(dep)} ações")
+    st.caption("Caíram forte (20% ou mais desde a máxima, ou pontuação de queda ≥ 50) **e** passam nos critérios "
+               "de Graham. São candidatas a estudo, não ordens de compra.")
+    if dep.empty:
+        st.info("Nenhuma ação atende às duas condições hoje. Para Graham, às vezes o certo é esperar.")
+    else:
+        from html import escape as esc
+        def item(r):
+            dados_ = [("Preço", f"R$ {r['Preço (R$)']:.2f}"), ("Da máxima", f"{r['Da máx. 52s %']:.0f}%"),
+                      ("Nº de Graham", f"R$ {r['Nº de Graham (R$)']:.2f}"),
+                      ("Margem", f"{r['Margem de Graham %']:+.0f}%"), ("P/L", f"{r['P/L']:.1f}"),
+                      ("P/VPA", f"{r['P/VPA']:.2f}"), ("L/P", f"{r['Rendimento dos lucros %']:.1f}%"),
+                      ("Dividendos", f"{r['Anos seguidos de dividendos']} anos")]
+            cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
+            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>'
+                    f'<span class="cr">{esc(r["Setor"])} · {esc(r["Graham"])} · '
+                    f'{int(r["Critérios defensivos"])} de 7 critérios defensivos</span></div>'
+                    f'<div class="dg">{cel}</div></div>')
+        st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
+                    'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
+                    '.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px 10px}'
+                    '@media(max-width:640px){.dg{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>'
+                    + "".join(item(r) for _, r in dep.iterrows()), unsafe_allow_html=True)
+        exp = dep[["Ticker", "Setor", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
+                   "P/L", "P/L médio 3a", "P/VPA", "Rendimento dos lucros %", "Anos seguidos de dividendos",
+                   "Critérios defensivos", "Classificação de Graham", "Data"]]
+        st.download_button("Baixar lista (CSV)", exp.round(2).to_csv(index=False, sep=";", decimal=",")
+                           .encode("utf-8-sig"), "sr_mercado_deprimido.csv", "text/csv")
+    st.divider()
+
     st.markdown(
         "Para Graham, a queda de uma ação **não é sinal de venda nem de compra**. Ela só importa quando abre uma "
         "**margem de segurança**: preço bem abaixo do valor que os lucros e o patrimônio da empresa sustentam. "
