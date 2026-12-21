@@ -1,0 +1,38 @@
+# Analisador de Quedas — B3
+
+App local (Streamlit) que varre as ações do Ibovespa e mostra quais estão caindo mais e como.
+
+## O que ele faz
+- **Ranking de quedas**: dia, 5 dias, 1/3/6/12 meses, distância da máxima de 52 semanas e uma
+  *pontuação de queda* (0–100) que combina tudo.
+- **Sinais automáticos**: sobrevendida (RSI<30), correção (−20%) / bear market (−30%), abaixo da MM200,
+  queda com volume alto, vários pregões seguidos em queda, perto da mínima de 52 semanas.
+- **Quedas por setor** e mapa *distância da máxima × RSI*.
+- **Análise individual**: candles com MM50/MM200, volume, RSI, gráfico de drawdown, alta necessária
+  para voltar ao topo e as 10 maiores quedas diárias.
+- Filtros por setor, queda mínima, RSI, MM200; tickers extras; exportação em CSV (formato Excel BR).
+
+## Como rodar
+Precisa de Python 3.10+ e internet.
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+O navegador abre em http://localhost:8501. Os dados ficam em cache por 15 min (botão "Atualizar dados agora").
+
+Dados: Yahoo Finance (via `yfinance`), com atraso de ~15 min. Ferramenta de estudo — não é recomendação de investimento.
+
+## Usar no iPhone
+O app detecta o celular e entra na **visão compacta**: cartões em 2 colunas, tabela com 5 colunas,
+gráficos menores e que não "prendem" o dedo ao rolar. Dá para ligar e desligar essa visão no menu lateral (»).
+
+Para abrir no iPhone em qualquer lugar, publique de graça no **Streamlit Community Cloud**:
+1. Coloque esta pasta num repositório do GitHub (`app.py` na raiz).
+2. Entre em https://share.streamlit.io com sua conta do GitHub → **Create app** → escolha o repositório,
+   branch `main` e arquivo `app.py` → **Deploy**.
+3. Abra o endereço gerado (`https://<nome>.streamlit.app`) no Safari do iPhone →
+   botão **Compartilhar** → **Adicionar à Tela de Início**. Ele passa a abrir como um app, com ícone próprio.
+
+Alternativa sem publicar: rode `streamlit run app.py` no computador e, com o iPhone no mesmo Wi-Fi,
+abra o endereço "Network URL" que o terminal mostra (ex.: `http://192.168.0.10:8501`).
