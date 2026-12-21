@@ -231,7 +231,7 @@ so_abaixo_mm200 = st.sidebar.checkbox("Só abaixo da MM200")
 if st.sidebar.button("Atualizar dados agora"):
     st.cache_data.clear()
 
-st.title("📉 Quedas na B3 · Graham e Bazin" if CELULAR else "📉 Quedas na B3 à luz de Graham e Bazin")
+st.title("📉 Quedas na B3")
 st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
            "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
            "Ações*.")
