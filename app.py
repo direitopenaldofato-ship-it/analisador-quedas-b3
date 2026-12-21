@@ -5,6 +5,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 import analise as a
+import graham as g
 
 st.set_page_config(page_title="Quedas B3", page_icon="📉", layout="wide",
                    initial_sidebar_state="auto")
@@ -48,7 +49,8 @@ def mostrar(fig, altura_pc, altura_cel=None):
     """Plota com altura adequada e sem capturar o toque (deixa a página rolar no celular)."""
     fig.update_layout(height=(altura_cel or altura_pc) if CELULAR else altura_pc)
     if CELULAR:
-        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.12))
+        tem_eixo = bool(fig.layout.xaxis.title.text)
+        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.35 if tem_eixo else -0.12))
     st.plotly_chart(fig, width="stretch",
                     config={"displayModeBar": not CELULAR, "scrollZoom": False, "displaylogo": False})
 
@@ -57,6 +59,11 @@ def mostrar(fig, altura_pc, altura_cel=None):
 def carregar(tickers: tuple[str, ...]):
     dados = a.baixar(list(tickers), "2y")
     return dados, a.tabela(dados)
+
+
+@st.cache_data(ttl=86400, show_spinner="Lendo balanços e dividendos (uma vez por dia)…")
+def fundamentos(tickers: tuple[str, ...]):
+    return g.baixar_fundamentos(list(tickers))
 
 
 # ---------------- Barra lateral ----------------
@@ -68,6 +75,16 @@ universo = [t for s in setores for t in a.SETORES[s]]
 universo += [t.strip().upper() for t in extras.split(",") if t.strip()]
 universo = tuple(dict.fromkeys(universo))
 
+st.sidebar.header("Critérios de Graham")
+taxa_rf = st.sidebar.number_input(
+    "Taxa da renda fixa de referência (% a.a.)", 0.0, 30.0, 12.0, 0.25,
+    help="Graham compara o rendimento dos lucros (L/P) com os juros de títulos de boa qualidade (cap. 14 e 20). "
+         "Use a taxa atual de um título prefixado do Tesouro.")
+receita_min = st.sidebar.number_input(
+    "Receita mínima para 'tamanho adequado' (R$ bi)", 0.0, 100.0, 4.0, 0.5,
+    help="Graham pedia US$ 100 milhões de vendas em 1972, cerca de R$ 4 bilhões hoje.") * 1e9
+so_graham = st.sidebar.checkbox("Só aprovadas por Graham")
+
 st.sidebar.header("Filtros de queda")
 horizonte = st.sidebar.selectbox("Ordenar por", ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %",
                                                  "3 meses %", "6 meses %", "12 meses %", "Da máx. 52s %"])
@@ -78,10 +95,9 @@ so_abaixo_mm200 = st.sidebar.checkbox("Só abaixo da MM200")
 if st.sidebar.button("Atualizar dados agora"):
     st.cache_data.clear()
 
-st.title("📉 Quedas na B3" if CELULAR else "📉 Analisador de Quedas — B3")
-st.caption("Yahoo Finance · ~15 min de atraso · não é recomendação." if CELULAR else
-           "Cotações diárias do Yahoo Finance (atraso de ~15 min no pregão), preços ajustados por proventos. "
-           "Ferramenta de estudo, não é recomendação de investimento.")
+st.title("📉 Quedas na B3 · Graham" if CELULAR else "📉 Quedas na B3 à luz de Benjamin Graham")
+st.caption("“Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança.” "
+           "Baseado em *O Investidor Inteligente*. Yahoo Finance, ~15 min de atraso. Não é recomendação.")
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
@@ -91,6 +107,22 @@ dados, tab = carregar(universo)
 if tab.empty:
     st.error("Não foi possível baixar dados. Verifique a conexão com a internet.")
     st.stop()
+
+# ---------------- Graham ----------------
+fund = fundamentos(tuple(sorted(dados)))
+aval = {}
+for _, r in tab.iterrows():
+    aval[r["Ticker"]] = g.avaliar(fund.get(r["Ticker"], {}), r["Preço (R$)"], r["Setor"], taxa_rf, receita_min)
+gcols = ["Nº de Graham (R$)", "Margem de Graham %", "P/L", "P/L médio 3a", "P/VPA", "Rendimento dos lucros %",
+         "Prêmio sobre renda fixa %", "Liquidez corrente", "Capital de giro líq./ação (R$)",
+         "Anos seguidos de dividendos", "Critérios defensivos", "Classificação de Graham"]
+for c in gcols:
+    tab[c] = tab["Ticker"].map(lambda t: aval[t][c])
+tab["Sr. Mercado"] = [g.leitura_sr_mercado(r["Da máx. 52s %"], r["Pontuação de queda"],
+                                           r["Classificação de Graham"], r["Margem de Graham %"])
+                      for _, r in tab.iterrows()]
+tab["Aprovada"] = tab["Classificação de Graham"].isin(g.APROVADAS)
+tab["Graham"] = tab["Classificação de Graham"].map(g.CURTO)
 
 faltando = sorted(set(universo) - set(dados))
 if faltando:
@@ -123,8 +155,87 @@ if so_sobrevendidas:
     f = f[f["RSI 14"] < 30]
 if so_abaixo_mm200:
     f = f[f["vs MM200 %"] < 0]
+if so_graham:
+    f = f[f["Aprovada"]]
 
-aba_rank, aba_setor, aba_detalhe = st.tabs(["Ranking de quedas", "Quedas por setor", "Análise individual"])
+aba_graham, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
+    ["Sr. Mercado × valor", "Ranking de quedas", "Quedas por setor", "Análise individual", "Lições de Graham"])
+
+CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
+         "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
+         "Sem margem de segurança": "#9aa4b2", "Especulação: sem lucro": "#c23b3b",
+         "Dados inconsistentes no Yahoo": "#d0d4da"}
+
+with aba_graham:
+    caiu = (tab["Da máx. 52s %"] <= -20) | (tab["Pontuação de queda"] >= 50)
+    aprov = tab[tab["Aprovada"]]
+    cartoes([
+        ("Aprovadas por Graham", f"{len(aprov)} de {len(tab)}", "defensivo, empreendedor ou net-net", None),
+        ("Caíram e têm valor", f"{(caiu & tab['Aprovada']).sum()}", "Sr. Mercado deprimido", "verde"),
+        ("Caíram sem lucro", f"{(caiu & tab['Classificação de Graham'].str.startswith('Especulação')).sum()}",
+         "especulação: evitar", "vermelho"),
+        ("Aprovadas no critério defensivo", f"{(tab['Classificação de Graham'] == 'Defensivo: aprovada').sum()}",
+         "os 7 critérios do cap. 14", None),
+    ])
+    st.markdown(
+        "Para Graham, a queda de uma ação **não é sinal de venda nem de compra**. Ela só importa quando abre uma "
+        "**margem de segurança**: preço bem abaixo do valor que os lucros e o patrimônio da empresa sustentam. "
+        "Ações que caíram muito e ainda passam nos critérios ficam no canto superior esquerdo do gráfico.")
+
+    m = tab.dropna(subset=["Margem de Graham %"]).copy()
+    m["y"] = m["Margem de Graham %"].clip(-100, 300)
+    fig = go.Figure()
+    for classe, cor in CORES.items():
+        d = m[m["Classificação de Graham"] == classe]
+        if len(d):
+            fig.add_trace(go.Scatter(
+                x=d["Da máx. 52s %"], y=d["y"], mode="markers" if CELULAR else "markers+text",
+                text=d["Ticker"], hovertext=d["Ticker"] + " · " + d["Sr. Mercado"], hoverinfo="text+x+y",
+                textposition="top center", textfont_size=9, name=classe, marker=dict(size=10, color=cor)))
+    fig.add_hline(y=0, line_dash="dot", annotation_text="preço = nº de Graham")
+    fig.add_vline(x=-20, line_dash="dot")
+    fig.add_annotation(x=m["Da máx. 52s %"].min(), y=290, xanchor="left", showarrow=False,
+                       text="Caiu muito e tem margem", font=dict(color="#1f8a4c"))
+    fig.update_layout(xaxis_title="Queda desde a máxima de 52 semanas (%)",
+                      yaxis_title="Margem de Graham (%, limitada a 300)", margin=dict(l=10, r=10, t=10, b=10),
+                      legend=dict(orientation="h", y=-0.2))
+    mostrar(fig, 560, 460)
+    st.caption("Sem lucro positivo não há número de Graham: essas ações não aparecem no gráfico.")
+
+    st.subheader("Oportunidades, pela ótica de Graham")
+    ordem = {c: i for i, c in enumerate(CORES)}
+    lista = f.assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
+                                                                                ascending=[True, False])
+    gc = (["Ticker", "Da máx. 52s %", "Margem de Graham %", "Graham"] if CELULAR else
+          ["Ticker", "Setor", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
+           "P/L médio 3a", "P/VPA", "Rendimento dos lucros %", "Prêmio sobre renda fixa %",
+           "Anos seguidos de dividendos", "Critérios defensivos", "Classificação de Graham", "Sr. Mercado"])
+    st.dataframe(lista[gc], hide_index=True, width="stretch", height=480,
+                 column_config={
+                     "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+                     "Nº de Graham (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+                     "Da máx. 52s %": st.column_config.NumberColumn("Da máx." if CELULAR else "Da máx. 52s",
+                                                                    format="%.0f%%"),
+                     "Margem de Graham %": st.column_config.NumberColumn("Margem" if CELULAR else "Margem de Graham",
+                                                                         format="%+.0f%%"),
+                     "P/L médio 3a": st.column_config.NumberColumn(format="%.1f"),
+                     "P/VPA": st.column_config.NumberColumn(format="%.2f"),
+                     "Rendimento dos lucros %": st.column_config.NumberColumn("L/P", format="%.1f%%"),
+                     "Prêmio sobre renda fixa %": st.column_config.NumberColumn(
+                         "L/P − renda fixa", format="%+.1f p.p."),
+                     "Anos seguidos de dividendos": st.column_config.NumberColumn("Anos de dividendos"),
+                     "Critérios defensivos": st.column_config.NumberColumn("Critérios defensivos",
+                                                                         format="%d de 7"),
+                 })
+    n = len(aprov)
+    setores_ap = aprov["Setor"].nunique()
+    if n < 10:
+        st.info(f"**Diversificação (cap. 5 e 20):** Graham pede de 10 a 30 ações. Hoje só {n} passam nos "
+                f"critérios, de {setores_ap} setores. A margem de segurança funciona como um seguro: só é "
+                "confiável numa carteira diversificada.")
+    else:
+        st.success(f"**Diversificação:** {n} ações aprovadas, de {setores_ap} setores. Graham recomenda "
+                   "de 10 a 30 ações (cap. 5).")
 
 with aba_rank:
     st.subheader(f"{len(f)} ações · por {horizonte.lower()}")
@@ -191,7 +302,32 @@ with aba_detalhe:
     ])
 
     if l["Sinais"]:
-        st.warning("Sinais: " + l["Sinais"])
+        st.warning("Sinais técnicos: " + l["Sinais"])
+
+    # ---- Graham ----
+    av = aval[tk]
+    st.subheader(f"Graham: {l['Classificação de Graham']}")
+    st.markdown(f"**Leitura do Sr. Mercado:** {l['Sr. Mercado']}")
+    fmt = lambda v, p="R$ ", d=2: "—" if pd.isna(v) else f"{p}{v:.{d}f}"
+    cartoes([
+        ("Nº de Graham", fmt(av["Nº de Graham (R$)"]), "√(22,5 × LPA × VPA)", None),
+        ("Margem de Graham", "—" if pd.isna(av["Margem de Graham %"]) else f"{av['Margem de Graham %']:+.0f}%",
+         "acima de 0: preço abaixo do valor", sinal(av["Margem de Graham %"]) if pd.notna(av["Margem de Graham %"]) else None),
+        ("Rendimento dos lucros", "—" if pd.isna(av["Rendimento dos lucros %"]) else f"{av['Rendimento dos lucros %']:.1f}%",
+         f"renda fixa {taxa_rf:.1f}%", sinal(av["Prêmio sobre renda fixa %"]) if pd.notna(av["Prêmio sobre renda fixa %"]) else None),
+        ("Capital de giro líq./ação", fmt(av["Capital de giro líq./ação (R$)"]),
+         "net-net se o preço estiver abaixo", None),
+    ])
+    marca = {True: "✅", False: "❌", None: "➖"}
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown(f"**Investidor defensivo (cap. 14): {av['Critérios defensivos']} de 7**")
+        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_defensivo"]))
+    with c2:
+        st.markdown("**Investidor empreendedor (cap. 15)**")
+        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_empreendedor"]))
+    st.caption("➖ = sem dados ou não se aplica. O Yahoo fornece só ~4 anos de balanços; Graham pedia 10 anos "
+               "de lucros e 20 de dividendos (contados aqui desde 2005, quando há histórico).")
 
     janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A"], horizontal=True, index=0 if CELULAR else 2)
     n = {"3M": 63, "6M": 126, "1A": 252, "2A": 504}[janela]
@@ -211,6 +347,10 @@ with aba_detalhe:
     fig.add_trace(go.Scatter(x=d.index, y=d["MM200"], name="MM200", line=dict(width=1.3, color="#3b6fd6")), 1, 1)
     fig.add_trace(go.Bar(x=d.index, y=d["Volume"], name="Volume", marker_color="#9aa4b2"), 2, 1)
     fig.add_trace(go.Scatter(x=d.index, y=d["RSI"], name="RSI", line=dict(color="#7d4cc2")), 3, 1)
+    ng = av["Nº de Graham (R$)"]
+    if pd.notna(ng) and d["Low"].min() * 0.5 < ng < d["High"].max() * 1.5:
+        fig.add_hline(y=ng, line_dash="dash", line_color="#1f8a4c", row=1, col=1,
+                      annotation_text=f"Nº de Graham R$ {ng:.2f}", annotation_position="top left")
     fig.add_hrect(y0=0, y1=30, fillcolor="#d64545", opacity=0.08, line_width=0, row=3, col=1)
     fig.add_hrect(y0=70, y1=100, fillcolor="#2e9e5b", opacity=0.08, line_width=0, row=3, col=1)
     fig.update_layout(xaxis_rangeslider_visible=False, margin=dict(l=10, r=10, t=10, b=10),
@@ -229,6 +369,50 @@ with aba_detalhe:
                                "Volume x média 20d": (d["Volume"] / d["Volume"].rolling(20).mean())
                                .reindex(ret.index).round(1).values}),
                  hide_index=True, width="stretch")
+
+with aba_licoes:
+    st.markdown("""
+#### O que o app faz com as ideias do livro
+
+**O Sr. Mercado (cap. 8).** Todo dia um sócio maníaco-depressivo oferece um preço pela sua parte no negócio.
+Você não é obrigado a aceitar: pode comprar dele quando o preço é ridiculamente baixo, vender quando é alto
+e, no resto do tempo, ignorá-lo. A aba *Sr. Mercado × valor* mostra justamente isso: a queda só vira
+oportunidade quando há valor por trás.
+
+**Investimento × especulação (cap. 1).** Investir é o que, após análise, promete segurança do principal e
+retorno adequado. Ação de empresa com prejuízo recente é tratada aqui como especulação, por mais que tenha caído.
+
+**Os 7 critérios do investidor defensivo (cap. 14):**
+1. Tamanho adequado (receita mínima ajustável na lateral).
+2. Condição financeira forte: liquidez corrente ≥ 2 e dívida de longo prazo ≤ capital de giro.
+   Concessionárias (energia, saneamento): dívida ≤ 2× patrimônio. Bancos: não se aplica.
+3. Lucro em todos os anos (Graham: 10 anos; aqui, os ~4 disponíveis).
+4. Dividendos ininterruptos por 20 anos.
+5. Crescimento de pelo menos 1/3 no lucro.
+6. P/L ≤ 15 sobre o lucro médio de 3 anos.
+7. P/VPA ≤ 1,5, ou P/L × P/VPA ≤ 22,5.
+
+**Investidor empreendedor (cap. 15):** P/L ≤ 9, liquidez ≥ 1,5, dívida ≤ 110% do capital de giro,
+nenhum prejuízo recente, algum dividendo, lucro maior que no início do período e preço ≤ 120% do patrimônio.
+
+**Net-nets (cap. 15):** ações negociadas abaixo do capital de giro líquido (ativo circulante menos *todo*
+o passivo). Segundo Graham, um dos dois métodos que deram bons resultados consistentes por décadas.
+
+**Margem de segurança (cap. 20).** “A margem de segurança sempre depende do preço pago.” O app usa o
+**número de Graham**, √(22,5 × LPA × VPA), o preço máximo que os critérios 6 e 7 juntos admitem, e o
+**rendimento dos lucros** (L/P) comparado com a renda fixa: Graham queria L/P pelo menos igual aos juros
+de títulos de boa qualidade.
+
+**Diversificação (cap. 5 e 20).** De 10 a 30 ações. A margem só garante mais chance de lucro do que de perda
+em cada papel; é a diversificação que transforma essa vantagem em resultado, como num seguro.
+
+#### Limitações honestas
+- O Yahoo Finance traz só ~4 anos de demonstrações; os critérios 3 e 5 usam esse período.
+- Algumas empresas publicam balanços em dólar no Yahoo; por isso o app usa apenas razões dos balanços e
+  tira LPA e VPA em reais da cotação.
+- Bancos e seguradoras não têm ativo/passivo circulante; o critério 2 não se aplica a eles.
+- Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
+""")
 
 st.divider()
 st.caption("Como ler: **Pontuação de queda** (0–100) combina variação do dia, 5 dias, 1 mês, distância da máxima "

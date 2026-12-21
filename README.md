@@ -1,8 +1,18 @@
-# Analisador de Quedas — B3
+# Analisador de Quedas — B3, à luz de Benjamin Graham
 
-App local (Streamlit) que varre as ações do Ibovespa e mostra quais estão caindo mais e como.
+App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e diz, pelos critérios de
+*O Investidor Inteligente*, se a queda abriu uma **margem de segurança** ou se é só o Sr. Mercado nervoso.
 
-## O que ele faz
+## Filosofia de Graham no app
+- **Sr. Mercado × valor** (cap. 8 e 20): gráfico queda desde a máxima × margem de Graham, com a leitura de cada ação
+  ("Sr. Mercado deprimido: oportunidade a estudar", "Caiu, mas ainda sem margem", "Evitar: queda sem lucro").
+- **7 critérios do investidor defensivo** (cap. 14) e **critérios do empreendedor** (cap. 15), com checklist por ação.
+- **Número de Graham** √(22,5 × LPA × VPA), rendimento dos lucros comparado com a renda fixa e **net-nets**
+  (preço abaixo do capital de giro líquido).
+- Aviso de **diversificação** (10 a 30 ações) e aba **Lições de Graham**.
+- Limitação: o Yahoo Finance traz só ~4 anos de balanços (Graham pedia 10); o app diz isso em cada critério.
+
+## Análise de quedas
 - **Ranking de quedas**: dia, 5 dias, 1/3/6/12 meses, distância da máxima de 52 semanas e uma
   *pontuação de queda* (0–100) que combina tudo.
 - **Sinais automáticos**: sobrevendida (RSI<30), correção (−20%) / bear market (−30%), abaixo da MM200,

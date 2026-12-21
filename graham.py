@@ -1,0 +1,236 @@
+"""Critérios de Benjamin Graham (O Investidor Inteligente) aplicados às ações da B3.
+
+Referências aos capítulos do livro:
+  cap. 8  – o Sr. Mercado: a queda só importa como oportunidade de comprar barato.
+  cap. 14 – os sete critérios do investidor defensivo.
+  cap. 15 – critérios mais brandos do investidor empreendedor e as ações abaixo do
+            capital de giro ("net-nets").
+  cap. 20 – a margem de segurança como conceito central.
+
+Limitações dos dados do Yahoo Finance (ditas também na tela do app):
+  * Demonstrações anuais cobrem só ~4 anos (Graham pedia 10).
+  * Algumas empresas (ex.: Petrobras) têm as demonstrações em dólar e o preço em real.
+    Por isso só usamos RAZÕES das demonstrações (que não dependem da moeda) e tiramos
+    LPA e VPA em reais do resumo da cotação.
+"""
+from __future__ import annotations
+
+import math
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import yfinance as yf
+
+FINANCEIRAS = {"Bancos e financeiro"}                      # cap. 14, item 7: tratadas à parte
+CONCESSIONARIAS = {"Energia elétrica", "Saneamento"}        # cap. 14: regra própria de dívida
+
+
+def _linha(df: pd.DataFrame, *nomes):
+    for n in nomes:
+        if df is not None and not df.empty and n in df.index:
+            s = df.loc[n].dropna()
+            if len(s):
+                return s.sort_index()          # do mais antigo para o mais recente
+    return pd.Series(dtype=float)
+
+
+def _um(ticker: str) -> dict:
+    t = yf.Ticker(f"{ticker}.SA")
+    out = {"Ticker": ticker}
+    try:
+        info = t.info or {}
+    except Exception:
+        info = {}
+    out["lpa"] = info.get("trailingEps")
+    out["vpa"] = info.get("bookValue")
+    out["receita"] = info.get("totalRevenue")
+    out["liquidez_info"] = info.get("currentRatio")
+    try:
+        inc = t.income_stmt
+    except Exception:
+        inc = None
+    try:
+        bs = t.balance_sheet
+    except Exception:
+        bs = None
+    ll = _linha(inc, "Net Income Common Stockholders", "Net Income")
+    out["lucros"] = [float(x) for x in ll.values]
+    ac = _linha(bs, "Current Assets")
+    pc = _linha(bs, "Current Liabilities")
+    dlp = _linha(bs, "Long Term Debt", "Long Term Debt And Capital Lease Obligation")
+    pt = _linha(bs, "Total Liabilities Net Minority Interest")
+    pl = _linha(bs, "Stockholders Equity", "Common Stock Equity")
+    ult = lambda s: float(s.iloc[-1]) if len(s) else np.nan
+    out.update(ac=ult(ac), pc=ult(pc), dlp=ult(dlp), pt=ult(pt), pl=ult(pl))
+    try:
+        d = t.dividends
+        out["anos_div"] = sorted({int(y) for y in d.index.year})
+    except Exception:
+        out["anos_div"] = []
+    return out
+
+
+def baixar_fundamentos(tickers: list[str]) -> dict[str, dict]:
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        return {r["Ticker"]: r for r in ex.map(_um, tickers)}
+
+
+def anos_seguidos_dividendos(anos: list[int]) -> int:
+    """Anos consecutivos com dividendo, terminando no último ano completo (ou no atual)."""
+    if not anos:
+        return 0
+    s = set(anos)
+    ano = date.today().year
+    if ano not in s:                 # o ano corrente pode ainda não ter pago
+        ano -= 1
+    n = 0
+    while ano in s:
+        n += 1
+        ano -= 1
+    return n
+
+
+def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: float) -> dict:
+    """Devolve indicadores, checklist defensivo/empreendedor e classificação de Graham."""
+    lpa, vpa = f.get("lpa"), f.get("vpa")
+    # Checagem de sanidade: LPA que dá P/L < 1 é quase sempre erro de unidade no Yahoo.
+    suspeito = bool(lpa and lpa > 0 and preco / lpa < 1)
+    if suspeito:
+        lpa = None
+    lucros = f.get("lucros") or []
+    fin = setor in FINANCEIRAS
+    conc = setor in CONCESSIONARIAS
+
+    # P/L sobre o lucro médio de 3 anos (cap. 14, critério 6), sem misturar moedas:
+    # LPA em reais × (lucro médio dos 3 últimos anos / lucro do último ano).
+    pl3 = np.nan
+    if lpa and len(lucros) >= 1 and lucros[-1] > 0:
+        lpa3 = lpa * np.mean(lucros[-3:]) / lucros[-1]
+        pl3 = preco / lpa3 if lpa3 > 0 else np.nan
+    pl_atual = preco / lpa if lpa and lpa > 0 else np.nan
+    pvpa = preco / vpa if vpa and vpa > 0 else np.nan
+    num_graham = math.sqrt(22.5 * lpa * vpa) if lpa and vpa and lpa > 0 and vpa > 0 else np.nan
+    margem_graham = (num_graham / preco - 1) * 100 if pd.notna(num_graham) else np.nan
+    rend_lucros = 100 / pl_atual if pd.notna(pl_atual) else np.nan        # "poder de lucro", cap. 20
+
+    ac, pc, dlp, pt, pl = (f.get(k, np.nan) for k in ("ac", "pc", "dlp", "pt", "pl"))
+    liquidez = ac / pc if pc and pd.notna(ac) and pc > 0 else (f.get("liquidez_info") or np.nan)
+    capital_giro = ac - pc if pd.notna(ac) and pd.notna(pc) else np.nan
+    divida_cg = dlp / capital_giro if pd.notna(dlp) and pd.notna(capital_giro) and capital_giro > 0 else (
+        np.inf if pd.notna(dlp) and dlp > 0 else 0.0)
+    divida_pl = dlp / pl if pd.notna(dlp) and pl and pl > 0 else np.nan
+    # Capital de giro líquido por ação (AC − passivo total), convertido em reais via VPA.
+    ncav_acao = vpa * (ac - pt) / pl if vpa and pd.notna(ac) and pd.notna(pt) and pl and pl > 0 else np.nan
+
+    anos_div = anos_seguidos_dividendos(f.get("anos_div", []))
+    paga_div = anos_div >= 1
+    sem_prejuizo = bool(lucros) and all(x > 0 for x in lucros)
+    cresc = (lucros[-1] / lucros[0] - 1) * 100 if len(lucros) >= 2 and lucros[0] > 0 else np.nan
+    receita = f.get("receita") or np.nan
+
+    def ok(cond):
+        return None if cond is None else bool(cond)
+
+    # ---- Investidor defensivo: os 7 critérios (cap. 14) ----
+    if fin:
+        cond_fin, txt_fin = None, "não se aplica a bancos e seguradoras (cap. 14)"
+    elif conc:
+        cond_fin = pd.notna(divida_pl) and divida_pl <= 2
+        txt_fin = f"dívida LP / patrimônio = {divida_pl:.2f} (máx. 2)" if pd.notna(divida_pl) else "sem dados"
+    else:
+        cond_fin = pd.notna(liquidez) and liquidez >= 2 and divida_cg <= 1
+        txt_fin = (f"liquidez {liquidez:.2f} (mín. 2) · dívida LP / capital de giro "
+                   f"{'∞' if np.isinf(divida_cg) else f'{divida_cg:.2f}'} (máx. 1)") if pd.notna(liquidez) else "sem dados"
+    defensivo = [
+        ("1. Tamanho adequado", ok(pd.notna(receita) and receita >= receita_min),
+         f"receita R$ {receita / 1e9:.1f} bi (mín. R$ {receita_min / 1e9:.0f} bi)" if pd.notna(receita) else "sem dados"),
+        ("2. Condição financeira forte", ok(cond_fin) if cond_fin is not None else None, txt_fin),
+        ("3. Estabilidade de lucros", ok(sem_prejuizo) if lucros else None,
+         f"lucro em todos os {len(lucros)} anos disponíveis (Graham: 10)" if sem_prejuizo
+         else f"houve prejuízo nos {len(lucros)} anos disponíveis" if lucros else "sem dados"),
+        ("4. Histórico de dividendos", ok(anos_div >= 20), f"{anos_div} anos seguidos (mín. 20)"),
+        ("5. Crescimento dos lucros", ok(pd.notna(cresc) and cresc >= 100 / 3) if pd.notna(cresc) else None,
+         f"{cresc:+.0f}% em {len(lucros) - 1} anos (Graham: +33% em 10)" if pd.notna(cresc) else "sem dados"),
+        ("6. P/L moderado", ok(pd.notna(pl3) and pl3 <= 15),
+         f"P/L sobre lucro médio de 3 anos = {pl3:.1f} (máx. 15)" if pd.notna(pl3) else "sem lucro"),
+        ("7. Preço/patrimônio moderado",
+         ok(pd.notna(pvpa) and (pvpa <= 1.5 or (pd.notna(pl3) and pl3 * pvpa <= 22.5))),
+         f"P/VPA {pvpa:.2f} (máx. 1,5) · P/L×P/VPA {pl3 * pvpa:.1f} (máx. 22,5)"
+         if pd.notna(pvpa) and pd.notna(pl3) else f"P/VPA {pvpa:.2f} (máx. 1,5)" if pd.notna(pvpa)
+         else "patrimônio negativo ou sem dados"),
+    ]
+
+    # ---- Investidor empreendedor: critérios mais brandos (cap. 15) ----
+    if fin:
+        cond_fin_e = None
+    elif conc:
+        cond_fin_e = pd.notna(divida_pl) and divida_pl <= 2
+    else:
+        cond_fin_e = pd.notna(liquidez) and liquidez >= 1.5 and divida_cg <= 1.1
+    empreendedor = [
+        ("P/L baixo (≤ 9)", ok(pd.notna(pl_atual) and pl_atual <= 9),
+         f"P/L atual {pl_atual:.1f}" if pd.notna(pl_atual) else "sem lucro"),
+        ("Condição financeira", ok(cond_fin_e) if cond_fin_e is not None else None,
+         "liquidez ≥ 1,5 e dívida LP ≤ 110% do capital de giro" if not (fin or conc)
+         else "não se aplica" if fin else "dívida LP ≤ 2× patrimônio"),
+        ("Sem prejuízo recente", ok(sem_prejuizo) if lucros else None, f"{len(lucros)} anos disponíveis"),
+        ("Paga dividendos", ok(paga_div), "algum dividendo atual"),
+        ("Lucro maior que no início do período", ok(pd.notna(cresc) and cresc > 0) if pd.notna(cresc) else None,
+         f"{cresc:+.0f}%" if pd.notna(cresc) else "sem dados"),
+        ("Preço ≤ 120% do patrimônio", ok(pd.notna(pvpa) and pvpa <= 1.2),
+         f"P/VPA {pvpa:.2f}" if pd.notna(pvpa) else "sem dados"),
+    ]
+
+    passa = lambda lst: all(v is not False for _, v, _ in lst) and any(v for _, v, _ in lst)
+    net_net = pd.notna(ncav_acao) and ncav_acao > 0 and preco <= ncav_acao and sem_prejuizo
+    if suspeito:
+        classe = "Dados inconsistentes no Yahoo"
+    elif net_net:
+        classe = "Net-net (abaixo do capital de giro)"
+    elif passa(defensivo):
+        classe = "Defensivo: aprovada"
+    elif passa(empreendedor):
+        classe = "Empreendedor: aprovada"
+    elif not lpa or lpa <= 0 or (lucros and lucros[-1] <= 0):
+        classe = "Especulação: sem lucro"
+    elif pd.notna(margem_graham) and margem_graham > 0:
+        classe = "Abaixo do nº de Graham, mas reprovada"
+    else:
+        classe = "Sem margem de segurança"
+
+    return {
+        "Preço (R$)": preco, "LPA (R$)": lpa, "VPA (R$)": vpa,
+        "Nº de Graham (R$)": num_graham, "Margem de Graham %": margem_graham,
+        "P/L": pl_atual, "P/L médio 3a": pl3, "P/VPA": pvpa,
+        "Rendimento dos lucros %": rend_lucros,
+        "Prêmio sobre renda fixa %": rend_lucros - taxa_rf if pd.notna(rend_lucros) else np.nan,
+        "Liquidez corrente": liquidez, "Capital de giro líq./ação (R$)": ncav_acao,
+        "Anos seguidos de dividendos": anos_div,
+        "Critérios defensivos": sum(1 for _, v, _ in defensivo if v),
+        "Classificação de Graham": classe,
+        "_defensivo": defensivo, "_empreendedor": empreendedor,
+    }
+
+
+CURTO = {"Net-net (abaixo do capital de giro)": "Net-net", "Defensivo: aprovada": "Defensivo ✓",
+         "Empreendedor: aprovada": "Empreendedor ✓", "Abaixo do nº de Graham, mas reprovada": "Barata, reprovada",
+         "Sem margem de segurança": "Sem margem", "Especulação: sem lucro": "Especulação",
+         "Dados inconsistentes no Yahoo": "Dados ruins"}
+
+APROVADAS = ("Net-net (abaixo do capital de giro)", "Defensivo: aprovada", "Empreendedor: aprovada")
+
+
+def leitura_sr_mercado(queda_max: float, pontuacao: float, classe: str, margem: float) -> str:
+    """Cap. 8: a queda só tem significado como oportunidade quando há valor por trás."""
+    caiu = queda_max <= -20 or pontuacao >= 50
+    if classe.startswith("Dados"):
+        return "Dados do Yahoo inconsistentes: conferir no RI da empresa"
+    if classe.startswith("Especulação"):
+        return "Evitar: queda sem lucro por trás" if caiu else "Especulativa"
+    if classe in APROVADAS:
+        return "Sr. Mercado deprimido: oportunidade a estudar" if caiu else "Boa empresa a preço razoável"
+    if pd.notna(margem) and margem > 0:
+        return "Queda com algum valor: estudar com cuidado" if caiu else "Barata pelo nº de Graham"
+    return "Caiu, mas ainda sem margem de segurança" if caiu else "Preço cheio"
