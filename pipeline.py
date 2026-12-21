@@ -78,10 +78,11 @@ def indicadas(tab: pd.DataFrame) -> pd.DataFrame:
                       "Empreendedor: aprovada": "aprovada no perfil empreendedor"}.get(
                 r["Classificação de Graham"], "net-net, abaixo do capital de giro")
             m.append(f"Graham: {perfil}, {int(r['Critérios defensivos'])} de 7 "
-                     f"critérios defensivos, margem de {r['Margem de Graham %']:+.0f}% sobre o nº de Graham")
+                     f"critérios defensivos, nº de Graham de R$ {r['Nº de Graham (R$)']:.2f} "
+                     f"({r['Margem de Graham %']:.0f}% acima do preço)")
         if r["Bazin aprovada"]:
             m.append(f"Bazin: dividendos médios de {r['DY médio 3a %']:.1f}% ao ano nos últimos 3 anos, "
-                     f"{r['Margem Bazin %']:+.0f}% abaixo do preço teto")
+                     f"preço teto de R$ {r['Preço teto Bazin (R$)']:.2f} ({r['Margem Bazin %']:.0f}% acima do preço)")
         if r["Em promoção"]:
             m.append(f"Sr. Mercado deprimido: {r['Da máx. 52s %']:.0f}% desde a máxima de 52 semanas")
         return m
