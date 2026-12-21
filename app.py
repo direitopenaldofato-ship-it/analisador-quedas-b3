@@ -129,7 +129,7 @@ st.sidebar.header("Universo de ações")
 CELULAR = st.sidebar.toggle("Visão compacta (celular)", value=CELULAR)
 st.sidebar.markdown("**Os 5 setores do BESST**\n\n" + "\n".join(
     f"- **{nome}:** {d['desc']}" for nome, d in a.BESST.items()))
-so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value=False,
+so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value=True,
                              help="Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações, "
                                   "os setores perenes preferidos por quem investe para receber dividendos.")
 if so_besst:
