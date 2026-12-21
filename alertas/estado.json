@@ -1,0 +1,105 @@
+{
+ "atualizado": "2026-12-20T23:48-03:00",
+ "lista": {
+  "POMO4": {
+   "ticker": "POMO4",
+   "selo": "Graham + Bazin",
+   "preco": 3.04,
+   "da_max_52s": -57.2,
+   "margem_graham": 168.4,
+   "preco_teto_bazin": 10.67,
+   "margem_bazin": 251.1,
+   "dy_3a": 21.1
+  },
+  "AZZA3": {
+   "ticker": "AZZA3",
+   "selo": "Graham",
+   "preco": 13.9,
+   "da_max_52s": -50.4,
+   "margem_graham": 177.8,
+   "preco_teto_bazin": 30.69,
+   "margem_bazin": 120.8,
+   "dy_3a": 13.2
+  },
+  "BBDC3": {
+   "ticker": "BBDC3",
+   "selo": "Graham",
+   "preco": 12.91,
+   "da_max_52s": -35.4,
+   "margem_graham": 143.0,
+   "preco_teto_bazin": 21.41,
+   "margem_bazin": 65.9,
+   "dy_3a": 10.0
+  },
+  "PETR4": {
+   "ticker": "PETR4",
+   "selo": "Bazin",
+   "preco": 40.69,
+   "da_max_52s": -31.8,
+   "margem_graham": 142.1,
+   "preco_teto_bazin": 103.09,
+   "margem_bazin": 153.4,
+   "dy_3a": 15.2
+  },
+  "CYRE3": {
+   "ticker": "CYRE3",
+   "selo": "Graham",
+   "preco": 19.94,
+   "da_max_52s": -43.9,
+   "margem_graham": 136.4,
+   "preco_teto_bazin": 29.11,
+   "margem_bazin": 46.0,
+   "dy_3a": 8.8
+  },
+  "BBDC4": {
+   "ticker": "BBDC4",
+   "selo": "Graham",
+   "preco": 14.2,
+   "da_max_52s": -37.7,
+   "margem_graham": 121.4,
+   "preco_teto_bazin": 23.56,
+   "margem_bazin": 65.9,
+   "dy_3a": 10.0
+  },
+  "PETR3": {
+   "ticker": "PETR3",
+   "selo": "Bazin",
+   "preco": 45.86,
+   "da_max_52s": -31.0,
+   "margem_graham": 114.8,
+   "preco_teto_bazin": 103.09,
+   "margem_bazin": 124.8,
+   "dy_3a": 13.5
+  },
+  "LREN3": {
+   "ticker": "LREN3",
+   "selo": "Graham",
+   "preco": 8.95,
+   "da_max_52s": -44.2,
+   "margem_graham": 111.9,
+   "preco_teto_bazin": 11.61,
+   "margem_bazin": 29.7,
+   "dy_3a": 7.8
+  },
+  "VIVA3": {
+   "ticker": "VIVA3",
+   "selo": "Graham",
+   "preco": 14.29,
+   "da_max_52s": -59.9,
+   "margem_graham": 84.2,
+   "preco_teto_bazin": 11.64,
+   "margem_bazin": -18.6,
+   "dy_3a": 4.9
+  },
+  "TIMS3": {
+   "ticker": "TIMS3",
+   "selo": "Bazin",
+   "preco": 21.46,
+   "da_max_52s": -24.3,
+   "margem_graham": -5.8,
+   "preco_teto_bazin": 29.94,
+   "margem_bazin": 39.5,
+   "dy_3a": 8.4
+  }
+ }
+}
