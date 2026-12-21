@@ -9,10 +9,11 @@ import importlib
 import analise as a
 import bazin as bz
 import graham as g
+import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (a, g, bz):
+for _m in (a, g, bz, pl):
     importlib.reload(_m)
 VERSAO_DADOS = 3   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -96,6 +97,28 @@ def carregar(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
     return dados, a.tabela(dados)
 
 
+REPO_RAW = "https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
+NTFY_TOPICO = "quedas-b3-fb2ecbbaba94"
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def carregar_alertas():
+    """Lê o estado e o histórico salvos pelo alerta automático (GitHub Actions)."""
+    import io
+    import json
+    import urllib.request
+    estado, hist = None, pd.DataFrame()
+    try:
+        with urllib.request.urlopen(REPO_RAW + "alertas/estado.json", timeout=10) as r:
+            estado = json.loads(r.read().decode("utf-8"))
+        with urllib.request.urlopen(REPO_RAW + "alertas/historico.csv", timeout=10) as r:
+            hist = pd.read_csv(io.BytesIO(r.read()))
+        hist["data"] = pd.to_datetime(hist["data"], utc=True).dt.tz_convert("America/Sao_Paulo")
+    except Exception:
+        pass
+    return estado, hist
+
+
 @st.cache_data(ttl=86400, show_spinner="Lendo balanços e dividendos (uma vez por dia)…")
 def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
     return g.baixar_fundamentos(list(tickers))
@@ -148,39 +171,9 @@ if tab.empty:
     st.error("Não foi possível baixar dados. Verifique a conexão com a internet.")
     st.stop()
 
-# ---------------- Graham ----------------
+# ---------------- Graham + Bazin ----------------
 fund = fundamentos(tuple(sorted(dados)))
-aval = {}
-for _, r in tab.iterrows():
-    aval[r["Ticker"]] = g.avaliar(fund.get(r["Ticker"], {}), r["Preço (R$)"], r["Setor"], taxa_rf, receita_min)
-gcols = ["Nº de Graham (R$)", "Margem de Graham %", "P/L", "P/L médio 3a", "P/VPA", "Rendimento dos lucros %",
-         "Prêmio sobre renda fixa %", "Liquidez corrente", "Capital de giro líq./ação (R$)",
-         "Anos seguidos de dividendos", "Critérios defensivos", "Classificação de Graham"]
-for c in gcols:
-    tab[c] = tab["Ticker"].map(lambda t: aval[t][c])
-# ---------------- Bazin ----------------
-avb = {}
-for _, r in tab.iterrows():
-    lucro_ok = not r["Classificação de Graham"].startswith(("Especulação", "Dados"))
-    avb[r["Ticker"]] = bz.avaliar(fund.get(r["Ticker"], {}), r["Preço (R$)"], dados[r["Ticker"]]["Close"],
-                                  r["Setor"], lucro_ok, dy_min)
-bcols = ["DY 12m %", "DY médio 3a %", "Dividendo médio 3a (R$)", "Preço teto Bazin (R$)", "Margem Bazin %",
-         "Classificação Bazin", "Bazin aprovada"]
-for c in bcols:
-    tab[c] = tab["Ticker"].map(lambda t: avb[t][c])
-BZ_CURTO = {"Bazin: aprovada": "Bazin ✓", "Bazin: faixa aceitável (5–6%)": "Aceitável",
-            "Sem dividendos: 'não existe'": "Sem dividendos", "Bazin: reprovada": "Reprovada"}
-tab["Bazin"] = tab["Classificação Bazin"].map(lambda c: BZ_CURTO.get(c, "Yield baixo"))
-
-tab["Sr. Mercado"] = [g.leitura_sr_mercado(r["Da máx. 52s %"], r["Pontuação de queda"],
-                                           r["Classificação de Graham"], r["Margem de Graham %"],
-                                           r["Bazin aprovada"])
-                      for _, r in tab.iterrows()]
-tab["Aprovada Graham"] = tab["Classificação de Graham"].isin(g.APROVADAS)
-tab["Aprovada"] = tab["Aprovada Graham"] | tab["Bazin aprovada"]
-tab["Graham"] = tab["Classificação de Graham"].map(g.CURTO)
-tab["Selo"] = [("Graham + Bazin" if a_ and b_ else "Graham" if a_ else "Bazin" if b_ else "")
-               for a_, b_ in zip(tab["Aprovada Graham"], tab["Bazin aprovada"])]
+tab, aval, avb = pl.combinar(tab, dados, fund, taxa_rf, receita_min, dy_min)
 
 faltando = sorted(set(universo) - set(dados))
 if faltando:
@@ -238,10 +231,40 @@ with aba_graham:
         ("Caíram sem lucro", f"{(caiu & tab['Classificação de Graham'].str.startswith('Especulação')).sum()}",
          "especulação: evitar", "vermelho"),
     ])
+    # ---- Alertas ----
+    estado, hist = carregar_alertas()
+    novas = set()
+    if not hist.empty:
+        limite = pd.Timestamp.now(tz="America/Sao_Paulo") - pd.Timedelta(days=7)
+        rec = hist[hist["evento"].isin(["entrou", "saiu"]) & (hist["data"] >= limite - pd.Timedelta(days=23))]
+        novas = set(hist[(hist["evento"] == "entrou") & (hist["data"] >= limite)]["ticker"])
+        if len(rec):
+            st.subheader("🔔 Alertas recentes")
+            for _, e in rec.sort_values("data", ascending=False).head(12).iterrows():
+                quando = e["data"].strftime("%d/%m %H:%M")
+                if e["evento"] == "entrou":
+                    st.success(f"**{e['ticker']}** entrou na lista ({e['selo']}) em {quando}: R$ {e['preco']:.2f}, "
+                               f"{e['da_max_52s']:.0f}% da máxima.")
+                else:
+                    st.info(f"**{e['ticker']}** saiu da lista em {quando}.")
+    with st.expander("🔔 Receber alertas no iPhone"):
+        st.markdown(
+            "Um robô no GitHub confere a lista **em todo dia útil às 13h17 e às 18h23** (horário de Brasília) e "
+            "avisa quando uma ação **entra** na lista do Sr. Mercado deprimido. Para receber no iPhone:\n"
+            "1. Instale o app gratuito **ntfy** na App Store.\n"
+            "2. Abra o ntfy, toque em **+**, cole o tópico abaixo e toque em **Subscribe**. Não precisa de conta.\n"
+            "3. Permita as notificações quando o iPhone pedir.")
+        st.code(NTFY_TOPICO, language=None)
+        st.caption("Os alertas usam os critérios padrão (renda fixa 12%, receita mínima R$ 4 bi, dividend yield "
+                   "mínimo 6%), não os valores que você mudar no menu lateral.")
+        if estado:
+            st.caption(f"Última verificação: {pd.Timestamp(estado['atualizado']).strftime('%d/%m/%Y %H:%M')} · "
+                       f"{len(estado.get('lista', {}))} ações na lista.")
+        else:
+            st.caption("A primeira verificação ainda não rodou.")
+
     # ---- Lista: Sr. Mercado deprimido ----
-    dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")].copy()
-    dep["_o"] = dep["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1})
-    dep = dep.sort_values(["_o", "Margem de Graham %"], ascending=[True, False])
+    dep = pl.deprimidas(tab)
     st.subheader(f"Sr. Mercado deprimido: {len(dep)} ações")
     st.caption("Caíram forte (20% ou mais desde a máxima, ou pontuação de queda ≥ 50) **e** passam nos critérios "
                "de Graham ou de Bazin. As que passam nos dois aparecem primeiro. São candidatas a estudo, "
@@ -260,7 +283,8 @@ with aba_graham:
                       ("Margem Bazin", nf(r["Margem Bazin %"], "+.0f", suf="%")),
                       ("Dividend yield", nf(r["DY médio 3a %"], ".1f", suf="%")), ("P/L", nf(r["P/L"], ".1f"))]
             cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
-            selo = f'<span class="sl">{esc(r["Selo"])}</span>'
+            selo = f'<span class="sl">{esc(r["Selo"])}</span>' + (
+                '<span class="sl nv">NOVA</span>' if r["Ticker"] in novas else "")
             return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{selo}'
                     f'<span class="cr">{esc(r["Setor"])} · Graham: {esc(r["Graham"])} · Bazin: {esc(r["Bazin"])}'
                     f'</span></div><div class="dg">{cel}</div></div>')
@@ -268,6 +292,7 @@ with aba_graham:
                     'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
                     '.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px 10px}'
                     '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
+                    '.nv{background:#d07a00}'
                     '@media(max-width:640px){.dg{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>'
                     + "".join(item(r) for _, r in dep.iterrows()), unsafe_allow_html=True)
         exp = dep[["Ticker", "Setor", "Selo", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)",
