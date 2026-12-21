@@ -257,15 +257,15 @@ with aba_comprar:
             cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
             mot = "".join(f"<li>{esc(x)}</li>" for x in r["Motivos"])
             return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{nivel}{promo}'
-                    f'<span class="cr">{esc(r["Setor"])}</span></div><div class="dg">{cel}</div>'
+                    f'<span class="cr">{esc(r["Setor"])}</span></div><div class="dg2">{cel}</div>'
                     f'<ul class="mt">{mot}</ul></div>')
         st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
                     'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
-                    '.dg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}'
+                    '.dg2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}'
                     '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
                     '.um{background:#59b36b}.nv{background:#d07a00}'
                     '.mt{margin:8px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.85}'
-                    '@media(max-width:640px){.dg{grid-template-columns:1fr 1fr}}</style>'
+                    '@media(max-width:640px){.dg2{grid-template-columns:1fr 1fr}}</style>'
                     + "".join(card(r) for _, r in ind.iterrows()), unsafe_allow_html=True)
         st.caption("**Comprar até** é o preço máximo que ainda respeita a margem de segurança. **Folga** é quanto "
                    "o preço pode subir até lá. **Em promoção** = caiu 20% ou mais desde a máxima, ou tem "

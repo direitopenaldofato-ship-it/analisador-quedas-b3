@@ -74,7 +74,10 @@ def indicadas(tab: pd.DataFrame) -> pd.DataFrame:
     def motivos(r):
         m = []
         if r["Aprovada Graham"]:
-            m.append(f"Graham: {r['Classificação de Graham'].lower()}, {int(r['Critérios defensivos'])} de 7 "
+            perfil = {"Defensivo: aprovada": "aprovada no perfil defensivo",
+                      "Empreendedor: aprovada": "aprovada no perfil empreendedor"}.get(
+                r["Classificação de Graham"], "net-net, abaixo do capital de giro")
+            m.append(f"Graham: {perfil}, {int(r['Critérios defensivos'])} de 7 "
                      f"critérios defensivos, margem de {r['Margem de Graham %']:+.0f}% sobre o nº de Graham")
         if r["Bazin aprovada"]:
             m.append(f"Bazin: dividendos médios de {r['DY médio 3a %']:.1f}% ao ano nos últimos 3 anos, "
