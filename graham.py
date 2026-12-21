@@ -64,6 +64,7 @@ def _um(ticker: str) -> dict:
     pl = _linha(bs, "Stockholders Equity", "Common Stock Equity")
     ult = lambda s: float(s.iloc[-1]) if len(s) else np.nan
     out.update(ac=ult(ac), pc=ult(pc), dlp=ult(dlp), pt=ult(pt), pl=ult(pl))
+    div_falhou = False
     try:
         d = t.dividends
         out["anos_div"] = sorted({int(y) for y in d.index.year})
@@ -72,7 +73,32 @@ def _um(ticker: str) -> dict:
                             for ix, v in d.items()]
     except Exception:
         out["anos_div"], out["div_ano"], out["div_datas"] = [], {}, []
+        div_falhou = True
+    out["fonte"] = "Yahoo"
+
+    # Reserva: se o Yahoo limitou o acesso ou deixou dados essenciais faltando, completa com o Investidor10.
+    if not info or _vazio(out["lpa"]) or _vazio(out["vpa"]) or not out["lucros"] or div_falhou:
+        try:
+            import investidor10 as i10
+            extra = i10.fundamentos(ticker)
+        except Exception:
+            extra = {}
+        usados = [k for k, v in extra.items() if not _vazio(v) and _vazio(out.get(k))]
+        if div_falhou and extra.get("div_datas"):
+            usados += [k for k in ("anos_div", "div_ano", "div_datas") if k not in usados]
+        for k in usados:
+            out[k] = extra[k]
+        if usados:
+            out["fonte"] = "Investidor10" if not info else "Yahoo + Investidor10"
     return out
+
+
+def _vazio(v) -> bool:
+    if v is None:
+        return True
+    if isinstance(v, float) and np.isnan(v):
+        return True
+    return isinstance(v, (list, dict)) and len(v) == 0
 
 
 def baixar_fundamentos(tickers: list[str]) -> dict[str, dict]:

@@ -9,13 +9,14 @@ import importlib
 import analise as a
 import bazin as bz
 import graham as g
+import investidor10 as i10
 import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (a, g, bz, pl):
+for _m in (i10, a, g, bz, pl):
     importlib.reload(_m)
-VERSAO_DADOS = 3   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
+VERSAO_DADOS = 4   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
 from pathlib import Path
 
@@ -195,7 +196,8 @@ if st.sidebar.button("Atualizar dados agora"):
 st.title("📉 Quedas na B3 · Graham e Bazin" if CELULAR else "📉 Quedas na B3 à luz de Graham e Bazin")
 st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
            "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
-           "Ações*. Yahoo Finance, ~15 min de atraso. Não é recomendação.")
+           "Ações*. Dados do Yahoo Finance (~15 min de atraso), com o Investidor10 como reserva. "
+           "Não é recomendação.")
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
@@ -209,6 +211,20 @@ if tab.empty:
 # ---------------- Graham + Bazin ----------------
 fund = fundamentos(tuple(sorted(dados)))
 tab, aval, avb = pl.combinar(tab, dados, fund, taxa_rf, receita_min, dy_min)
+
+# De onde vieram os dados (o Investidor10 só entra quando o Yahoo falha).
+_fp = a.fontes(dados)
+_ff: dict[str, int] = {}
+for _v in fund.values():
+    _ff[_v.get("fonte", "Yahoo")] = _ff.get(_v.get("fonte", "Yahoo"), 0) + 1
+_reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Investidor10" in k_)
+st.sidebar.caption(
+    "Fontes · cotações: " + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
+    + " · fundamentos: " + ", ".join(f"{k_} {n_}" for k_, n_ in _ff.items()))
+if _reserva:
+    st.caption(f"ℹ️ O Yahoo Finance limitou ou falhou em parte dos dados; o Investidor10 completou "
+               f"{_fp.get('Investidor10', 0)} cotações e {sum(n_ for k_, n_ in _ff.items() if 'Investidor10' in k_)} "
+               "fundamentos.")
 
 faltando = sorted(set(universo) - set(dados))
 if faltando:

@@ -1,6 +1,8 @@
 """Cálculos do Analisador de Quedas B3 (sem dependência do Streamlit)."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -50,18 +52,43 @@ def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:
     simbolos = [f"{t.strip().upper()}.SA" for t in tickers if t.strip()]
     if not simbolos:
         return {}
-    bruto = yf.download(simbolos, period=periodo, interval="1d", group_by="ticker",
-                        auto_adjust=False, progress=False, threads=True)
+    try:
+        bruto = yf.download(simbolos, period=periodo, interval="1d", group_by="ticker",
+                            auto_adjust=False, progress=False, threads=True)
+    except Exception:
+        bruto = pd.DataFrame()
     dados: dict[str, pd.DataFrame] = {}
     for s in simbolos:
         try:
             df = bruto[s] if isinstance(bruto.columns, pd.MultiIndex) else bruto
         except KeyError:
             continue
+        if "Close" not in df:
+            continue
         df = df.dropna(subset=["Close"])
         if len(df) >= 30:
+            df.attrs["fonte"] = "Yahoo"
             dados[s.removesuffix(".SA")] = df
+
+    # Reserva: o que o Yahoo não entregou (limite de acesso, erro) vem do Investidor10.
+    faltam = [s.removesuffix(".SA") for s in simbolos if s.removesuffix(".SA") not in dados]
+    if faltam:
+        import investidor10 as i10
+        dias = {"1y": 365, "2y": 730, "5y": 1825}.get(periodo, 1825)
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            for t, df in zip(faltam, ex.map(lambda t: i10.precos(t, dias), faltam)):
+                if df is not None and len(df) >= 30:
+                    dados[t] = df
     return dados
+
+
+def fontes(dados: dict[str, pd.DataFrame]) -> dict[str, int]:
+    """Quantas ações vieram de cada fonte de cotações."""
+    cont: dict[str, int] = {}
+    for df in dados.values():
+        f = df.attrs.get("fonte", "Yahoo")
+        cont[f] = cont.get(f, 0) + 1
+    return cont
 
 
 def rsi(fech: pd.Series, n: int = 14) -> pd.Series:
