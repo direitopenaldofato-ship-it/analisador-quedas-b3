@@ -238,6 +238,126 @@ if so_abaixo_mm200:
 if so_graham:
     f = f[f["Aprovada"]]
 
+def analise_individual(tk: str, k: str = ""):
+    """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
+    df = dados[tk]
+    l = tab.set_index("Ticker").loc[tk]
+
+    cartoes([
+        ("Preço", f"R$ {l['Preço (R$)']:.2f}", f"{l['Dia %']:+.2f}% no dia", sinal(l["Dia %"])),
+        ("1 mês", f"{l['1 mês %']:+.1f}%", f"12 meses {l['12 meses %']:+.1f}%", None),
+        ("Da máxima 52s", f"{l['Da máx. 52s %']:+.1f}%", f"máx. R$ {l['Máx. 52s (R$)']:.2f}", None),
+        ("RSI 14", f"{l['RSI 14']:.0f}", "sobrevendida" if l["RSI 14"] < 30 else "", "vermelho"),
+        ("Alta p/ voltar à máx.", f"+{a.recuperacao_necessaria(l['Da máx. 52s %']):.1f}%", "", None),
+    ])
+
+    if l["Sinais"]:
+        st.warning("Sinais técnicos: " + l["Sinais"] + ". (Bazin chama a análise técnica de “tecnomania”: "
+                   "use só como contexto, nunca como motivo de compra.)")
+
+    # ---- Graham ----
+    av = aval[tk]
+    st.subheader(f"Graham: {l['Classificação de Graham']}")
+    st.markdown(f"**Leitura do Sr. Mercado:** {l['Sr. Mercado']}")
+    fmt = lambda v, p="R$ ", d=2: "—" if pd.isna(v) else f"{p}{v:.{d}f}"
+    cartoes([
+        ("Nº de Graham", fmt(av["Nº de Graham (R$)"]), "√(22,5 × LPA × VPA)", None),
+        ("Margem de Graham", "—" if pd.isna(av["Margem de Graham %"]) else f"{av['Margem de Graham %']:+.0f}%",
+         "acima de 0: preço abaixo do valor", sinal(av["Margem de Graham %"]) if pd.notna(av["Margem de Graham %"]) else None),
+        ("Rendimento dos lucros", "—" if pd.isna(av["Rendimento dos lucros %"]) else f"{av['Rendimento dos lucros %']:.1f}%",
+         f"renda fixa {taxa_rf:.1f}%", sinal(av["Prêmio sobre renda fixa %"]) if pd.notna(av["Prêmio sobre renda fixa %"]) else None),
+        ("Capital de giro líq./ação", fmt(av["Capital de giro líq./ação (R$)"]),
+         "net-net se o preço estiver abaixo", None),
+    ])
+    marca = {True: "✅", False: "❌", None: "➖"}
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown(f"**Investidor defensivo (cap. 14): {av['Critérios defensivos']} de 7**")
+        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_defensivo"]))
+    with c2:
+        st.markdown("**Investidor empreendedor (cap. 15)**")
+        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_empreendedor"]))
+    st.caption("➖ = sem dados ou não se aplica. O Yahoo fornece só ~4 anos de balanços; Graham pedia 10 anos "
+               "de lucros e 20 de dividendos (contados aqui desde 2005, quando há histórico).")
+
+    # ---- Bazin ----
+    bv = avb[tk]
+    st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
+    cartoes([
+        ("Preço teto", fmt(bv["Preço teto Bazin (R$)"]), f"dividendo médio × {100 / dy_min:.2f}", None),
+        ("Margem Bazin", "—" if pd.isna(bv["Margem Bazin %"]) else f"{bv['Margem Bazin %']:+.0f}%",
+         "acima de 0: preço abaixo do teto",
+         sinal(bv["Margem Bazin %"]) if pd.notna(bv["Margem Bazin %"]) else None),
+        ("Yield 12 meses", "—" if pd.isna(bv["DY 12m %"]) else f"{bv['DY 12m %']:.1f}%", f"mínimo {dy_min:g}%",
+         sinal(bv["DY 12m %"] - dy_min) if pd.notna(bv["DY 12m %"]) else None),
+        ("Teto a 5% (20×)", fmt(bv["Teto 20x (R$)"]), "limite do aceitável", None),
+    ])
+    yb = go.Figure(go.Bar(x=[str(a_) for a_ in bv["_anos"]], y=[0 if pd.isna(y) else y for y in bv["_ys"]],
+                          marker_color=["#1f8a4c" if pd.notna(y) and y >= dy_min else "#c23b3b" for y in bv["_ys"]],
+                          text=[("—" if pd.isna(y) else f"{y:.1f}%") + f"<br>R$ {d_:.2f}"
+                                for y, d_ in zip(bv["_ys"], bv["_divs"])], textposition="auto"))
+    yb.add_hline(y=dy_min, line_dash="dot", annotation_text=f"mínimo de Bazin ({dy_min:g}%)")
+    yb.update_layout(margin=dict(l=10, r=10, t=30, b=10), yaxis_ticksuffix="%", xaxis_type="category",
+                     title="Yield por ano" if CELULAR else
+                     "Yield de cada ano sobre o preço médio do ano (dividendo por ação no rótulo)")
+    mostrar(yb, 280, 260)
+    st.markdown("\n".join(f"- {marca[v]} **{n_}**: {t_}" for n_, v, t_ in bv["_bazin"]))
+    st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
+               "negativas ameaçam o lucro e os dividendos.")
+
+    janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A", "5A"], horizontal=True,
+                      index=0 if CELULAR else 2, key=f"janela{k}")
+    n = {"3M": 63, "6M": 126, "1A": 252, "2A": 504, "5A": 1260}[janela]
+    full = df.copy()
+    full["MM50"] = full["Close"].rolling(50).mean()
+    full["MM200"] = full["Close"].rolling(200).mean()
+    full["RSI"] = a.rsi(full["Close"])
+    full["Topo"] = full["Close"].cummax()
+    full["Drawdown"] = (full["Close"] / full["Topo"] - 1) * 100
+    d = full.iloc[-n:]
+
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.6, 0.2, 0.2], vertical_spacing=0.03)
+    fig.add_trace(go.Candlestick(x=d.index, open=d["Open"], high=d["High"], low=d["Low"], close=d["Close"],
+                                 name=tk, increasing_line_color="#2e9e5b", decreasing_line_color="#d64545"),
+                  1, 1)
+    fig.add_trace(go.Scatter(x=d.index, y=d["MM50"], name="MM50", line=dict(width=1.3, color="#e0a100")), 1, 1)
+    fig.add_trace(go.Scatter(x=d.index, y=d["MM200"], name="MM200", line=dict(width=1.3, color="#3b6fd6")), 1, 1)
+    fig.add_trace(go.Bar(x=d.index, y=d["Volume"], name="Volume", marker_color="#9aa4b2"), 2, 1)
+    fig.add_trace(go.Scatter(x=d.index, y=d["RSI"], name="RSI", line=dict(color="#7d4cc2")), 3, 1)
+    ng = av["Nº de Graham (R$)"]
+    if pd.notna(ng) and d["Low"].min() * 0.5 < ng < d["High"].max() * 1.5:
+        fig.add_hline(y=ng, line_dash="dash", line_color="#1f8a4c", row=1, col=1,
+                      annotation_text=f"Nº de Graham R$ {ng:.2f}", annotation_position="top left")
+    pt_ = bv["Preço teto Bazin (R$)"]
+    if pd.notna(pt_) and d["Low"].min() * 0.5 < pt_ < d["High"].max() * 1.5:
+        fig.add_hline(y=pt_, line_dash="dash", line_color="#d07a00", row=1, col=1,
+                      annotation_text=f"Preço teto Bazin R$ {pt_:.2f}", annotation_position="bottom left")
+    fig.add_hrect(y0=0, y1=30, fillcolor="#d64545", opacity=0.08, line_width=0, row=3, col=1)
+    fig.add_hrect(y0=70, y1=100, fillcolor="#2e9e5b", opacity=0.08, line_width=0, row=3, col=1)
+    fig.update_layout(xaxis_rangeslider_visible=False, margin=dict(l=10, r=10, t=10, b=10),
+                      legend=dict(orientation="h", y=1.02))
+    fig.update_yaxes(range=[0, 100], row=3, col=1)
+    mostrar(fig, 720, 560)
+
+    st.subheader("Drawdown (queda a partir do topo anterior)")
+    fig = go.Figure(go.Scatter(x=d.index, y=d["Drawdown"], fill="tozeroy", line_color="#d64545"))
+    fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), yaxis_ticksuffix="%")
+    mostrar(fig, 260, 220)
+
+    st.subheader("Maiores quedas diárias no período")
+    ret = (d["Close"].pct_change() * 100).dropna().nsmallest(10)
+    st.dataframe(pd.DataFrame({"Data": ret.index.date, "Variação %": ret.round(2).values,
+                               "Volume x média 20d": (d["Volume"] / d["Volume"].rolling(20).mean())
+                               .reindex(ret.index).round(1).values}),
+                 hide_index=True, width="stretch")
+
+
+@st.dialog("Análise individual", width="large")
+def abrir_analise(tk: str):
+    st.markdown(f"### {tk}")
+    analise_individual(tk, "_dlg")
+
+
 aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ["Para comprar", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
@@ -287,8 +407,12 @@ with aba_comprar:
                     '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
                     '.um{background:#59b36b}.nv{background:#d07a00}'
                     '.mt{margin:8px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.85}'
-                    '@media(max-width:640px){.dg2{grid-template-columns:1fr 1fr}}</style>'
-                    + "".join(card(r) for _, r in ind.iterrows()), unsafe_allow_html=True)
+                    '@media(max-width:640px){.dg2{grid-template-columns:1fr 1fr}}'
+                    '.dp{margin-bottom:4px}</style>', unsafe_allow_html=True)
+        for _, r in ind.iterrows():
+            st.markdown(card(r), unsafe_allow_html=True)
+            if st.button(f"Abrir análise de {r['Ticker']} ›", key=f"abrir_{r['Ticker']}", width="stretch"):
+                abrir_analise(r["Ticker"])
         st.caption("**Comprar até** é o preço máximo que ainda respeita a margem de segurança. **Folga** é quanto "
                    "o preço pode subir até lá. **Em promoção** = caiu 20% ou mais desde a máxima, ou tem "
                    "pontuação de queda ≥ 50.")
@@ -634,116 +758,7 @@ with aba_setor:
 with aba_detalhe:
     opcoes = list(f["Ticker"]) or list(tab["Ticker"])
     tk = st.selectbox("Ação", opcoes)
-    df = dados[tk]
-    l = tab.set_index("Ticker").loc[tk]
-
-    cartoes([
-        ("Preço", f"R$ {l['Preço (R$)']:.2f}", f"{l['Dia %']:+.2f}% no dia", sinal(l["Dia %"])),
-        ("1 mês", f"{l['1 mês %']:+.1f}%", f"12 meses {l['12 meses %']:+.1f}%", None),
-        ("Da máxima 52s", f"{l['Da máx. 52s %']:+.1f}%", f"máx. R$ {l['Máx. 52s (R$)']:.2f}", None),
-        ("RSI 14", f"{l['RSI 14']:.0f}", "sobrevendida" if l["RSI 14"] < 30 else "", "vermelho"),
-        ("Alta p/ voltar à máx.", f"+{a.recuperacao_necessaria(l['Da máx. 52s %']):.1f}%", "", None),
-    ])
-
-    if l["Sinais"]:
-        st.warning("Sinais técnicos: " + l["Sinais"] + ". (Bazin chama a análise técnica de “tecnomania”: "
-                   "use só como contexto, nunca como motivo de compra.)")
-
-    # ---- Graham ----
-    av = aval[tk]
-    st.subheader(f"Graham: {l['Classificação de Graham']}")
-    st.markdown(f"**Leitura do Sr. Mercado:** {l['Sr. Mercado']}")
-    fmt = lambda v, p="R$ ", d=2: "—" if pd.isna(v) else f"{p}{v:.{d}f}"
-    cartoes([
-        ("Nº de Graham", fmt(av["Nº de Graham (R$)"]), "√(22,5 × LPA × VPA)", None),
-        ("Margem de Graham", "—" if pd.isna(av["Margem de Graham %"]) else f"{av['Margem de Graham %']:+.0f}%",
-         "acima de 0: preço abaixo do valor", sinal(av["Margem de Graham %"]) if pd.notna(av["Margem de Graham %"]) else None),
-        ("Rendimento dos lucros", "—" if pd.isna(av["Rendimento dos lucros %"]) else f"{av['Rendimento dos lucros %']:.1f}%",
-         f"renda fixa {taxa_rf:.1f}%", sinal(av["Prêmio sobre renda fixa %"]) if pd.notna(av["Prêmio sobre renda fixa %"]) else None),
-        ("Capital de giro líq./ação", fmt(av["Capital de giro líq./ação (R$)"]),
-         "net-net se o preço estiver abaixo", None),
-    ])
-    marca = {True: "✅", False: "❌", None: "➖"}
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown(f"**Investidor defensivo (cap. 14): {av['Critérios defensivos']} de 7**")
-        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_defensivo"]))
-    with c2:
-        st.markdown("**Investidor empreendedor (cap. 15)**")
-        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_empreendedor"]))
-    st.caption("➖ = sem dados ou não se aplica. O Yahoo fornece só ~4 anos de balanços; Graham pedia 10 anos "
-               "de lucros e 20 de dividendos (contados aqui desde 2005, quando há histórico).")
-
-    # ---- Bazin ----
-    bv = avb[tk]
-    st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
-    cartoes([
-        ("Preço teto", fmt(bv["Preço teto Bazin (R$)"]), f"dividendo médio × {100 / dy_min:.2f}", None),
-        ("Margem Bazin", "—" if pd.isna(bv["Margem Bazin %"]) else f"{bv['Margem Bazin %']:+.0f}%",
-         "acima de 0: preço abaixo do teto",
-         sinal(bv["Margem Bazin %"]) if pd.notna(bv["Margem Bazin %"]) else None),
-        ("Yield 12 meses", "—" if pd.isna(bv["DY 12m %"]) else f"{bv['DY 12m %']:.1f}%", f"mínimo {dy_min:g}%",
-         sinal(bv["DY 12m %"] - dy_min) if pd.notna(bv["DY 12m %"]) else None),
-        ("Teto a 5% (20×)", fmt(bv["Teto 20x (R$)"]), "limite do aceitável", None),
-    ])
-    yb = go.Figure(go.Bar(x=[str(a_) for a_ in bv["_anos"]], y=[0 if pd.isna(y) else y for y in bv["_ys"]],
-                          marker_color=["#1f8a4c" if pd.notna(y) and y >= dy_min else "#c23b3b" for y in bv["_ys"]],
-                          text=[("—" if pd.isna(y) else f"{y:.1f}%") + f"<br>R$ {d_:.2f}"
-                                for y, d_ in zip(bv["_ys"], bv["_divs"])], textposition="auto"))
-    yb.add_hline(y=dy_min, line_dash="dot", annotation_text=f"mínimo de Bazin ({dy_min:g}%)")
-    yb.update_layout(margin=dict(l=10, r=10, t=30, b=10), yaxis_ticksuffix="%", xaxis_type="category",
-                     title="Yield por ano" if CELULAR else
-                     "Yield de cada ano sobre o preço médio do ano (dividendo por ação no rótulo)")
-    mostrar(yb, 280, 260)
-    st.markdown("\n".join(f"- {marca[v]} **{n_}**: {t_}" for n_, v, t_ in bv["_bazin"]))
-    st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
-               "negativas ameaçam o lucro e os dividendos.")
-
-    janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A", "5A"], horizontal=True,
-                      index=0 if CELULAR else 2)
-    n = {"3M": 63, "6M": 126, "1A": 252, "2A": 504, "5A": 1260}[janela]
-    full = df.copy()
-    full["MM50"] = full["Close"].rolling(50).mean()
-    full["MM200"] = full["Close"].rolling(200).mean()
-    full["RSI"] = a.rsi(full["Close"])
-    full["Topo"] = full["Close"].cummax()
-    full["Drawdown"] = (full["Close"] / full["Topo"] - 1) * 100
-    d = full.iloc[-n:]
-
-    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.6, 0.2, 0.2], vertical_spacing=0.03)
-    fig.add_trace(go.Candlestick(x=d.index, open=d["Open"], high=d["High"], low=d["Low"], close=d["Close"],
-                                 name=tk, increasing_line_color="#2e9e5b", decreasing_line_color="#d64545"),
-                  1, 1)
-    fig.add_trace(go.Scatter(x=d.index, y=d["MM50"], name="MM50", line=dict(width=1.3, color="#e0a100")), 1, 1)
-    fig.add_trace(go.Scatter(x=d.index, y=d["MM200"], name="MM200", line=dict(width=1.3, color="#3b6fd6")), 1, 1)
-    fig.add_trace(go.Bar(x=d.index, y=d["Volume"], name="Volume", marker_color="#9aa4b2"), 2, 1)
-    fig.add_trace(go.Scatter(x=d.index, y=d["RSI"], name="RSI", line=dict(color="#7d4cc2")), 3, 1)
-    ng = av["Nº de Graham (R$)"]
-    if pd.notna(ng) and d["Low"].min() * 0.5 < ng < d["High"].max() * 1.5:
-        fig.add_hline(y=ng, line_dash="dash", line_color="#1f8a4c", row=1, col=1,
-                      annotation_text=f"Nº de Graham R$ {ng:.2f}", annotation_position="top left")
-    pt_ = bv["Preço teto Bazin (R$)"]
-    if pd.notna(pt_) and d["Low"].min() * 0.5 < pt_ < d["High"].max() * 1.5:
-        fig.add_hline(y=pt_, line_dash="dash", line_color="#d07a00", row=1, col=1,
-                      annotation_text=f"Preço teto Bazin R$ {pt_:.2f}", annotation_position="bottom left")
-    fig.add_hrect(y0=0, y1=30, fillcolor="#d64545", opacity=0.08, line_width=0, row=3, col=1)
-    fig.add_hrect(y0=70, y1=100, fillcolor="#2e9e5b", opacity=0.08, line_width=0, row=3, col=1)
-    fig.update_layout(xaxis_rangeslider_visible=False, margin=dict(l=10, r=10, t=10, b=10),
-                      legend=dict(orientation="h", y=1.02))
-    fig.update_yaxes(range=[0, 100], row=3, col=1)
-    mostrar(fig, 720, 560)
-
-    st.subheader("Drawdown (queda a partir do topo anterior)")
-    fig = go.Figure(go.Scatter(x=d.index, y=d["Drawdown"], fill="tozeroy", line_color="#d64545"))
-    fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), yaxis_ticksuffix="%")
-    mostrar(fig, 260, 220)
-
-    st.subheader("Maiores quedas diárias no período")
-    ret = (d["Close"].pct_change() * 100).dropna().nsmallest(10)
-    st.dataframe(pd.DataFrame({"Data": ret.index.date, "Variação %": ret.round(2).values,
-                               "Volume x média 20d": (d["Volume"] / d["Volume"].rolling(20).mean())
-                               .reindex(ret.index).round(1).values}),
-                 hide_index=True, width="stretch")
+    analise_individual(tk)
 
 with aba_licoes:
     st.markdown("""
