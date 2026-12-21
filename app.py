@@ -114,10 +114,11 @@ opacity:.7}.gms{display:flex;justify-content:space-between;font-size:.78rem;marg
 border-bottom:1px solid rgba(128,128,128,.25)}.rr:last-of-type{border-bottom:none}
 .rl{font-weight:600}.rv{text-align:right;font-weight:600}.rv small{display:block;font-weight:400;opacity:.75}
 .rc details{font-size:.82rem;opacity:.85;margin-top:2px}.rc details summary{cursor:pointer}
-.rbar{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.2);margin:22px 6px 26px}
+.rbar{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.2);margin:18px 30px 44px}
 .rbar .rf{position:absolute;top:0;height:8px;border-radius:4px;background:#3b6fd6;opacity:.35}
 .rbar .rp{position:absolute;top:-7px;width:3px;height:22px;border-radius:2px}
-.rbar .rt{position:absolute;font-size:.72rem;white-space:nowrap;transform:translateX(-50%)}
+.rbar .rt{position:absolute;font-size:.72rem;white-space:nowrap;transform:translateX(-50%);text-align:center;line-height:1.2;opacity:.8}
+.rleg{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.92rem}.rleg span:nth-child(2){flex:1}.rsq{width:4px;height:16px;border-radius:2px;flex:none}
 .rdist{display:flex;align-items:center;gap:8px;margin:5px 0}.rdist .rn{width:72px;font-weight:600}
 .rdist .rb{flex:1;height:10px;border-radius:5px;background:rgba(128,128,128,.18);overflow:hidden}
 .rdist .rb div{height:10px}.rdist .rq{width:56px;text-align:right;font-size:.9rem}
@@ -833,21 +834,46 @@ def quadro_recomendacao(tk, pr, av, bv):
             if al.get(k):
                 h += (f'<div style="display:flex;justify-content:space-between;margin-top:6px"><span>{rot}</span>'
                       f'<span><b>{_brl(al[k])}</b> &nbsp;{_seta(po[k])}</span></div>')
-        # régua do menor ao maior alvo, com o preço atual e o preço justo do app
-        pts = [x for x in (al.get("menor"), al.get("maior"), preco, n["alvo"]) if x]
-        lo, hi = min(pts) * 0.95, max(pts) * 1.05
-        pos = lambda v: (v - lo) / (hi - lo) * 100
-        if al.get("menor") and al.get("maior"):
-            h += (f'<div class="rbar"><div class="rf" style="left:{pos(al["menor"]):.1f}%;'
-                  f'width:{pos(al["maior"]) - pos(al["menor"]):.1f}%"></div>'
-                  f'<div class="rp" style="left:{pos(preco):.1f}%;background:#111"></div>'
-                  f'<div class="rt" style="left:{pos(preco):.1f}%;top:-20px">hoje</div>'
-                  f'<div class="rp" style="left:{pos(al["medio"]):.1f}%;background:#3b6fd6"></div>'
-                  f'<div class="rt" style="left:{pos(al["medio"]):.1f}%;top:14px;color:#3b6fd6">analistas</div>'
-                  + (f'<div class="rp" style="left:{pos(n["alvo"]):.1f}%;background:#1f8a4c"></div>'
-                     f'<div class="rt" style="left:{pos(n["alvo"]):.1f}%;top:-20px;color:#1f8a4c">livros</div>'
-                     if n["alvo"] else "") + '</div>')
         h += '</div>'
+        # régua: faixa do menor ao maior alvo dos analistas, com o preço de hoje e os dois alvos médios
+        if al.get("menor") and al.get("maior"):
+            pts = [x for x in (al["menor"], al["maior"], preco, n["alvo"]) if x]
+            lo, hi = min(pts) * 0.95, max(pts) * 1.05
+            pos = lambda v: (v - lo) / (hi - lo) * 100
+            marcas = [("Preço de hoje", preco, "#111", None),
+                      ("Média dos analistas", al["medio"], "#3b6fd6", po["medio"])]
+            if n["alvo"]:
+                marcas.append(("Alvo dos livros", n["alvo"], "#1f8a4c", n["potencial"]))
+            h += ('<div class="rr" style="display:block"><span class="rl">Onde está o preço hoje</span>'
+                  f'<div class="rs" style="margin-top:4px">A faixa azul vai do menor ao maior preço-alvo dos '
+                  f'analistas. Cada traço é um valor da legenda abaixo.</div>'
+                  f'<div class="rbar"><div class="rf" style="left:{pos(al["menor"]):.1f}%;'
+                  f'width:{pos(al["maior"]) - pos(al["menor"]):.1f}%"></div>')
+            for _, v, c_, _p in marcas:
+                h += f'<div class="rp" style="left:{pos(v):.1f}%;background:{c_}"></div>'
+            h += (f'<div class="rt" style="left:{pos(al["menor"]):.1f}%;top:16px">menor<br>{_brl(al["menor"])}</div>'
+                  f'<div class="rt" style="left:{pos(al["maior"]):.1f}%;top:16px">maior<br>{_brl(al["maior"])}</div>'
+                  '</div>')
+            for rot, v, c_, p_ in marcas:
+                h += (f'<div class="rleg"><span class="rsq" style="background:{c_}"></span><span>{rot}</span>'
+                      f'<span style="white-space:nowrap"><b>{_brl(v)}</b>' + (f'&nbsp;{_seta(p_)}' if p_ is not None else "")
+                      + '</span></div>')
+            if preco < al["menor"]:
+                lei = "O preço de hoje está abaixo até do alvo mais pessimista: todos os analistas veem espaço para subir."
+            elif preco > al["maior"]:
+                lei = "O preço de hoje está acima até do alvo mais otimista: nenhum analista vê espaço para subir."
+            else:
+                fr = (preco - al["menor"]) / (al["maior"] - al["menor"])
+                lei = ("O preço de hoje está na parte de baixo da faixa: a maioria dos analistas vê espaço para subir."
+                       if fr < 1 / 3 else
+                       "O preço de hoje está no meio da faixa: os analistas se dividem entre alta e queda."
+                       if fr < 2 / 3 else
+                       "O preço de hoje está na parte de cima da faixa: pouca alta prevista, e alguns já veem queda.")
+            if n["alvo"]:
+                lei += (" O traço verde mostra que, pelos livros, a ação vale "
+                        + ("mais" if n["alvo"] > preco else "menos") + " do que o preço de hoje.")
+            h += f'<div class="rfo" style="margin-top:6px">{lei}</div>'
+            h += '</div>'
         if m["dist"]:
             d_ = m["dist"]
             h += '<div class="rr" style="display:block"><span class="rl">Indicação</span>'
