@@ -209,8 +209,7 @@ if st.sidebar.button("Atualizar dados agora"):
 st.title("📉 Quedas na B3 · Graham e Bazin" if CELULAR else "📉 Quedas na B3 à luz de Graham e Bazin")
 st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
            "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
-           "Ações*. Dados do Yahoo Finance (~15 min de atraso), com o Investidor10 como reserva. "
-           "Não é recomendação.")
+           "Ações*.")
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
@@ -242,11 +241,6 @@ _reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Inv
 st.sidebar.caption(
     "Fontes · cotações: " + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
     + " · fundamentos: " + ", ".join(f"{k_} {n_}" for k_, n_ in _ff.items()))
-if _reserva:
-    st.caption(f"ℹ️ O Yahoo Finance limitou ou falhou em parte dos dados; o Investidor10 completou "
-               f"{_fp.get('Investidor10', 0)} cotações e {sum(n_ for k_, n_ in _ff.items() if 'Investidor10' in k_)} "
-               "fundamentos." + (f" Dados completados: {_campos}." if _campos else ""))
-
 faltando = sorted(set(universo) - set(dados))
 if faltando:
     st.sidebar.caption("Sem dados para: " + ", ".join(faltando))
