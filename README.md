@@ -56,6 +56,6 @@ abra o endereço "Network URL" que o terminal mostra (ex.: `http://192.168.0.10:
 
 ## Alertas no iPhone
 
-Um robô no GitHub Actions (`.github/workflows/alertas.yml`) roda `alertas.py` em todo dia útil às 13h17 e às 18h23 (horário de Brasília). Quando uma ação **entra** na lista do Sr. Mercado deprimido, ele manda uma notificação pelo [ntfy](https://ntfy.sh). O estado da lista fica em `alertas/estado.json` e o histórico em `alertas/historico.csv`.
+Um robô no GitHub Actions (`.github/workflows/alertas.yml`) roda `alertas.py` em todo dia útil às 13h17 e às 18h23 (horário de Brasília). Quando uma ação dos 5 setores do BESST **entra** na lista do Sr. Mercado deprimido, ele manda uma notificação pelo [ntfy](https://ntfy.sh). O estado da lista fica em `alertas/estado.json` e o histórico em `alertas/historico.csv`.
 
 Para receber os avisos: instale o app **ntfy** na App Store, toque em **+** e assine o tópico `quedas-b3-fb2ecbbaba94`. Para usar um tópico privado, crie o secret `NTFY_TOPIC` no repositório.

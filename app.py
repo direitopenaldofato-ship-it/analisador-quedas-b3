@@ -259,7 +259,7 @@ with aba_graham:
     with st.expander("🔔 Receber alertas no iPhone"):
         st.markdown(
             "Um robô no GitHub confere a lista **em todo dia útil às 13h17 e às 18h23** (horário de Brasília) e "
-            "avisa quando uma ação **entra** na lista do Sr. Mercado deprimido. Para receber no iPhone:\n"
+            "avisa quando uma ação dos **5 setores do BESST** entra na lista do Sr. Mercado deprimido. Para receber no iPhone:\n"
             "1. Instale o app gratuito **ntfy** na App Store.\n"
             "2. Abra o ntfy, toque em **+**, cole o tópico abaixo e toque em **Subscribe**. Não precisa de conta.\n"
             "3. Permita as notificações quando o iPhone pedir.")

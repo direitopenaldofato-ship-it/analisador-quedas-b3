@@ -76,9 +76,13 @@ def descrever(d: dict) -> str:
     return " · ".join(partes)
 
 
+UNIVERSO = "BESST"
+
+
 def main() -> int:
     agora = datetime.now(BRT)
-    tickers = a.TICKERS_PADRAO
+    # Só os 5 setores do BESST: Bancos, Energia elétrica, Saneamento, Seguros e Telecomunicações.
+    tickers = list(dict.fromkeys(t for d in a.BESST.values() for t in d["tickers"]))
     dados = a.baixar(tickers, "5y")
     if len(dados) < 0.7 * len(tickers):
         print(f"Só {len(dados)} de {len(tickers)} ações baixadas: dados incompletos, nada foi alterado.")
@@ -91,11 +95,13 @@ def main() -> int:
 
     PASTA.mkdir(exist_ok=True)
     anterior = json.loads(ESTADO.read_text("utf-8")) if ESTADO.exists() else None
+    if anterior is not None and anterior.get("universo") != UNIVERSO:
+        anterior = None  # o universo vigiado mudou: recomeça a lista sem avisar saídas falsas
     eventos = []
 
     if anterior is None:
-        notificar("Alertas do Sr. Mercado ativados",
-                  f"{len(hoje)} ações na lista hoje: {', '.join(hoje) or 'nenhuma'}. "
+        notificar("Alertas do Sr. Mercado ativados (setores do BESST)",
+                  f"{len(hoje)} ações do BESST na lista hoje: {', '.join(hoje) or 'nenhuma'}. "
                   "Você será avisado quando uma nova ação entrar.", ["bell"])
         eventos = [{"evento": "na lista (início)", **d} for d in hoje.values()]
     else:
@@ -116,7 +122,7 @@ def main() -> int:
         if not entrou and not saiu:
             print(f"Sem mudanças. {len(hoje)} ações na lista: {', '.join(hoje)}")
 
-    ESTADO.write_text(json.dumps({"atualizado": agora.isoformat(timespec="minutes"), "lista": hoje},
+    ESTADO.write_text(json.dumps({"atualizado": agora.isoformat(timespec="minutes"), "universo": UNIVERSO, "lista": hoje},
                                  ensure_ascii=False, indent=1), "utf-8")
     if eventos:
         novo = not HISTORICO.exists()
