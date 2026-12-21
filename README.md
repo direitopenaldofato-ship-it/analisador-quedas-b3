@@ -1,4 +1,4 @@
-# Analisador de Quedas — B3, à luz de Benjamin Graham
+# Analisador de Quedas — B3, à luz de Graham e Bazin
 
 App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e diz, pelos critérios de
 *O Investidor Inteligente*, se a queda abriu uma **margem de segurança** ou se é só o Sr. Mercado nervoso.
@@ -11,6 +11,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   (preço abaixo do capital de giro líquido).
 - Aviso de **diversificação** (10 a 30 ações) e aba **Lições de Graham**.
 - Limitação: o Yahoo Finance traz só ~4 anos de balanços (Graham pedia 10); o app diz isso em cada critério.
+
+## Sistema de Décio Bazin (*Faça Fortuna com Ações*)
+- Aba **Dividendos (Bazin)**: dividend yield de 12 meses e dos 3 últimos anos, **preço teto** (dividendo × 16,67,
+  ou seja, yield de 6%), margem até o teto, classificação e regra de venda (yield abaixo do mínimo por 2 anos).
+- **Carteira em cotas iguais**: digite o valor e o app divide entre as aprovadas, com dividendos esperados.
+- Selo **Graham + Bazin** para quem passa nos dois testes; a lista do Sr. Mercado deprimido mostra os dois primeiro.
+- Na análise individual: checklist de Bazin, yield ano a ano e linha do preço teto no gráfico.
 
 ## Análise de quedas
 - **Ranking de quedas**: dia, 5 dias, 1/3/6/12 meses, distância da máxima de 52 semanas e uma

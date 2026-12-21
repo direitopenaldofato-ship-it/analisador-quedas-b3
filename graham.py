@@ -67,8 +67,11 @@ def _um(ticker: str) -> dict:
     try:
         d = t.dividends
         out["anos_div"] = sorted({int(y) for y in d.index.year})
+        out["div_ano"] = {int(k): float(v) for k, v in d.groupby(d.index.year).sum().items()}
+        out["div_datas"] = [(ix.tz_localize(None).date().isoformat() if ix.tzinfo else ix.date().isoformat(), float(v))
+                            for ix, v in d.items()]
     except Exception:
-        out["anos_div"] = []
+        out["anos_div"], out["div_ano"], out["div_datas"] = [], {}, []
     return out
 
 
@@ -222,14 +225,16 @@ CURTO = {"Net-net (abaixo do capital de giro)": "Net-net", "Defensivo: aprovada"
 APROVADAS = ("Net-net (abaixo do capital de giro)", "Defensivo: aprovada", "Empreendedor: aprovada")
 
 
-def leitura_sr_mercado(queda_max: float, pontuacao: float, classe: str, margem: float) -> str:
-    """Cap. 8: a queda só tem significado como oportunidade quando há valor por trás."""
+def leitura_sr_mercado(queda_max: float, pontuacao: float, classe: str, margem: float,
+                       bazin_ok: bool = False) -> str:
+    """Cap. 8: a queda só tem significado como oportunidade quando há valor por trás.
+    Bazin: crashes são salutares quando derrubam as ações até preços remunerativos (yield ≥ 6%)."""
     caiu = queda_max <= -20 or pontuacao >= 50
     if classe.startswith("Dados"):
         return "Dados do Yahoo inconsistentes: conferir no RI da empresa"
     if classe.startswith("Especulação"):
         return "Evitar: queda sem lucro por trás" if caiu else "Especulativa"
-    if classe in APROVADAS:
+    if classe in APROVADAS or bazin_ok:
         return "Sr. Mercado deprimido: oportunidade a estudar" if caiu else "Boa empresa a preço razoável"
     if pd.notna(margem) and margem > 0:
         return "Queda com algum valor: estudar com cuidado" if caiu else "Barata pelo nº de Graham"

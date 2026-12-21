@@ -5,6 +5,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 import analise as a
+import bazin as bz
 import graham as g
 
 st.set_page_config(page_title="Quedas B3", page_icon="📉", layout="wide",
@@ -57,7 +58,7 @@ def mostrar(fig, altura_pc, altura_cel=None):
 
 @st.cache_data(ttl=900, show_spinner="Baixando cotações da B3…")
 def carregar(tickers: tuple[str, ...]):
-    dados = a.baixar(list(tickers), "2y")
+    dados = a.baixar(list(tickers), "5y")
     return dados, a.tabela(dados)
 
 
@@ -75,7 +76,7 @@ universo = [t for s in setores for t in a.SETORES[s]]
 universo += [t.strip().upper() for t in extras.split(",") if t.strip()]
 universo = tuple(dict.fromkeys(universo))
 
-st.sidebar.header("Critérios de Graham")
+st.sidebar.header("Critérios de Graham e Bazin")
 taxa_rf = st.sidebar.number_input(
     "Taxa da renda fixa de referência (% a.a.)", 0.0, 30.0, 12.0, 0.25,
     help="Graham compara o rendimento dos lucros (L/P) com os juros de títulos de boa qualidade (cap. 14 e 20). "
@@ -83,7 +84,11 @@ taxa_rf = st.sidebar.number_input(
 receita_min = st.sidebar.number_input(
     "Receita mínima para 'tamanho adequado' (R$ bi)", 0.0, 100.0, 4.0, 0.5,
     help="Graham pedia US$ 100 milhões de vendas em 1972, cerca de R$ 4 bilhões hoje.") * 1e9
-so_graham = st.sidebar.checkbox("Só aprovadas por Graham")
+dy_min = st.sidebar.number_input(
+    "Dividend yield mínimo de Bazin (% a.a.)", 1.0, 20.0, 6.0, 0.5,
+    help="Bazin: 'qualquer ativo financeiro deve render no mínimo 6% anuais para ser considerado "
+         "investimento remunerativo'. O preço teto é o dividendo × 100 ÷ esta taxa (16,67× a 6%).")
+so_graham = st.sidebar.checkbox("Só aprovadas por Graham ou Bazin")
 
 st.sidebar.header("Filtros de queda")
 horizonte = st.sidebar.selectbox("Ordenar por", ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %",
@@ -95,9 +100,10 @@ so_abaixo_mm200 = st.sidebar.checkbox("Só abaixo da MM200")
 if st.sidebar.button("Atualizar dados agora"):
     st.cache_data.clear()
 
-st.title("📉 Quedas na B3 · Graham" if CELULAR else "📉 Quedas na B3 à luz de Benjamin Graham")
-st.caption("“Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança.” "
-           "Baseado em *O Investidor Inteligente*. Yahoo Finance, ~15 min de atraso. Não é recomendação.")
+st.title("📉 Quedas na B3 · Graham e Bazin" if CELULAR else "📉 Quedas na B3 à luz de Graham e Bazin")
+st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
+           "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
+           "Ações*. Yahoo Finance, ~15 min de atraso. Não é recomendação.")
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
@@ -118,11 +124,29 @@ gcols = ["Nº de Graham (R$)", "Margem de Graham %", "P/L", "P/L médio 3a", "P/
          "Anos seguidos de dividendos", "Critérios defensivos", "Classificação de Graham"]
 for c in gcols:
     tab[c] = tab["Ticker"].map(lambda t: aval[t][c])
+# ---------------- Bazin ----------------
+avb = {}
+for _, r in tab.iterrows():
+    lucro_ok = not r["Classificação de Graham"].startswith(("Especulação", "Dados"))
+    avb[r["Ticker"]] = bz.avaliar(fund.get(r["Ticker"], {}), r["Preço (R$)"], dados[r["Ticker"]]["Close"],
+                                  r["Setor"], lucro_ok, dy_min)
+bcols = ["DY 12m %", "DY médio 3a %", "Dividendo médio 3a (R$)", "Preço teto Bazin (R$)", "Margem Bazin %",
+         "Classificação Bazin", "Bazin aprovada"]
+for c in bcols:
+    tab[c] = tab["Ticker"].map(lambda t: avb[t][c])
+BZ_CURTO = {"Bazin: aprovada": "Bazin ✓", "Bazin: faixa aceitável (5–6%)": "Aceitável",
+            "Sem dividendos: 'não existe'": "Sem dividendos", "Bazin: reprovada": "Reprovada"}
+tab["Bazin"] = tab["Classificação Bazin"].map(lambda c: BZ_CURTO.get(c, "Yield baixo"))
+
 tab["Sr. Mercado"] = [g.leitura_sr_mercado(r["Da máx. 52s %"], r["Pontuação de queda"],
-                                           r["Classificação de Graham"], r["Margem de Graham %"])
+                                           r["Classificação de Graham"], r["Margem de Graham %"],
+                                           r["Bazin aprovada"])
                       for _, r in tab.iterrows()]
-tab["Aprovada"] = tab["Classificação de Graham"].isin(g.APROVADAS)
+tab["Aprovada Graham"] = tab["Classificação de Graham"].isin(g.APROVADAS)
+tab["Aprovada"] = tab["Aprovada Graham"] | tab["Bazin aprovada"]
 tab["Graham"] = tab["Classificação de Graham"].map(g.CURTO)
+tab["Selo"] = [("Graham + Bazin" if a_ and b_ else "Graham" if a_ else "Bazin" if b_ else "")
+               for a_, b_ in zip(tab["Aprovada Graham"], tab["Bazin aprovada"])]
 
 faltando = sorted(set(universo) - set(dados))
 if faltando:
@@ -158,8 +182,9 @@ if so_abaixo_mm200:
 if so_graham:
     f = f[f["Aprovada"]]
 
-aba_graham, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
-    ["Sr. Mercado × valor", "Ranking de quedas", "Quedas por setor", "Análise individual", "Lições de Graham"])
+aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
+    ["Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
+     "Lições"])
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
@@ -170,42 +195,51 @@ with aba_graham:
     caiu = (tab["Da máx. 52s %"] <= -20) | (tab["Pontuação de queda"] >= 50)
     aprov = tab[tab["Aprovada"]]
     cartoes([
-        ("Aprovadas por Graham", f"{len(aprov)} de {len(tab)}", "defensivo, empreendedor ou net-net", None),
+        ("Aprovadas por Graham", f"{tab['Aprovada Graham'].sum()} de {len(tab)}",
+         "defensivo, empreendedor ou net-net", None),
+        ("Aprovadas por Bazin", f"{tab['Bazin aprovada'].sum()} de {len(tab)}",
+         f"yield ≥ {dy_min:g}% por 3 anos", None),
+        ("Graham + Bazin", f"{(tab['Selo'] == 'Graham + Bazin').sum()}", "passam nos dois", "verde"),
         ("Caíram e têm valor", f"{(caiu & tab['Aprovada']).sum()}", "Sr. Mercado deprimido", "verde"),
         ("Caíram sem lucro", f"{(caiu & tab['Classificação de Graham'].str.startswith('Especulação')).sum()}",
          "especulação: evitar", "vermelho"),
-        ("Aprovadas no critério defensivo", f"{(tab['Classificação de Graham'] == 'Defensivo: aprovada').sum()}",
-         "os 7 critérios do cap. 14", None),
     ])
     # ---- Lista: Sr. Mercado deprimido ----
-    dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")].sort_values(
-        "Margem de Graham %", ascending=False)
+    dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")].copy()
+    dep["_o"] = dep["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1})
+    dep = dep.sort_values(["_o", "Margem de Graham %"], ascending=[True, False])
     st.subheader(f"Sr. Mercado deprimido: {len(dep)} ações")
     st.caption("Caíram forte (20% ou mais desde a máxima, ou pontuação de queda ≥ 50) **e** passam nos critérios "
-               "de Graham. São candidatas a estudo, não ordens de compra.")
+               "de Graham ou de Bazin. As que passam nos dois aparecem primeiro. São candidatas a estudo, "
+               "não ordens de compra.")
     if dep.empty:
         st.info("Nenhuma ação atende às duas condições hoje. Para Graham, às vezes o certo é esperar.")
     else:
         from html import escape as esc
+        def nf(v, fmt_, pre="", suf=""):
+            return "—" if pd.isna(v) else f"{pre}{v:{fmt_}}{suf}"
         def item(r):
-            dados_ = [("Preço", f"R$ {r['Preço (R$)']:.2f}"), ("Da máxima", f"{r['Da máx. 52s %']:.0f}%"),
-                      ("Nº de Graham", f"R$ {r['Nº de Graham (R$)']:.2f}"),
-                      ("Margem", f"{r['Margem de Graham %']:+.0f}%"), ("P/L", f"{r['P/L']:.1f}"),
-                      ("P/VPA", f"{r['P/VPA']:.2f}"), ("L/P", f"{r['Rendimento dos lucros %']:.1f}%"),
-                      ("Dividendos", f"{r['Anos seguidos de dividendos']} anos")]
+            dados_ = [("Preço", nf(r["Preço (R$)"], ".2f", "R$ ")), ("Da máxima", nf(r["Da máx. 52s %"], ".0f", suf="%")),
+                      ("Nº de Graham", nf(r["Nº de Graham (R$)"], ".2f", "R$ ")),
+                      ("Margem Graham", nf(r["Margem de Graham %"], "+.0f", suf="%")),
+                      ("Preço teto Bazin", nf(r["Preço teto Bazin (R$)"], ".2f", "R$ ")),
+                      ("Margem Bazin", nf(r["Margem Bazin %"], "+.0f", suf="%")),
+                      ("Dividend yield", nf(r["DY médio 3a %"], ".1f", suf="%")), ("P/L", nf(r["P/L"], ".1f"))]
             cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
-            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>'
-                    f'<span class="cr">{esc(r["Setor"])} · {esc(r["Graham"])} · '
-                    f'{int(r["Critérios defensivos"])} de 7 critérios defensivos</span></div>'
-                    f'<div class="dg">{cel}</div></div>')
+            selo = f'<span class="sl">{esc(r["Selo"])}</span>'
+            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{selo}'
+                    f'<span class="cr">{esc(r["Setor"])} · Graham: {esc(r["Graham"])} · Bazin: {esc(r["Bazin"])}'
+                    f'</span></div><div class="dg">{cel}</div></div>')
         st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
                     'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
                     '.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px 10px}'
+                    '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
                     '@media(max-width:640px){.dg{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>'
                     + "".join(item(r) for _, r in dep.iterrows()), unsafe_allow_html=True)
-        exp = dep[["Ticker", "Setor", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
+        exp = dep[["Ticker", "Setor", "Selo", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)",
+                   "Margem de Graham %", "Preço teto Bazin (R$)", "Margem Bazin %", "DY 12m %", "DY médio 3a %",
                    "P/L", "P/L médio 3a", "P/VPA", "Rendimento dos lucros %", "Anos seguidos de dividendos",
-                   "Critérios defensivos", "Classificação de Graham", "Data"]]
+                   "Critérios defensivos", "Classificação de Graham", "Classificação Bazin", "Data"]]
         st.download_button("Baixar lista (CSV)", exp.round(2).to_csv(index=False, sep=";", decimal=",")
                            .encode("utf-8-sig"), "sr_mercado_deprimido.csv", "text/csv")
     st.divider()
@@ -224,7 +258,9 @@ with aba_graham:
             fig.add_trace(go.Scatter(
                 x=d["Da máx. 52s %"], y=d["y"], mode="markers" if CELULAR else "markers+text",
                 text=d["Ticker"], hovertext=d["Ticker"] + " · " + d["Sr. Mercado"], hoverinfo="text+x+y",
-                textposition="top center", textfont_size=9, name=classe, marker=dict(size=10, color=cor)))
+                textposition="top center", textfont_size=9, name=classe,
+                marker=dict(size=[15 if b_ else 10 for b_ in d["Bazin aprovada"]], color=cor,
+                            symbol=["star" if b_ else "circle" for b_ in d["Bazin aprovada"]])))
     fig.add_hline(y=0, line_dash="dot", annotation_text="preço = nº de Graham")
     fig.add_vline(x=-20, line_dash="dot")
     fig.add_annotation(x=m["Da máx. 52s %"].min(), y=290, xanchor="left", showarrow=False,
@@ -233,16 +269,20 @@ with aba_graham:
                       yaxis_title="Margem de Graham (%, limitada a 300)", margin=dict(l=10, r=10, t=10, b=10),
                       legend=dict(orientation="h", y=-0.2))
     mostrar(fig, 560, 460)
-    st.caption("Sem lucro positivo não há número de Graham: essas ações não aparecem no gráfico.")
+    st.caption("★ = também aprovada por Bazin (dividendos ≥ 6% por 3 anos). Sem lucro positivo não há número "
+               "de Graham: essas ações não aparecem no gráfico.")
 
-    st.subheader("Oportunidades, pela ótica de Graham")
+    st.subheader("Oportunidades, pela ótica de Graham e Bazin")
     ordem = {c: i for i, c in enumerate(CORES)}
     lista = f.assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
                                                                                 ascending=[True, False])
-    gc = (["Ticker", "Da máx. 52s %", "Margem de Graham %", "Graham"] if CELULAR else
-          ["Ticker", "Setor", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
-           "P/L médio 3a", "P/VPA", "Rendimento dos lucros %", "Prêmio sobre renda fixa %",
-           "Anos seguidos de dividendos", "Critérios defensivos", "Classificação de Graham", "Sr. Mercado"])
+    lista = lista.assign(_s=lista["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1}).fillna(2)
+                         ).sort_values(["_s", "_o", "Margem de Graham %"], ascending=[True, True, False])
+    gc = (["Ticker", "Margem de Graham %", "Graham", "Bazin"] if CELULAR else
+          ["Ticker", "Setor", "Selo", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
+           "Preço teto Bazin (R$)", "Margem Bazin %", "DY médio 3a %", "P/L médio 3a", "P/VPA",
+           "Rendimento dos lucros %", "Prêmio sobre renda fixa %", "Anos seguidos de dividendos",
+           "Critérios defensivos", "Classificação de Graham", "Classificação Bazin", "Sr. Mercado"])
     st.dataframe(lista[gc], hide_index=True, width="stretch", height=480,
                  column_config={
                      "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
@@ -259,16 +299,95 @@ with aba_graham:
                      "Anos seguidos de dividendos": st.column_config.NumberColumn("Anos de dividendos"),
                      "Critérios defensivos": st.column_config.NumberColumn("Critérios defensivos",
                                                                          format="%d de 7"),
+                     "Preço teto Bazin (R$)": st.column_config.NumberColumn("Preço teto Bazin", format="R$ %.2f"),
+                     "Margem Bazin %": st.column_config.NumberColumn("Margem Bazin", format="%+.0f%%"),
+                     "DY médio 3a %": st.column_config.NumberColumn("Dividend yield", format="%.1f%%"),
                  })
     n = len(aprov)
     setores_ap = aprov["Setor"].nunique()
     if n < 10:
-        st.info(f"**Diversificação (cap. 5 e 20):** Graham pede de 10 a 30 ações. Hoje só {n} passam nos "
-                f"critérios, de {setores_ap} setores. A margem de segurança funciona como um seguro: só é "
-                "confiável numa carteira diversificada.")
+        st.info(f"**Diversificação:** Graham pede de 10 a 30 ações (cap. 5) e Bazin, dividir o dinheiro em cotas "
+                f"iguais entre as aprovadas. Hoje só {n} passam em Graham ou Bazin, de {setores_ap} setores. "
+                "A margem de segurança funciona como um seguro: só é confiável numa carteira diversificada.")
     else:
         st.success(f"**Diversificação:** {n} ações aprovadas, de {setores_ap} setores. Graham recomenda "
                    "de 10 a 30 ações (cap. 5).")
+
+with aba_bazin:
+    ab = tab[tab["Bazin aprovada"]].sort_values("Margem Bazin %", ascending=False)
+    cartoes([
+        ("Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos", "verde"),
+        ("Faixa aceitável", f"{(tab['Classificação Bazin'] == 'Bazin: faixa aceitável (5–6%)').sum()}",
+         "yield entre 5% e 6%", None),
+        ("Abaixo do mínimo há 2 anos", f"{tab['Classificação Bazin'].str.startswith('Abaixo').sum()}",
+         "Bazin venderia", "vermelho"),
+        ("Sem dividendos", f"{(tab['Classificação Bazin'] == 'Sem dividendos: ' + chr(39) + 'não existe' + chr(39)).sum()}",
+         "“como se não existisse”", "vermelho"),
+    ])
+    st.markdown(
+        f"Para Bazin, **o dividendo é a única razão para ter ações**. O preço justo é no máximo **{100 / dy_min:.2f} "
+        f"vezes o dividendo anual** (yield de {dy_min:g}%). Ele só comprava empresas que pagaram pelo menos isso nos "
+        "**três últimos anos**, com regularidade e sem endividamento excessivo, e vendia quando o yield ficava abaixo "
+        "do mínimo por dois períodos seguidos.")
+
+    bz_ = tab[tab["Preço teto Bazin (R$)"].notna()].sort_values("Margem Bazin %", ascending=False).head(15)
+    fig = go.Figure()
+    fig.add_trace(go.Bar(y=bz_["Ticker"], x=bz_["Preço teto Bazin (R$)"] / bz_["Preço (R$)"] * 100, orientation="h",
+                         marker_color=["#1f8a4c" if b_ else "#9aa4b2" for b_ in bz_["Bazin aprovada"]],
+                         text=[f"{m_:+.0f}%" for m_ in bz_["Margem Bazin %"]], textposition="auto",
+                         hovertext=bz_["Classificação Bazin"]))
+    fig.add_vline(x=100, line_dash="dot", annotation_text="preço = preço teto")
+    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=30, b=10),
+                      title="Preço teto em % do preço" if CELULAR else
+                      "Preço teto de Bazin em % do preço atual (verde = aprovada)", xaxis_ticksuffix="%")
+    mostrar(fig, 520, 440)
+    st.caption("Margens muito altas costumam vir de um dividendo extraordinário que pode não se repetir. "
+               "Bazin pedia regularidade: confira os 3 anos na Análise individual.")
+
+    st.subheader("Tabela de dividendos")
+    bc = (["Ticker", "DY médio 3a %", "Margem Bazin %", "Bazin"] if CELULAR else
+          ["Ticker", "Setor", "Preço (R$)", "DY 12m %", "DY médio 3a %", "Dividendo médio 3a (R$)",
+           "Preço teto Bazin (R$)", "Margem Bazin %", "Classificação Bazin", "Graham", "Da máx. 52s %"])
+    st.dataframe(tab.sort_values("Margem Bazin %", ascending=False)[bc], hide_index=True, width="stretch",
+                 height=480, column_config={
+                     "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+                     "DY 12m %": st.column_config.NumberColumn("Yield 12 meses", format="%.1f%%"),
+                     "DY médio 3a %": st.column_config.NumberColumn("Yield 3 anos" if not CELULAR else "Yield",
+                                                                    format="%.1f%%"),
+                     "Dividendo médio 3a (R$)": st.column_config.NumberColumn("Dividendo médio", format="R$ %.2f"),
+                     "Preço teto Bazin (R$)": st.column_config.NumberColumn("Preço teto", format="R$ %.2f"),
+                     "Margem Bazin %": st.column_config.NumberColumn("Margem", format="%+.0f%%"),
+                     "Da máx. 52s %": st.column_config.NumberColumn("Da máx. 52s", format="%.0f%%"),
+                 })
+
+    st.subheader("Carteira em cotas iguais")
+    st.caption("Bazin: “Se houver dez empresas que lhe deem dividendos satisfatórios, ele aplica um décimo em cada "
+               "uma delas. Se uma falir, o Investidor perde 10% do seu capital, jamais 100%.”")
+    base = st.radio("Montar com", ["Aprovadas por Bazin", "Aprovadas por Graham ou Bazin"], horizontal=True)
+    valor = st.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_cotas")
+    cart = ab if base == "Aprovadas por Bazin" else tab[tab["Aprovada"]]
+    if cart.empty:
+        st.info("Nenhuma ação aprovada hoje. Bazin: se nada paga o mínimo, a renda fixa é a melhor escolha.")
+    else:
+        cota = valor / len(cart)
+        c_ = cart[["Ticker", "Preço (R$)", "DY médio 3a %", "Dividendo médio 3a (R$)"]].copy()
+        c_["Cota (R$)"] = cota
+        c_["Ações"] = (cota // c_["Preço (R$)"]).astype(int)
+        c_["Investido (R$)"] = c_["Ações"] * c_["Preço (R$)"]
+        c_["Dividendos/ano (R$)"] = c_["Ações"] * c_["Dividendo médio 3a (R$)"]
+        tot_inv, tot_div = c_["Investido (R$)"].sum(), c_["Dividendos/ano (R$)"].sum()
+        cartoes([("Empresas", f"{len(c_)}", f"R$ {cota:,.0f} em cada".replace(",", "."), None),
+                 ("Investido", f"R$ {tot_inv:,.0f}".replace(",", "."), "ações inteiras", None),
+                 ("Dividendos esperados/ano", f"R$ {tot_div:,.0f}".replace(",", "."),
+                  f"{tot_div / tot_inv * 100:.1f}% ao ano, se a média de 3 anos se repetir" if tot_inv else "", "verde")])
+        st.dataframe(c_.drop(columns=["Cota (R$)"]), hide_index=True, width="stretch", column_config={
+            "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+            "DY médio 3a %": st.column_config.NumberColumn("Yield", format="%.1f%%"),
+            "Dividendo médio 3a (R$)": st.column_config.NumberColumn("Div./ação", format="R$ %.2f"),
+            "Investido (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+            "Dividendos/ano (R$)": st.column_config.NumberColumn(format="R$ %.2f")})
+        if len(c_) < 10:
+            st.warning(f"Só {len(c_)} empresas: Bazin e Graham falam em pelo menos 10 para diluir o risco.")
 
 with aba_rank:
     st.subheader(f"{len(f)} ações · por {horizonte.lower()}")
@@ -335,7 +454,8 @@ with aba_detalhe:
     ])
 
     if l["Sinais"]:
-        st.warning("Sinais técnicos: " + l["Sinais"])
+        st.warning("Sinais técnicos: " + l["Sinais"] + ". (Bazin chama a análise técnica de “tecnomania”: "
+                   "use só como contexto, nunca como motivo de compra.)")
 
     # ---- Graham ----
     av = aval[tk]
@@ -362,8 +482,34 @@ with aba_detalhe:
     st.caption("➖ = sem dados ou não se aplica. O Yahoo fornece só ~4 anos de balanços; Graham pedia 10 anos "
                "de lucros e 20 de dividendos (contados aqui desde 2005, quando há histórico).")
 
-    janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A"], horizontal=True, index=0 if CELULAR else 2)
-    n = {"3M": 63, "6M": 126, "1A": 252, "2A": 504}[janela]
+    # ---- Bazin ----
+    bv = avb[tk]
+    st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
+    cartoes([
+        ("Preço teto", fmt(bv["Preço teto Bazin (R$)"]), f"dividendo médio × {100 / dy_min:.2f}", None),
+        ("Margem Bazin", "—" if pd.isna(bv["Margem Bazin %"]) else f"{bv['Margem Bazin %']:+.0f}%",
+         "acima de 0: preço abaixo do teto",
+         sinal(bv["Margem Bazin %"]) if pd.notna(bv["Margem Bazin %"]) else None),
+        ("Yield 12 meses", "—" if pd.isna(bv["DY 12m %"]) else f"{bv['DY 12m %']:.1f}%", f"mínimo {dy_min:g}%",
+         sinal(bv["DY 12m %"] - dy_min) if pd.notna(bv["DY 12m %"]) else None),
+        ("Teto a 5% (20×)", fmt(bv["Teto 20x (R$)"]), "limite do aceitável", None),
+    ])
+    yb = go.Figure(go.Bar(x=[str(a_) for a_ in bv["_anos"]], y=[0 if pd.isna(y) else y for y in bv["_ys"]],
+                          marker_color=["#1f8a4c" if pd.notna(y) and y >= dy_min else "#c23b3b" for y in bv["_ys"]],
+                          text=[("—" if pd.isna(y) else f"{y:.1f}%") + f"<br>R$ {d_:.2f}"
+                                for y, d_ in zip(bv["_ys"], bv["_divs"])], textposition="auto"))
+    yb.add_hline(y=dy_min, line_dash="dot", annotation_text=f"mínimo de Bazin ({dy_min:g}%)")
+    yb.update_layout(margin=dict(l=10, r=10, t=30, b=10), yaxis_ticksuffix="%", xaxis_type="category",
+                     title="Yield por ano" if CELULAR else
+                     "Yield de cada ano sobre o preço médio do ano (dividendo por ação no rótulo)")
+    mostrar(yb, 280, 260)
+    st.markdown("\n".join(f"- {marca[v]} **{n_}**: {t_}" for n_, v, t_ in bv["_bazin"]))
+    st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
+               "negativas ameaçam o lucro e os dividendos.")
+
+    janela = st.radio("Período do gráfico", ["3M", "6M", "1A", "2A", "5A"], horizontal=True,
+                      index=0 if CELULAR else 2)
+    n = {"3M": 63, "6M": 126, "1A": 252, "2A": 504, "5A": 1260}[janela]
     full = df.copy()
     full["MM50"] = full["Close"].rolling(50).mean()
     full["MM200"] = full["Close"].rolling(200).mean()
@@ -384,6 +530,10 @@ with aba_detalhe:
     if pd.notna(ng) and d["Low"].min() * 0.5 < ng < d["High"].max() * 1.5:
         fig.add_hline(y=ng, line_dash="dash", line_color="#1f8a4c", row=1, col=1,
                       annotation_text=f"Nº de Graham R$ {ng:.2f}", annotation_position="top left")
+    pt_ = bv["Preço teto Bazin (R$)"]
+    if pd.notna(pt_) and d["Low"].min() * 0.5 < pt_ < d["High"].max() * 1.5:
+        fig.add_hline(y=pt_, line_dash="dash", line_color="#d07a00", row=1, col=1,
+                      annotation_text=f"Preço teto Bazin R$ {pt_:.2f}", annotation_position="bottom left")
     fig.add_hrect(y0=0, y1=30, fillcolor="#d64545", opacity=0.08, line_width=0, row=3, col=1)
     fig.add_hrect(y0=70, y1=100, fillcolor="#2e9e5b", opacity=0.08, line_width=0, row=3, col=1)
     fig.update_layout(xaxis_rangeslider_visible=False, margin=dict(l=10, r=10, t=10, b=10),
@@ -405,7 +555,7 @@ with aba_detalhe:
 
 with aba_licoes:
     st.markdown("""
-#### O que o app faz com as ideias do livro
+#### Benjamin Graham, *O Investidor Inteligente*
 
 **O Sr. Mercado (cap. 8).** Todo dia um sócio maníaco-depressivo oferece um preço pela sua parte no negócio.
 Você não é obrigado a aceitar: pode comprar dele quando o preço é ridiculamente baixo, vender quando é alto
@@ -439,7 +589,43 @@ de títulos de boa qualidade.
 **Diversificação (cap. 5 e 20).** De 10 a 30 ações. A margem só garante mais chance de lucro do que de perda
 em cada papel; é a diversificação que transforma essa vantagem em resultado, como num seguro.
 
+#### Décio Bazin, *Faça Fortuna com Ações, Antes que Seja Tarde*
+
+**Dividendos, a única motivação.** “Para mim, ação sem dividendo é como se não existisse.” O índice central é o
+**cash-yield** (dividendo anual ÷ preço). Empresas sem dividendos aparecem aqui como “não existe”.
+
+**A regra dos 6%.** Qualquer aplicação precisa render pelo menos 6% ao ano para ser investimento remunerativo.
+Se nenhuma ação paga isso, Bazin manda sair da Bolsa e ficar na renda fixa. A taxa é ajustável na lateral.
+
+**O preço justo (preço teto).** No máximo **16,67 vezes o dividendo anual** (100 ÷ 6). Entre 16,67 e 20 vezes
+(yield de 6% a 5%) ainda é aceitável. O app usa o dividendo médio dos 3 últimos anos completos.
+
+**Como ele selecionava:**
+1. Pré-qualificação: yield de pelo menos 6%.
+2. Qualificação: os **três últimos dividendos** com yield de pelo menos 6%, pagos com regularidade, e sem
+   endividamento excessivo ou dados suspeitos.
+3. Compra das aprovadas **em cotas iguais de dinheiro**.
+4. Acompanhamento: **vender** quando o yield fica abaixo de 6% em dois períodos seguidos, ou diante de notícias
+   que ameacem o lucro.
+
+**Crashes necessários.** Para Bazin, os crashes são “salutares”: derrubam as ações até preços remunerativos.
+Por isso uma ação que caiu e voltou a pagar 6% ou mais entra na lista do Sr. Mercado deprimido.
+
+**Contra a “tecnomania”.** Bazin critica médias móveis, índice de força relativa e gráficos como base de decisão.
+O app mantém esses indicadores só como contexto.
+
+#### Onde Graham e Bazin se encontram
+- Os dois separam **investimento de especulação** e desconfiam das modas do mercado.
+- Os dois querem **margem**: Graham no preço em relação a lucro e patrimônio; Bazin no preço em relação ao
+  dividendo.
+- Os dois exigem **histórico**: Graham, 20 anos de dividendos; Bazin, três anos seguidos de bom yield.
+- Os dois **diversificam**: 10 a 30 ações para Graham; cotas iguais para Bazin.
+- As ações com o selo **Graham + Bazin** passam nos dois testes ao mesmo tempo.
+
 #### Limitações honestas
+- Bazin não define “endividamento excessivo” com um número; o app usa dívida de longo prazo maior que o
+  patrimônio como alerta. Bancos ficam fora desse teste.
+- O yield de cada ano usa o preço médio daquele ano; dividendos extraordinários podem inflar a média.
 - O Yahoo Finance traz só ~4 anos de demonstrações; os critérios 3 e 5 usam esse período.
 - Algumas empresas publicam balanços em dólar no Yahoo; por isso o app usa apenas razões dos balanços e
   tira LPA e VPA em reais da cotação.

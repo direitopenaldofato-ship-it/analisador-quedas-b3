@@ -37,7 +37,7 @@ def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:
     if not simbolos:
         return {}
     bruto = yf.download(simbolos, period=periodo, interval="1d", group_by="ticker",
-                        auto_adjust=True, progress=False, threads=True)
+                        auto_adjust=False, progress=False, threads=True)
     dados: dict[str, pd.DataFrame] = {}
     for s in simbolos:
         try:
