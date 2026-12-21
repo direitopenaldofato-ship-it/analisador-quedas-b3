@@ -8,13 +8,13 @@ import yfinance as yf
 # Composição aproximada do Ibovespa. Edite à vontade: tickers que não
 # existirem mais no Yahoo Finance são ignorados automaticamente.
 SETORES: dict[str, list[str]] = {
-    "Bancos e financeiro": ["ITUB4", "BBDC4", "BBDC3", "BBAS3", "SANB11", "BPAC11", "ITSA4",
+    "Bancos e financeiro": ["ITUB4", "BBDC4", "BBDC3", "BBAS3", "SANB11", "BPAC11", "ABCB4", "ITSA4",
                             "B3SA3", "BBSE3", "CXSE3", "PSSA3", "IRBR3"],
     "Petróleo e gás": ["PETR4", "PETR3", "PRIO3", "BRAV3", "RECV3", "CSAN3", "UGPA3", "VBBR3", "RAIZ4"],
     "Mineração e siderurgia": ["VALE3", "CMIN3", "BRAP4", "GGBR4", "GOAU4", "CSNA3", "USIM5"],
     "Energia elétrica": ["EQTL3", "CMIG4", "EGIE3", "ENGI11",
                          "TAEE11", "CPFE3", "ENEV3", "ISAE4"],
-    "Saneamento": ["SBSP3"],
+    "Saneamento": ["SBSP3", "SAPR11", "CSMG3"],
     "Varejo e consumo": ["MGLU3", "LREN3", "AZZA3", "ASAI3", "PCAR3", "VIVA3",
                          "NATU3", "ABEV3", "CVCB3", "SMFT3"],
     "Alimentos e agro": ["BEEF3", "MBRF3", "SLCE3", "SMTO3"],
@@ -29,6 +29,20 @@ SETORES: dict[str, list[str]] = {
 
 SETOR_DE = {t: s for s, ts in SETORES.items() for t in ts}
 TICKERS_PADRAO = list(SETOR_DE)
+
+# Os 5 setores do BESST: Bancos, Energia elétrica, Saneamento, Seguros e Telecomunicações.
+BESST: dict[str, dict] = {
+    "Bancos": {"desc": "serviços financeiros e crédito com demanda recorrente.",
+               "tickers": ["ITUB4", "BBDC4", "BBDC3", "BBAS3", "SANB11", "BPAC11", "ABCB4", "ITSA4"]},
+    "Energia elétrica": {"desc": "geração, transmissão e distribuição de energia.",
+                         "tickers": SETORES["Energia elétrica"]},
+    "Seguros": {"desc": "proteção patrimonial, de vida e previdência, geralmente com boa geração de caixa.",
+                "tickers": ["BBSE3", "CXSE3", "PSSA3", "IRBR3"]},
+    "Saneamento": {"desc": "água e esgoto, com contratos de longo prazo e baixa elasticidade da demanda.",
+                   "tickers": SETORES["Saneamento"]},
+    "Telecomunicações": {"desc": "internet, telefonia móvel e conectividade.",
+                         "tickers": ["VIVT3", "TIMS3"]},
+}
 
 
 def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:

@@ -127,9 +127,18 @@ def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
 # ---------------- Barra lateral ----------------
 st.sidebar.header("Universo de ações")
 CELULAR = st.sidebar.toggle("Visão compacta (celular)", value=CELULAR)
-setores = st.sidebar.multiselect("Setores", list(a.SETORES), default=list(a.SETORES))
+st.sidebar.markdown("**Os 5 setores do BESST**\n\n" + "\n".join(
+    f"- **{nome}:** {d['desc']}" for nome, d in a.BESST.items()))
+so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value=False,
+                             help="Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações, "
+                                  "os setores perenes preferidos por quem investe para receber dividendos.")
+if so_besst:
+    besst_sel = st.sidebar.multiselect("Setores do BESST", list(a.BESST), default=list(a.BESST))
+    universo = [t for s in besst_sel for t in a.BESST[s]["tickers"]]
+else:
+    setores = st.sidebar.multiselect("Setores", list(a.SETORES), default=list(a.SETORES))
+    universo = [t for s in setores for t in a.SETORES[s]]
 extras = st.sidebar.text_input("Tickers extras (separados por vírgula)", placeholder="ex.: CASH3, LWSA3")
-universo = [t for s in setores for t in a.SETORES[s]]
 universo += [t.strip().upper() for t in extras.split(",") if t.strip()]
 universo = tuple(dict.fromkeys(universo))
 
