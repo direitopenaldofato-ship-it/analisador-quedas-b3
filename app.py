@@ -61,20 +61,39 @@ st.markdown("""<style>
 .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:.4rem 0 1rem}
 .cd{border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:10px 12px}
 .cr{font-size:.85rem;opacity:.75}.cv{font-size:1.45rem;font-weight:600;line-height:1.25}.cx{font-size:.85rem}
+.cdl summary{list-style:none;cursor:pointer}.cdl summary::-webkit-details-marker{display:none}
+.cy{font-size:.75rem;color:#d64545;margin-top:4px}.cdl[open] .cy{display:none}
+.cdl[open]{grid-column:1/-1}.cl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ck{background:rgba(128,128,128,.14);border-radius:6px;padding:2px 8px;font-size:.9rem;font-weight:600}
 @media (max-width:640px){.cg{grid-template-columns:1fr 1fr}.cv{font-size:1.25rem}}
 </style>""", unsafe_allow_html=True)
 
 
 def cartoes(itens):
     """Grade de indicadores: 2 por linha no celular, todos numa linha no computador.
-    itens = [(rótulo, valor, detalhe, cor_do_detalhe)]"""
+    itens = [(rótulo, valor, detalhe, cor_do_detalhe[, ações])]
+    Com a lista de ações (5º item), o cartão fica clicável e mostra quais são."""
     from html import escape as e
     cor = {"verde": "#1f8a4c", "vermelho": "#c23b3b", None: "#6b7280"}
-    html = "".join(
-        f'<div class="cd"><div class="cr">{e(r)}</div><div class="cv">{e(v)}</div>'
-        + (f'<div class="cx" style="color:{cor[c]}">{e(d)}</div>' if d else "") + "</div>"
-        for r, v, d, c in itens)
-    st.markdown(f'<div class="cg">{html}</div>', unsafe_allow_html=True)
+    partes = []
+    for it in itens:
+        r, v, d, c = it[:4]
+        corpo = (f'<div class="cr">{e(r)}</div><div class="cv">{e(v)}</div>'
+                 + (f'<div class="cx" style="color:{cor[c]}">{e(d)}</div>' if d else ""))
+        if len(it) > 4 and it[4] is not None:
+            acoes = list(it[4])
+            lista = ("".join(f'<span class="ck">{e(t)}</span>' for t in acoes) if acoes
+                     else '<span class="cr">nenhuma</span>')
+            partes.append(f'<details class="cd cdl"><summary>{corpo}<div class="cy">ver ações ▾</div></summary>'
+                          f'<div class="cl">{lista}</div></details>')
+        else:
+            partes.append(f'<div class="cd">{corpo}</div>')
+    st.markdown(f'<div class="cg">{"".join(partes)}</div>', unsafe_allow_html=True)
+
+
+def acoes_onde(mask):
+    """Tickers onde a condição é verdadeira, em ordem alfabética (para os cartões clicáveis)."""
+    return sorted(tab.loc[mask, "Ticker"]) if not isinstance(mask, list) else mask
 
 
 def sinal(x):
@@ -201,10 +220,11 @@ ok_ib = ib is not None and len(ib) > 22
 cartoes([
     ("Ibovespa", f"{ib.iloc[-1]:,.0f}".replace(",", ".") if ok_ib else "—",
      f"{ib_dia:+.2f}% no dia · {ib_mes:+.1f}% no mês" if ok_ib else "", sinal(ib_dia) if ok_ib else None),
-    ("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None),
-    ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "", None),
-    ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "", None),
-    ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None),
+    ("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None, acoes_onde(tab["Dia %"] < 0)),
+    ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "", None, acoes_onde(tab["vs MM200 %"] < 0)),
+    ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "", None, acoes_onde(tab["RSI 14"] < 30)),
+    ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None,
+     acoes_onde(tab["Da máx. 52s %"] <= -20)),
 ])
 
 # ---------------- Filtragem ----------------
@@ -239,9 +259,11 @@ with aba_comprar:
                 "e espere o Sr. Mercado ficar deprimido.")
     else:
         dois = int((ind["Nível"] == "Os dois livros aprovam").sum())
-        cartoes([("Indicadas", f"{len(ind)}", f"de {len(tab)} analisadas", None),
-                 ("Os dois livros aprovam", f"{dois}", "Graham + Bazin", "verde" if dois else None),
-                 ("Em promoção", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None),
+        cartoes([("Indicadas", f"{len(ind)}", f"de {len(tab)} analisadas", None, list(ind["Ticker"])),
+                 ("Os dois livros aprovam", f"{dois}", "Graham + Bazin", "verde" if dois else None,
+                  list(ind.loc[ind["Nível"] == "Os dois livros aprovam", "Ticker"])),
+                 ("Em promoção", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None,
+                  list(ind.loc[ind["Em promoção"], "Ticker"])),
                  ("Dividend yield médio", f"{ind['DY médio 3a %'].mean():.1f}%", "média de 3 anos", None)])
         from html import escape as esc
         def nf2(v, fmt_, pre="", suf=""):
@@ -321,13 +343,15 @@ with aba_graham:
     aprov = tab[tab["Aprovada"]]
     cartoes([
         ("Aprovadas por Graham", f"{tab['Aprovada Graham'].sum()} de {len(tab)}",
-         "defensivo, empreendedor ou net-net", None),
+         "defensivo, empreendedor ou net-net", None, acoes_onde(tab["Aprovada Graham"])),
         ("Aprovadas por Bazin", f"{tab['Bazin aprovada'].sum()} de {len(tab)}",
-         f"yield ≥ {dy_min:g}% por 3 anos", None),
-        ("Graham + Bazin", f"{(tab['Selo'] == 'Graham + Bazin').sum()}", "passam nos dois", "verde"),
-        ("Caíram e têm valor", f"{(caiu & tab['Aprovada']).sum()}", "Sr. Mercado deprimido", "verde"),
+         f"yield ≥ {dy_min:g}% por 3 anos", None, acoes_onde(tab["Bazin aprovada"])),
+        ("Graham + Bazin", f"{(tab['Selo'] == 'Graham + Bazin').sum()}", "passam nos dois", "verde",
+         acoes_onde(tab["Selo"] == "Graham + Bazin")),
+        ("Caíram e têm valor", f"{(caiu & tab['Aprovada']).sum()}", "Sr. Mercado deprimido", "verde",
+         acoes_onde(caiu & tab["Aprovada"])),
         ("Caíram sem lucro", f"{(caiu & tab['Classificação de Graham'].str.startswith('Especulação')).sum()}",
-         "especulação: evitar", "vermelho"),
+         "especulação: evitar", "vermelho", acoes_onde(caiu & tab["Classificação de Graham"].str.startswith("Especulação"))),
     ])
     # ---- Alertas ----
     estado, hist = carregar_alertas()
@@ -473,13 +497,15 @@ with aba_graham:
 with aba_bazin:
     ab = tab[tab["Bazin aprovada"]].sort_values("Margem Bazin %", ascending=False)
     cartoes([
-        ("Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos", "verde"),
+        ("Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos", "verde",
+         sorted(ab["Ticker"])),
         ("Faixa aceitável", f"{(tab['Classificação Bazin'] == 'Bazin: faixa aceitável (5–6%)').sum()}",
-         "yield entre 5% e 6%", None),
+         "yield entre 5% e 6%", None, acoes_onde(tab["Classificação Bazin"] == "Bazin: faixa aceitável (5–6%)")),
         ("Abaixo do mínimo há 2 anos", f"{tab['Classificação Bazin'].str.startswith('Abaixo').sum()}",
-         "Bazin venderia", "vermelho"),
+         "Bazin venderia", "vermelho", acoes_onde(tab["Classificação Bazin"].str.startswith("Abaixo"))),
         ("Sem dividendos", f"{(tab['Classificação Bazin'] == 'Sem dividendos: ' + chr(39) + 'não existe' + chr(39)).sum()}",
-         "“como se não existisse”", "vermelho"),
+         "“como se não existisse”", "vermelho",
+         acoes_onde(tab["Classificação Bazin"] == "Sem dividendos: " + chr(39) + "não existe" + chr(39))),
     ])
     st.markdown(
         f"Para Bazin, **o dividendo é a única razão para ter ações**. O preço justo é no máximo **{100 / dy_min:.2f} "
