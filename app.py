@@ -108,14 +108,27 @@ def sinal(x):
     return "verde" if x >= 0 else "vermelho"
 
 
-def mostrar(fig, altura_pc, altura_cel=None):
-    """Plota com altura adequada e sem capturar o toque (deixa a página rolar no celular)."""
+def mostrar(fig, altura_pc, altura_cel=None, clique=None):
+    """Plota com altura adequada e sem capturar o toque (deixa a página rolar no celular).
+    clique = nome: tocar numa barra/ponto abre a análise da ação (o ticker vem do eixo y)."""
     fig.update_layout(height=(altura_cel or altura_pc) if CELULAR else altura_pc)
     if CELULAR:
         tem_eixo = bool(fig.layout.xaxis.title.text)
         fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.35 if tem_eixo else -0.12))
-    st.plotly_chart(fig, width="stretch",
-                    config={"displayModeBar": not CELULAR, "scrollZoom": False, "displaylogo": False})
+    cfg = {"displayModeBar": not CELULAR, "scrollZoom": False, "displaylogo": False}
+    if not clique:
+        st.plotly_chart(fig, width="stretch", config=cfg)
+        return
+    ev = st.plotly_chart(fig, width="stretch", config=cfg, on_select="rerun", selection_mode="points",
+                         key=f"graf_{clique}")
+    pts = list(getattr(ev.selection, "points", []) or []) if ev else []
+    tk = pts[0].get("y") if pts else None
+    chave = f"ult_graf_{clique}"
+    if tk and tk != st.session_state.get(chave):
+        st.session_state[chave] = tk
+        abrir_analise(tk)
+    elif not tk:
+        st.session_state[chave] = None
 
 
 @st.cache_data(ttl=900, show_spinner="Baixando cotações da B3…")
@@ -781,7 +794,8 @@ with aba_rank:
                           xaxis=dict(range=[0, 105], title="Pontuação de queda"))
         st.caption("A **pontuação de queda** resume, de 0 a 100, o quanto a ação está apanhando: soma a queda do "
                    "dia, da semana e do mês, a distância da máxima de 52 semanas, o RSI e a distância da média de "
-                   "200 dias. Quanto **maior** e mais **escura** a barra, mais forte a queda.")
+                   "200 dias. Quanto **maior** e mais **escura** a barra, mais forte a queda. Toque numa barra para "
+                   "abrir a análise da ação.")
     else:
         # Barra = a variação do período escolhido, da maior queda para a menor.
         vals = top[horizonte]
@@ -795,11 +809,12 @@ with aba_rank:
         fig.update_layout(title=f"Maiores quedas · {horizonte.removesuffix(' %').replace('Da máx. 52s', 'desde a máxima de 52 semanas')}",
                           xaxis=dict(range=[min(vals.min() * 1.25, 0), max(vals.max() * 1.25, 0) or lim * 0.1],
                                      ticksuffix="%", title="Variação (%)"))
-        st.caption("Barras **vermelhas** = caiu no período; **verdes** = subiu. A maior queda fica no topo.")
+        st.caption("Barras **vermelhas** = caiu no período; **verdes** = subiu. A maior queda fica no topo. "
+                   "Toque numa barra para abrir a análise da ação.")
     fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=30, t=40, b=10), barcornerradius=4,
                       bargap=0.3, plot_bgcolor="rgba(0,0,0,0)",
                       xaxis_gridcolor="rgba(128,128,128,.15)", showlegend=False)
-    mostrar(fig, max(300, 28 * len(top)), 420)
+    mostrar(fig, max(300, 28 * len(top)), 420, clique=f"rank_{horizonte}")
 
     cols = ["Ticker", "Setor", "Preço (R$)", "Dia %", "5 dias %", "1 mês %", "3 meses %", "12 meses %",
             "Da máx. 52s %", "RSI 14", "vs MM200 %", "Volume x média", "Pontuação de queda", "Sinais"]
