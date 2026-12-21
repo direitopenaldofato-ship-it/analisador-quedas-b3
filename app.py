@@ -766,13 +766,40 @@ with aba_bazin:
 with aba_rank:
     st.subheader(f"{len(f)} ações · por {horizonte.lower()}")
     top = f.head(10 if CELULAR else 20)
-    col_barra = horizonte if horizonte != "Pontuação de queda" else "1 mês %"
-    fig = go.Figure(go.Bar(x=top[col_barra], y=top["Ticker"], orientation="h",
-                           marker_color=["#d64545" if x < 0 else "#2e9e5b" for x in top[col_barra]],
-                           text=[f"{x:+.1f}%" for x in top[col_barra]], textposition="auto"))
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=30, b=10),
-                      title=f"Top {len(top)} — variação {col_barra}")
-    mostrar(fig, max(300, 26 * len(top)), 380)
+    dica = [f"<b>{t_}</b><br>Pontuação de queda: {p_:.0f} de 100<br>Hoje: {d_:+.1f}% · 1 mês: {m_:+.1f}%"
+            f"<br>Desde a máxima de 52 semanas: {x_:+.1f}%"
+            for t_, p_, d_, m_, x_ in zip(top["Ticker"], top["Pontuação de queda"], top["Dia %"], top["1 mês %"],
+                                          top["Da máx. 52s %"])]
+    if horizonte == "Pontuação de queda":
+        # Barra = a própria pontuação (0 a 100), na mesma ordem da lista. Mais escura = queda mais intensa.
+        fig = go.Figure(go.Bar(
+            x=top["Pontuação de queda"], y=top["Ticker"], orientation="h",
+            marker=dict(color=top["Pontuação de queda"], colorscale="Reds", cmin=0, cmax=100),
+            text=[f"{v:.0f}" for v in top["Pontuação de queda"]], textposition="outside", cliponaxis=False,
+            hovertext=dica, hoverinfo="text"))
+        fig.update_layout(title="Quedas mais intensas (pontuação de 0 a 100)",
+                          xaxis=dict(range=[0, 105], title="Pontuação de queda"))
+        st.caption("A **pontuação de queda** resume, de 0 a 100, o quanto a ação está apanhando: soma a queda do "
+                   "dia, da semana e do mês, a distância da máxima de 52 semanas, o RSI e a distância da média de "
+                   "200 dias. Quanto **maior** e mais **escura** a barra, mais forte a queda.")
+    else:
+        # Barra = a variação do período escolhido, da maior queda para a menor.
+        vals = top[horizonte]
+        fig = go.Figure(go.Bar(
+            x=vals, y=top["Ticker"], orientation="h",
+            marker_color=["#c23b3b" if v < 0 else "#2e9e5b" for v in vals],
+            text=[f"{v:+.1f}%" for v in vals], textposition="outside", cliponaxis=False,
+            hovertext=dica, hoverinfo="text"))
+        fig.add_vline(x=0, line_width=1, line_color="#9aa4b2")
+        lim = max(abs(vals.min()), abs(vals.max()), 1) * 1.25
+        fig.update_layout(title=f"Maiores quedas · {horizonte.removesuffix(' %').replace('Da máx. 52s', 'desde a máxima de 52 semanas')}",
+                          xaxis=dict(range=[min(vals.min() * 1.25, 0), max(vals.max() * 1.25, 0) or lim * 0.1],
+                                     ticksuffix="%", title="Variação (%)"))
+        st.caption("Barras **vermelhas** = caiu no período; **verdes** = subiu. A maior queda fica no topo.")
+    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=30, t=40, b=10), barcornerradius=4,
+                      bargap=0.3, plot_bgcolor="rgba(0,0,0,0)",
+                      xaxis_gridcolor="rgba(128,128,128,.15)", showlegend=False)
+    mostrar(fig, max(300, 28 * len(top)), 420)
 
     cols = ["Ticker", "Setor", "Preço (R$)", "Dia %", "5 dias %", "1 mês %", "3 meses %", "12 meses %",
             "Da máx. 52s %", "RSI 14", "vs MM200 %", "Volume x média", "Pontuação de queda", "Sinais"]
