@@ -14,7 +14,7 @@ import graham as g
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
 for _m in (a, g, bz):
     importlib.reload(_m)
-VERSAO_DADOS = 2   # mude ao alterar o que baixar_fundamentos devolve, para invalidar o cache
+VERSAO_DADOS = 3   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
 st.set_page_config(page_title="Quedas B3", page_icon="📉", layout="wide",
                    initial_sidebar_state="auto")
@@ -65,7 +65,7 @@ def mostrar(fig, altura_pc, altura_cel=None):
 
 
 @st.cache_data(ttl=900, show_spinner="Baixando cotações da B3…")
-def carregar(tickers: tuple[str, ...]):
+def carregar(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
     dados = a.baixar(list(tickers), "5y")
     return dados, a.tabela(dados)
 
