@@ -135,6 +135,11 @@ def mostrar(fig, altura_pc, altura_cel=None, clique=None):
     if CELULAR:
         tem_eixo = bool(fig.layout.xaxis.title.text)
         fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.35 if tem_eixo else -0.12))
+    if CELULAR or clique:
+        # Eixos travados: arrastar o dedo rola a página em vez de mover o gráfico.
+        fig.update_xaxes(fixedrange=True)
+        fig.update_yaxes(fixedrange=True)
+        fig.update_layout(dragmode=False)
     cfg = {"displayModeBar": not CELULAR, "scrollZoom": False, "displaylogo": False}
     if not clique:
         st.plotly_chart(fig, width="stretch", config=cfg)
