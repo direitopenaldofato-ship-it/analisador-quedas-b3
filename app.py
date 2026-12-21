@@ -426,7 +426,7 @@ if _pedida:
 
 
 aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
-    ["Para comprar", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
+    ["Ações em promoção", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
@@ -449,7 +449,7 @@ with aba_comprar:
         cartoes([("Indicadas", f"{len(ind)}", f"de {len(tab)} analisadas", None, list(ind["Ticker"])),
                  ("Os dois livros aprovam", f"{dois}", "Graham + Bazin", "verde" if dois else None,
                   list(ind.loc[ind["Nível"] == "Os dois livros aprovam", "Ticker"])),
-                 ("Em promoção", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None,
+                 ("Queda forte", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None,
                   list(ind.loc[ind["Em promoção"], "Ticker"])),
                  ("Dividend yield médio", f"{ind['DY médio 3a %'].mean():.1f}%", "média de 3 anos", None)])
         from html import escape as esc
@@ -458,7 +458,7 @@ with aba_comprar:
         def card(r):
             nivel = ('<span class="sl">Graham + Bazin</span>' if r["Nível"] == "Os dois livros aprovam"
                      else f'<span class="sl um">{esc(r["Selo"])}</span>')
-            promo = '<span class="sl nv">Em promoção</span>' if r["Em promoção"] else ""
+            promo = '<span class="sl nv">Queda forte</span>' if r["Em promoção"] else ""
             dados_ = [("Preço", nf2(r["Preço (R$)"], ".2f", "R$ ")),
                       ("Comprar até", nf2(r["Comprar até (R$)"], ".2f", "R$ ")),
                       ("Folga", nf2(r["Folga %"], "+.0f", suf="%")),
@@ -481,7 +481,7 @@ with aba_comprar:
             if st.button(f"Abrir análise de {r['Ticker']} ›", key=f"abrir_{r['Ticker']}", width="stretch"):
                 abrir_analise(r["Ticker"])
         st.caption("**Comprar até** é o preço máximo que ainda respeita a margem de segurança. **Folga** é quanto "
-                   "o preço pode subir até lá. **Em promoção** = caiu 20% ou mais desde a máxima, ou tem "
+                   "o preço pode subir até lá. **Queda forte** = caiu 20% ou mais desde a máxima, ou tem "
                    "pontuação de queda ≥ 50.")
 
         st.subheader("Carteira sugerida em cotas iguais")
