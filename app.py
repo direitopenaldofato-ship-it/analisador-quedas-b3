@@ -4,9 +4,17 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+import importlib
+
 import analise as a
 import bazin as bz
 import graham as g
+
+# O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
+# Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
+for _m in (a, g, bz):
+    importlib.reload(_m)
+VERSAO_DADOS = 2   # mude ao alterar o que baixar_fundamentos devolve, para invalidar o cache
 
 st.set_page_config(page_title="Quedas B3", page_icon="📉", layout="wide",
                    initial_sidebar_state="auto")
@@ -63,7 +71,7 @@ def carregar(tickers: tuple[str, ...]):
 
 
 @st.cache_data(ttl=86400, show_spinner="Lendo balanços e dividendos (uma vez por dia)…")
-def fundamentos(tickers: tuple[str, ...]):
+def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
     return g.baixar_fundamentos(list(tickers))
 
 
