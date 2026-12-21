@@ -1,26 +1,36 @@
 {
- "atualizado": "2026-12-21T00:07-03:00",
+ "atualizado": "2026-12-21T20:00-03:00",
  "universo": "BESST",
  "lista": {
   "ABCB4": {
    "ticker": "ABCB4",
    "selo": "Graham + Bazin",
-   "preco": 22.93,
-   "da_max_52s": -23.2,
-   "margem_graham": 129.0,
-   "preco_teto_bazin": 33.82,
-   "margem_bazin": 47.5,
-   "dy_3a": 8.9
+   "preco": 23.07,
+   "da_max_52s": -22.7,
+   "margem_graham": 127.6,
+   "preco_teto_bazin": 33.89,
+   "margem_bazin": 46.9,
+   "dy_3a": 8.8
+  },
+  "BBAS3": {
+   "ticker": "BBAS3",
+   "selo": "Graham",
+   "preco": 14.93,
+   "da_max_52s": -45.9,
+   "margem_graham": 149.3,
+   "preco_teto_bazin": 29.25,
+   "margem_bazin": 95.9,
+   "dy_3a": 11.8
   },
   "BBDC3": {
    "ticker": "BBDC3",
    "selo": "Graham",
-   "preco": 12.91,
-   "da_max_52s": -35.4,
-   "margem_graham": 143.0,
-   "preco_teto_bazin": 21.41,
-   "margem_bazin": 65.9,
-   "dy_3a": 10.0
+   "preco": 13.06,
+   "da_max_52s": -34.7,
+   "margem_graham": 140.2,
+   "preco_teto_bazin": 21.42,
+   "margem_bazin": 64.0,
+   "dy_3a": 9.8
   },
   "BBDC4": {
    "ticker": "BBDC4",
@@ -32,15 +42,25 @@
    "margem_bazin": 65.9,
    "dy_3a": 10.0
   },
-  "TIMS3": {
-   "ticker": "TIMS3",
-   "selo": "Bazin",
-   "preco": 21.46,
-   "da_max_52s": -24.3,
-   "margem_graham": -5.8,
-   "preco_teto_bazin": 29.94,
-   "margem_bazin": 39.5,
-   "dy_3a": 8.4
+  "ITSA4": {
+   "ticker": "ITSA4",
+   "selo": "Graham",
+   "preco": 12.89,
+   "da_max_52s": -22.1,
+   "margem_graham": 41.4,
+   "preco_teto_bazin": 15.92,
+   "margem_bazin": 23.5,
+   "dy_3a": 7.4
+  },
+  "EGIE3": {
+   "ticker": "EGIE3",
+   "selo": "Graham",
+   "preco": 26.22,
+   "da_max_52s": -31.7,
+   "margem_graham": 26.5,
+   "preco_teto_bazin": 29.33,
+   "margem_bazin": 11.9,
+   "dy_3a": 6.7
   }
  }
 }
