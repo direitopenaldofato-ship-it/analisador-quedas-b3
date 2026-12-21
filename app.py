@@ -16,8 +16,34 @@ for _m in (a, g, bz):
     importlib.reload(_m)
 VERSAO_DADOS = 3   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
-st.set_page_config(page_title="Quedas B3", page_icon="📉", layout="wide",
-                   initial_sidebar_state="auto")
+from pathlib import Path
+
+from PIL import Image
+import streamlit.components.v1 as components
+
+_ICONE = Path(__file__).parent / "static" / "icone-512.png"
+st.set_page_config(page_title="Quedas B3", page_icon=Image.open(_ICONE) if _ICONE.exists() else "📈",
+                   layout="wide", initial_sidebar_state="auto")
+
+# Ícone e nome para "Adicionar à Tela de Início" no iPhone. No Streamlit Cloud o app roda dentro de uma
+# página externa (mesmo domínio); o Safari lê o apple-touch-icon dessa página, então o inserimos lá.
+URL_ICONE = ("https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
+             "static/icone-180.png")
+components.html(f"""<script>
+for (const w of [window.parent, window.top]) {{
+  try {{
+    const d = w.document, h = d.head;
+    d.querySelectorAll('link[rel="apple-touch-icon"]').forEach(e => e.remove());
+    const l = d.createElement('link'); l.rel = 'apple-touch-icon'; l.href = '{URL_ICONE}'; h.appendChild(l);
+    for (const [n, v] of [['apple-mobile-web-app-title', 'Quedas B3'], ['apple-mobile-web-app-capable', 'yes']]) {{
+      let m = d.querySelector('meta[name="' + n + '"]');
+      if (!m) {{ m = d.createElement('meta'); m.name = n; h.appendChild(m); }}
+      m.content = v;
+    }}
+    d.title = 'Quedas B3';
+  }} catch (e) {{}}
+}}
+</script>""", height=0)
 
 # Detecta celular pelo navegador (iPhone, Android) para simplificar o layout.
 try:
