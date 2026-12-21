@@ -59,3 +59,12 @@ abra o endereço "Network URL" que o terminal mostra (ex.: `http://192.168.0.10:
 Um robô no GitHub Actions (`.github/workflows/alertas.yml`) roda `alertas.py` em todo dia útil às 13h17 e às 18h23 (horário de Brasília). Quando uma ação dos 5 setores do BESST **entra** na lista do Sr. Mercado deprimido, ele manda uma notificação pelo [ntfy](https://ntfy.sh). O estado da lista fica em `alertas/estado.json` e o histórico em `alertas/historico.csv`.
 
 Para receber os avisos: instale o app **ntfy** na App Store, toque em **+** e assine o tópico `quedas-b3-fb2ecbbaba94`. Para usar um tópico privado, crie o secret `NTFY_TOPIC` no repositório.
+
+## Fontes de dados
+
+O app usa o **Yahoo Finance** como fonte principal. Quando o Yahoo limita o acesso ou deixa dados faltando, o
+**Investidor10** (`investidor10.py`) completa o que faltou:
+- cotações diárias de 5 anos (abertura, máxima, mínima, fechamento e volume, sem ajuste por proventos);
+- LPA, VPA, liquidez corrente, receita e lucro anuais de até 10 anos, balanço e histórico de dividendos.
+
+O menu lateral mostra de qual fonte vieram os dados. Quando a reserva é usada, um aviso no topo do app diz quais dados foram completados.
