@@ -10,13 +10,14 @@ import analise as a
 import bazin as bz
 import dados_oficiais as do
 import graham as g
+import graham_detalhe as gd
 import investidor10 as i10
 import parecer as pc
 import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, bz, pl, pc):
+for _m in (do, i10, a, g, gd, bz, pl, pc):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -93,6 +94,16 @@ st.markdown("""<style>
 .ck{background:rgba(128,128,128,.14);border-radius:6px;padding:4px 10px;font-size:.9rem;font-weight:600;
 color:inherit!important;text-decoration:none!important}.ck::after{content:" ›";opacity:.5}
 a.tk{text-decoration:none!important}
+.gc{border:1px solid rgba(128,128,128,.25);border-left:5px solid #9aa4b2;border-radius:10px;padding:10px 12px;
+margin:0 0 10px}.gok{border-left-color:#1f8a4c}.gno{border-left-color:#c23b3b}
+.gh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gt{font-weight:600;flex:1 1 auto}
+.gb{font-weight:600;font-size:.9rem;background:rgba(128,128,128,.13);border-radius:6px;padding:2px 8px}
+.gr{font-size:.8rem;opacity:.7;margin:2px 0 4px}
+.gc p.gp{margin:.35rem 0 0;font-size:.93rem;line-height:1.45}
+.gm{margin:6px 0 2px}.gmt{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.18)}
+.gmf{height:8px;border-radius:4px}.gml{position:absolute;top:-4px;width:2px;height:16px;background:currentColor;
+opacity:.7}.gms{display:flex;justify-content:space-between;font-size:.78rem;margin-top:3px;opacity:.9}
+.gd summary{cursor:pointer;font-size:.88rem;margin-top:6px;opacity:.85}
 @media (max-width:640px){.cg{grid-template-columns:1fr 1fr}.cv{font-size:1.25rem}}
 </style>""", unsafe_allow_html=True)
 
@@ -315,6 +326,120 @@ def nome_empresa(tk: str) -> str:
     return a.NOMES.get(tk) or (fund.get(tk) or {}).get("nome") or ""
 
 
+def _medidor_html(m, status=None) -> str:
+    """Barra com o valor da empresa e um traço no limite de Graham."""
+    if not m:
+        return ""
+    v, lim = max(m["valor"], 0.0), m["limite"]
+    escala = lim if m.get("cheio") else max(lim * 2, v * 1.15)
+    passa = (v >= lim if m["maior_melhor"] else v <= lim) if status is None else status
+    cor = "#1f8a4c" if passa else "#c23b3b"
+    return (f'<div class="gm"><div class="gmt"><div class="gmf" style="width:{min(v / escala, 1) * 100:.1f}%;'
+            f'background:{cor}"></div><div class="gml" style="left:{lim / escala * 100:.1f}%"></div></div>'
+            f'<div class="gms"><span style="color:{cor}">{m["txt_valor"]}</span><span>{m["txt_limite"]}</span></div></div>')
+
+
+def _cartao_criterio(it, numerado=True) -> str:
+    from html import escape as e
+    st_ = it["status"]
+    cls = {True: "gok", False: "gno", None: "gna"}[st_]
+    ic = {True: "✅", False: "❌", None: "➖"}[st_]
+    titulo = (f"{it['n']}. " if numerado else "") + it["titulo"]
+    h = (f'<div class="gc {cls}"><div class="gh"><span>{ic}</span><span class="gt">{e(titulo)}</span>'
+         f'<span class="gb">{e(str(it["destaque"]))}</span></div>')
+    if it.get("regra"):
+        h += f'<div class="gr">Regra: {e(it["regra"])}</div>'
+    h += _medidor_html(it.get("medidor"), st_)
+    h += f'<p class="gp"><b>Nesta empresa:</b> {e(it["leitura"])}</p>'
+    if it.get("falta"):
+        h += f'<p class="gp"><b>{"🎯 Para passar" if st_ is False else "🎯 Limite"}:</b> {e(it["falta"])}</p>'
+    h += f'<details class="gd"><summary>📖 O que Graham diz</summary><p class="gp">{e(it["graham"])}</p></details></div>'
+    return h
+
+
+def _grafico_lucros(gl):
+    anos, vals = [str(x) for x in gl["anos"]], [v / 1e9 for v in gl["valores"]]
+    fig = go.Figure(go.Bar(x=anos, y=vals, name="Lucro", marker_color=["#1f8a4c" if v > 0 else "#c23b3b" for v in vals],
+                           text=[f"{v:.1f}".replace(".", ",") for v in vals], textposition="outside", cliponaxis=False))
+    if len(vals) >= 6:
+        n_ = len(vals)
+        for x0, x1, y_, cor_, rot in ((-0.45, 2.45, sum(vals[:3]) / 3, "#6b7280", "média inicial"),
+                                      (n_ - 3.45, n_ - 0.55, sum(vals[-3:]) / 3, "#3b6fd6", "média final")):
+            fig.add_shape(type="line", x0=x0, x1=x1, y0=y_, y1=y_, xref="x", yref="y",
+                          line=dict(color=cor_, dash="dash", width=2.5))
+            fig.add_annotation(x=(x0 + x1) / 2, y=y_, xref="x", yref="y", yshift=10, showarrow=False,
+                               text=f"{rot}: {y_:.1f}".replace(".", ","), font=dict(color=cor_, size=11),
+                               bgcolor="rgba(255,255,255,.75)")
+    fig.update_layout(title="Lucro líquido por ano (R$ bi)" + (" · anos aproximados" if gl["aprox"] else " · CVM"),
+                      margin=dict(l=10, r=10, t=40, b=10), xaxis_type="category", showlegend=False)
+    mostrar(fig, 300, 280)
+
+
+def _grafico_dividendos(gdv):
+    from datetime import date as _d
+    da = gdv["div_ano"]
+    if not da:
+        return
+    hoje = _d.today().year
+    anos = list(range(max(min(da), hoje - 24), hoje + 1))
+    fim_seq = hoje if hoje in da else hoje - 1
+    seq = set(range(fim_seq - gdv["seguidos"] + 1, fim_seq + 1))
+    vals = [da.get(x, 0.0) for x in anos]
+    cores = ["#c23b3b" if v <= 0 else ("#1f8a4c" if x in seq else "#9aa4b2") for x, v in zip(anos, vals)]
+    fig = go.Figure(go.Bar(x=[str(x) + ("*" if x == hoje else "") for x in anos], y=vals, marker_color=cores,
+                           marker_opacity=[0.5 if x == hoje else 1 for x in anos],
+                           hovertemplate="%{x}: R$ %{y:.2f}<extra></extra>"))
+    fig.update_layout(title="Dividendos por ação por ano (R$)",
+                      margin=dict(l=10, r=10, t=40, b=10), xaxis_type="category")
+    mostrar(fig, 280, 260)
+    st.caption(f"Verde: os {gdv['seguidos']} anos seguidos que contam para Graham. {hoje}\\* ainda está em "
+               "andamento. Anos sem barra não tiveram dividendos nas fontes.")
+
+
+def graham_detalhado(tk, av, setor, preco):
+    det = gd.detalhar(fund.get(tk, {}), av, preco, setor, taxa_rf, receita_min)
+    r = det["resumo"]
+    (q, nq), (p_, np_) = r["qualidade"], r["preco"]
+    pm = r["preco_max"]
+    cartoes([
+        ("Qualidade da empresa", f"{q} de {nq}", "critérios 1 a 5", "verde" if q == nq else "vermelho"),
+        ("Preço", f"{p_} de {np_}", "critérios 6 e 7", "verde" if p_ == np_ else "vermelho"),
+        ("Preço máximo (defensivo)", "—" if pd.isna(pm) else f"R$ {pm:.2f}".replace(".", ","),
+         "" if pd.isna(pm) else f"{(pm / preco - 1) * 100:+.0f}% do preço atual", None if pd.isna(pm) else sinal(pm - preco)),
+    ])
+    {"bom": st.success, "atencao": st.warning, "ruim": st.error}[r["tom"]](r["diagnostico"])
+    n_e = sum(1 for x in det["empreendedor"] if x["status"])
+    t1, t2, t3 = st.tabs([f"Defensivo · {av['Critérios defensivos']}/7", f"Empreendedor · {n_e}/6", "Quanto vale"])
+    with t1:
+        st.caption("Capítulo 14: os sete critérios para quem quer segurança sem acompanhar a empresa de perto. "
+                   "Os critérios 1 a 5 medem a qualidade da empresa; o 6 e o 7, se o preço é razoável.")
+        for it in det["defensivo"]:
+            st.markdown(_cartao_criterio(it), unsafe_allow_html=True)
+            if it["n"] == 3 and it["grafico"]:
+                _grafico_lucros(det["graficos"]["lucros"])
+            if it["n"] == 4 and it["grafico"]:
+                _grafico_dividendos(det["graficos"]["dividendos"])
+    with t2:
+        st.caption("Capítulo 15: critérios mais brandos para quem aceita estudar a empresa e buscar barganhas. "
+                   "Graham exige que a ação passe em todos, mas tolera um histórico mais curto.")
+        for it in det["empreendedor"]:
+            st.markdown(_cartao_criterio(it, numerado=False), unsafe_allow_html=True)
+    with t3:
+        from html import escape as e
+        st.caption("Referências de valor do livro. Nenhuma é um preço-alvo: servem para medir a margem de "
+                   "segurança, a ideia central do cap. 20.")
+        for nome_, val, sub, txt in det["valor"]:
+            st.markdown(f'<div class="gc gna"><div class="gh"><span class="gt">{e(nome_)}</span>'
+                        f'<span class="gb">{e(val)}</span></div><div class="gr">{e(sub)}</div>'
+                        f'<p class="gp">{e(txt)}</p></div>', unsafe_allow_html=True)
+    _fv = fund.get(tk, {})
+    _anos = _fv.get("anos_lucros") or []
+    st.caption("Lucros" + (f" de {_anos[0]} a {_anos[-1]} da CVM" if _anos else "")
+               + (f"; balanço de {pd.Timestamp(_fv['balanco_ref']):%d/%m/%Y}" if _fv.get("balanco_ref") else "")
+               + f". Fontes desta ação: {_fv.get('fonte', 'Yahoo')}. Dividendos contados desde 2005, quando há histórico.")
+
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -377,20 +502,7 @@ def analise_individual(tk: str, k: str = ""):
          "net-net se o preço estiver abaixo", None),
     ])
     marca = {True: "✅", False: "❌", None: "➖"}
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown(f"**Investidor defensivo (cap. 14): {av['Critérios defensivos']} de 7**")
-        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_defensivo"]))
-    with c2:
-        st.markdown("**Investidor empreendedor (cap. 15)**")
-        st.markdown("\n".join(f"- {marca[v]} **{n}**: {t}" for n, v, t in av["_empreendedor"]))
-    _fv = fund.get(tk, {})
-    _anos = _fv.get("anos_lucros") or []
-    st.caption("➖ = sem dados ou não se aplica. Graham pedia 10 anos de lucros e 20 de dividendos "
-               "(contados aqui desde 2005, quando há histórico)."
-               + (f" Lucros de {_anos[0]} a {_anos[-1]} da CVM" if _anos else "")
-               + (f"; balanço de {pd.Timestamp(_fv['balanco_ref']):%d/%m/%Y}" if _fv.get("balanco_ref") else "")
-               + f". Fontes desta ação: {_fv.get('fonte', 'Yahoo')}.")
+    graham_detalhado(tk, av, setor, float(l["Preço (R$)"]))
 
     # ---- Bazin ----
     bv = avb[tk]
