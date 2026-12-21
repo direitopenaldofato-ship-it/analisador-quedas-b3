@@ -365,6 +365,19 @@ def abrir_analise(tk: str):
     analise_individual(tk, "_dlg")
 
 
+def ao_tocar(ev, df: pd.DataFrame, nome: str):
+    """Tabela com seleção de célula: tocar numa ação abre a análise individual.
+    Só abre quando a seleção muda, para a janela não reabrir a cada interação."""
+    sel = list(getattr(ev.selection, "cells", []) or []) if ev else []
+    tk = df.iloc[int(sel[0][0])]["Ticker"] if sel else None
+    chave = f"ult_{nome}"
+    if tk and tk != st.session_state.get(chave):
+        st.session_state[chave] = tk
+        abrir_analise(tk)
+    elif not tk:
+        st.session_state[chave] = None
+
+
 # Toque num ticker (links ?acao=XXXX3): abre a análise individual por cima da página.
 _pedida = st.query_params.get("acao")
 if _pedida:
@@ -637,13 +650,7 @@ with aba_graham:
                      "DY médio 3a %": st.column_config.NumberColumn("Dividend yield", format="%.1f%%"),
                  })
     # Toque numa linha: abre a análise individual (só quando a seleção muda, para não reabrir a cada ação).
-    _sel = list(getattr(ev_op.selection, "cells", []) or []) if ev_op else []
-    _tk_sel = lista[gc].iloc[int(_sel[0][0])]["Ticker"] if _sel else None
-    if _tk_sel and _tk_sel != st.session_state.get("ult_oport"):
-        st.session_state["ult_oport"] = _tk_sel
-        abrir_analise(_tk_sel)
-    elif not _tk_sel:
-        st.session_state["ult_oport"] = None
+    ao_tocar(ev_op, lista[gc], "oport")
     n = len(aprov)
     setores_ap = aprov["Setor"].nunique()
     if n < 10:
@@ -748,14 +755,17 @@ with aba_rank:
     if CELULAR:
         cols = ["Ticker", "Dia %", "1 mês %", "Da máx. 52s %", "Pontuação de queda"]
     pct = {k: st.column_config.NumberColumn(format="%.2f%%") for k in cols if k.endswith("%")}
-    st.dataframe(
+    st.caption("Toque numa ação da tabela para abrir a análise.")
+    ev_rk = st.dataframe(
         f[cols], hide_index=True, width="stretch", height=420 if CELULAR else 520,
+        on_select="rerun", selection_mode="single-cell", key=f"tab_rank_{horizonte}_{len(f)}",
         column_config={**pct,
                        "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
                        "RSI 14": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f"),
                        "Volume x média": st.column_config.NumberColumn(format="%.1fx"),
                        "Pontuação de queda": st.column_config.ProgressColumn(min_value=0, max_value=100,
                                                                              format="%.0f")})
+    ao_tocar(ev_rk, f[cols], "rank")
     st.download_button("Baixar tabela (CSV)", f.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                        "quedas_b3.csv", "text/csv")
 
