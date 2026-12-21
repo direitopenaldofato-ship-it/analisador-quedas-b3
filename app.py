@@ -458,14 +458,16 @@ with aba_graham:
     ver_todas = st.toggle("Mostrar também as reprovadas", value=False, key="ver_reprovadas",
                           help="Por padrão a lista mostra só as ações aprovadas por Graham, por Bazin ou pelos dois.")
     st.caption(f"{n_ap} aprovadas por Graham ou Bazin" + (", seguidas das reprovadas." if ver_todas else
-                                                       ". Ligue a chave acima para ver as demais."))
+                                                       ". Ligue a chave acima para ver as demais.")
+               + (" Colunas Graham e Bazin: quanto o preço pode subir até o nº de Graham e até o preço teto."
+                  if CELULAR else ""))
     ordem = {c: i for i, c in enumerate(CORES)}
     lista = (f if ver_todas else f[f["Aprovada"]]).assign(_o=f["Classificação de Graham"].map(ordem)).sort_values(["_o", "Margem de Graham %"],
                                                                                 ascending=[True, False])
     lista = lista.assign(_s=lista["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1}).fillna(2)
                          ).sort_values(["_s", "_o", "Margem de Graham %"], ascending=[True, True, False])
     lista["Aprovada por"] = lista["Selo"].replace("", "—")
-    gc = (["Ticker", "Aprovada por", "Margem de Graham %", "Graham", "Bazin"] if CELULAR else
+    gc = (["Ticker", "Aprovada por", "Margem de Graham %", "Margem Bazin %"] if CELULAR else
           ["Ticker", "Setor", "Aprovada por", "Preço (R$)", "Da máx. 52s %", "Nº de Graham (R$)", "Margem de Graham %",
            "Preço teto Bazin (R$)", "Margem Bazin %", "DY médio 3a %", "P/L médio 3a", "P/VPA",
            "Rendimento dos lucros %", "Prêmio sobre renda fixa %", "Anos seguidos de dividendos",
@@ -476,7 +478,7 @@ with aba_graham:
                      "Nº de Graham (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
                      "Da máx. 52s %": st.column_config.NumberColumn("Da máx." if CELULAR else "Da máx. 52s",
                                                                     format="%.0f%%"),
-                     "Margem de Graham %": st.column_config.NumberColumn("Margem" if CELULAR else "Margem de Graham",
+                     "Margem de Graham %": st.column_config.NumberColumn("Graham" if CELULAR else "Margem de Graham",
                                                                          format="%+.0f%%"),
                      "P/L médio 3a": st.column_config.NumberColumn(format="%.1f"),
                      "P/VPA": st.column_config.NumberColumn(format="%.2f"),
@@ -487,7 +489,8 @@ with aba_graham:
                      "Critérios defensivos": st.column_config.NumberColumn("Critérios defensivos",
                                                                          format="%d de 7"),
                      "Preço teto Bazin (R$)": st.column_config.NumberColumn("Preço teto Bazin", format="R$ %.2f"),
-                     "Margem Bazin %": st.column_config.NumberColumn("Margem Bazin", format="%+.0f%%"),
+                     "Margem Bazin %": st.column_config.NumberColumn("Bazin" if CELULAR else "Margem Bazin",
+                                                                     format="%+.0f%%"),
                      "DY médio 3a %": st.column_config.NumberColumn("Dividend yield", format="%.1f%%"),
                  })
     n = len(aprov)
