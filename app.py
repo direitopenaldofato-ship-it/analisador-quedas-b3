@@ -1,6 +1,7 @@
 """Analisador de Quedas B3 — rode com:  streamlit run app.py"""
 import numpy as np
 import pandas as pd
+import recomendacao as rc
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -19,7 +20,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -106,6 +107,21 @@ margin:0 0 10px}.gok{border-left-color:#1f8a4c}.gno{border-left-color:#c23b3b}
 .gmf{height:8px;border-radius:4px}.gml{position:absolute;top:-4px;width:2px;height:16px;background:currentColor;
 opacity:.7}.gms{display:flex;justify-content:space-between;font-size:.78rem;margin-top:3px;opacity:.9}
 .gd summary{cursor:pointer;font-size:.88rem;margin-top:6px;opacity:.85}
+.rc{background:rgba(128,128,128,.09);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.rc h4{margin:0 0 2px!important;padding:0!important;font-size:1.08rem!important}
+.rc .rs{font-size:.82rem;opacity:.75;margin-bottom:6px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;
+border-bottom:1px solid rgba(128,128,128,.25)}.rr:last-of-type{border-bottom:none}
+.rl{font-weight:600}.rv{text-align:right;font-weight:600}.rv small{display:block;font-weight:400;opacity:.75}
+.rc details{font-size:.82rem;opacity:.85;margin-top:2px}.rc details summary{cursor:pointer}
+.rbar{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.2);margin:22px 6px 26px}
+.rbar .rf{position:absolute;top:0;height:8px;border-radius:4px;background:#3b6fd6;opacity:.35}
+.rbar .rp{position:absolute;top:-7px;width:3px;height:22px;border-radius:2px}
+.rbar .rt{position:absolute;font-size:.72rem;white-space:nowrap;transform:translateX(-50%)}
+.rdist{display:flex;align-items:center;gap:8px;margin:5px 0}.rdist .rn{width:72px;font-weight:600}
+.rdist .rb{flex:1;height:10px;border-radius:5px;background:rgba(128,128,128,.18);overflow:hidden}
+.rdist .rb div{height:10px}.rdist .rq{width:56px;text-align:right;font-size:.9rem}
+.rfo{font-size:.78rem;opacity:.7;margin-top:8px}
 @media (max-width:640px){.cg{grid-template-columns:1fr 1fr}.cv{font-size:1.25rem}}
 </style>""", unsafe_allow_html=True)
 
@@ -761,6 +777,100 @@ def grafico_precos(tk, df, av, bv, pr, k=""):
                "“Depois” mostra quanto o preço andou desde o fechamento daquele dia até hoje.")
 
 
+def _brl(v):
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _pct2(v):
+    return f"{v:.2f}%".replace(".", ",")
+
+
+def _seta(p):
+    if p is None:
+        return ""
+    cor_ = "#1f8a4c" if p >= 0 else "#c23b3b"
+    return f'<span style="color:{cor_}">{"↑" if p >= 0 else "↓"} {_pct2(abs(p))}</span>'
+
+
+def quadro_recomendacao(tk, pr, av, bv):
+    """Recomendação do app e consenso dos analistas, no formato dos apps de corretora."""
+    from html import escape as e
+    preco = l_preco(tk)
+    n = rc.nossa(pr, av, bv, preco)
+    m = rc.mercado(do.consenso(tk), preco)
+    cores = {"verde": "#1f8a4c", "amarelo": "#b7791f", "vermelho": "#c23b3b", "cinza": "#6b7280"}
+
+    # ---- Nossa recomendação ----
+    h = ('<div class="rc"><h4>Nossa recomendação</h4><div class="rs">Elaborada pelo app com os critérios de '
+         '<i>O Investidor Inteligente</i> (Graham) e <i>Faça Fortuna com Ações</i> (Bazin).</div>')
+    h += (f'<div class="rr"><span class="rl">Potencial de valorização</span><span class="rv">'
+          f'{_seta(n["potencial"]) if n["potencial"] is not None else "—"}</span></div>')
+    h += (f'<div class="rr"><span class="rl">Recomendação</span><span class="rv" style="color:{cores[n["cor"]]}">'
+          f'{e(n["recomendacao"])}' + (f'<small>{e(n["complemento"])}</small>' if n["complemento"] else "")
+          + '</span></div>')
+    h += (f'<div class="rr"><span class="rl">Preço-alvo</span><span class="rv">'
+          f'{_brl(n["alvo"]) if n["alvo"] else "—"}'
+          + (f'<small>{e(n["origem"])}</small>' if n["origem"] else "") + '</span></div>')
+    valores = ", ".join(f"{nome_} {_brl(v)}" for nome_, v in n["valores"]) or "nenhum (sem lucro nem dividendo)"
+    if n["aprovada"]:
+        expl = (f"O preço-alvo é o limite de compra com margem de segurança: o menor valor justo entre os livros "
+                f"que aprovam a ação. Valores justos calculados: {valores}. Abaixo dele, compra; acima, espera.")
+    else:
+        expl = (f"Nenhum dos livros aprova a ação, então o preço-alvo é só uma referência: a média dos valores "
+                f"justos calculados ({valores}). Não é sinal de compra.")
+    h += f'<details><summary>ⓘ Como é calculado</summary>{e(expl)}</details>'
+    h += f'<div class="rfo">Fonte: Quedas na B3 · preço atual {_brl(preco)}</div></div>'
+
+    # ---- Estimativa de mercado ----
+    if m:
+        al, po = m["alvos"], m["potenciais"]
+        h += ('<div class="rc"><h4>Estimativa de mercado</h4><div class="rs">Consenso dos '
+              f'{m["n"]} analistas que cobrem a ação, compilado pelo Yahoo Finance.</div>')
+        h += (f'<div class="rr"><span class="rl">Recomendação média</span><span class="rv" '
+              f'style="color:{cores[m["cor"]]}">{e(m["recomendacao"])}</span></div>')
+        h += '<div class="rr" style="display:block"><span class="rl">Preço-alvo</span>'
+        for rot, k in (("Maior", "maior"), ("Médio", "medio"), ("Menor", "menor")):
+            if al.get(k):
+                h += (f'<div style="display:flex;justify-content:space-between;margin-top:6px"><span>{rot}</span>'
+                      f'<span><b>{_brl(al[k])}</b> &nbsp;{_seta(po[k])}</span></div>')
+        # régua do menor ao maior alvo, com o preço atual e o preço justo do app
+        pts = [x for x in (al.get("menor"), al.get("maior"), preco, n["alvo"]) if x]
+        lo, hi = min(pts) * 0.95, max(pts) * 1.05
+        pos = lambda v: (v - lo) / (hi - lo) * 100
+        if al.get("menor") and al.get("maior"):
+            h += (f'<div class="rbar"><div class="rf" style="left:{pos(al["menor"]):.1f}%;'
+                  f'width:{pos(al["maior"]) - pos(al["menor"]):.1f}%"></div>'
+                  f'<div class="rp" style="left:{pos(preco):.1f}%;background:#111"></div>'
+                  f'<div class="rt" style="left:{pos(preco):.1f}%;top:-20px">hoje</div>'
+                  f'<div class="rp" style="left:{pos(al["medio"]):.1f}%;background:#3b6fd6"></div>'
+                  f'<div class="rt" style="left:{pos(al["medio"]):.1f}%;top:14px;color:#3b6fd6">analistas</div>'
+                  + (f'<div class="rp" style="left:{pos(n["alvo"]):.1f}%;background:#1f8a4c"></div>'
+                     f'<div class="rt" style="left:{pos(n["alvo"]):.1f}%;top:-20px;color:#1f8a4c">livros</div>'
+                     if n["alvo"] else "") + '</div>')
+        h += '</div>'
+        if m["dist"]:
+            d_ = m["dist"]
+            h += '<div class="rr" style="display:block"><span class="rl">Indicação</span>'
+            for rot, c_ in (("Comprar", "#1f8a4c"), ("Manter", "#b7791f"), ("Vender", "#c23b3b")):
+                h += (f'<div class="rdist"><span class="rn">{rot}</span><span class="rb"><div style="width:'
+                      f'{d_[rot]:.1f}%;background:{c_}"></div></span><span class="rq">'
+                      f'{_pct2(d_[rot])}</span></div>')
+            if m["comprar_3m"] is not None:
+                dif = d_["Comprar"] - m["comprar_3m"]
+                h += (f'<div class="rfo">Há 3 meses, {m["comprar_3m"]:.0f}% indicavam compra '
+                      f'({"+" if dif >= 0 else ""}{dif:.0f} p.p. desde então).</div>')
+            h += '</div>'
+        if m.get("atualizado"):
+            h += f'<div class="rfo">Fonte: Yahoo Finance · atualizado em {pd.Timestamp(m["atualizado"]):%d/%m/%Y}</div>'
+        h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+    if m:
+        st.caption(rc.comparacao(n, m, preco))
+    else:
+        st.caption("Sem consenso de analistas para esta ação nas fontes.")
+
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -773,10 +883,7 @@ def analise_individual(tk: str, k: str = ""):
     caixa = {"otimo": st.success, "bom": st.success, "atencao": st.warning, "ruim": st.error, "neutro": st.info}
     icone = {"otimo": "🟢", "bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
     caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
-    if pr["comprar_ate"]:
-        cartoes([("Comprar até", f"R$ {pr['comprar_ate'][1]:.2f}", pr["comprar_ate"][0], None),
-                 ("Folga", f"{(pr['comprar_ate'][1] / l_preco(tk) - 1) * 100:+.0f}%", "até o limite de compra",
-                  sinal(pr["comprar_ate"][1] - l_preco(tk)))])
+    quadro_recomendacao(tk, pr, aval[tk], avb[tk])
     with st.expander("📘 O que Graham diria", expanded=True):
         st.markdown("\n".join(f"- {x}" for x in pr["graham"]))
     with st.expander("📗 O que Bazin diria", expanded=True):

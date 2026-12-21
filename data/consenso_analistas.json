@@ -1,0 +1,3027 @@
+{
+"acoes": {
+"ABCB4": {
+"alvo_maior": 36.0,
+"alvo_mediano": 27.5,
+"alvo_medio": 27.88,
+"alvo_menor": 22.0,
+"indicacoes": {
+"-1m": [
+0,
+3,
+4,
+0,
+1
+],
+"-2m": [
+0,
+3,
+4,
+0,
+1
+],
+"-3m": [
+0,
+3,
+4,
+0,
+1
+],
+"0m": [
+0,
+3,
+4,
+0,
+1
+]
+},
+"n_analistas": 8,
+"nota_media": 2.375,
+"recomendacao": "buy"
+},
+"ABEV3": {
+"alvo_maior": 20.0,
+"alvo_mediano": 16.0,
+"alvo_medio": 16.12,
+"alvo_menor": 13.5,
+"indicacoes": {
+"-1m": [
+3,
+1,
+8,
+5,
+1
+],
+"-2m": [
+2,
+1,
+9,
+5,
+1
+],
+"-3m": [
+2,
+1,
+9,
+6,
+0
+],
+"0m": [
+3,
+1,
+8,
+5,
+1
+]
+},
+"n_analistas": 18,
+"nota_media": 3.33333,
+"recomendacao": "hold"
+},
+"ALOS3": {
+"alvo_maior": 44.0,
+"alvo_mediano": 36.0,
+"alvo_medio": 36.19,
+"alvo_menor": 30.0,
+"indicacoes": {
+"-1m": [
+3,
+8,
+2,
+0,
+0
+],
+"-2m": [
+2,
+8,
+3,
+0,
+0
+],
+"-3m": [
+3,
+8,
+2,
+0,
+0
+],
+"0m": [
+3,
+8,
+2,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 1.53846,
+"recomendacao": "buy"
+},
+"ASAI3": {
+"alvo_maior": 16.0,
+"alvo_mediano": 12.5,
+"alvo_medio": 12.87,
+"alvo_menor": 10.85,
+"indicacoes": {
+"-1m": [
+2,
+6,
+6,
+0,
+0
+],
+"-2m": [
+2,
+6,
+6,
+0,
+0
+],
+"-3m": [
+2,
+7,
+5,
+0,
+0
+],
+"0m": [
+2,
+6,
+6,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 2.0,
+"recomendacao": "buy"
+},
+"AZZA3": {
+"alvo_maior": 40.0,
+"alvo_mediano": 22.25,
+"alvo_medio": 24.42,
+"alvo_menor": 14.0,
+"indicacoes": {
+"-1m": [
+2,
+6,
+5,
+0,
+1
+],
+"-2m": [
+2,
+6,
+5,
+0,
+1
+],
+"-3m": [
+2,
+5,
+6,
+0,
+1
+],
+"0m": [
+2,
+6,
+5,
+0,
+1
+]
+},
+"n_analistas": 14,
+"nota_media": 2.07143,
+"recomendacao": "buy"
+},
+"B3SA3": {
+"alvo_maior": 27.0,
+"alvo_mediano": 17.0,
+"alvo_medio": 17.54,
+"alvo_menor": 14.0,
+"indicacoes": {
+"-1m": [
+1,
+3,
+10,
+0,
+0
+],
+"-2m": [
+1,
+6,
+7,
+0,
+0
+],
+"-3m": [
+2,
+7,
+5,
+0,
+0
+],
+"0m": [
+1,
+3,
+10,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 2.5,
+"recomendacao": "buy"
+},
+"BBAS3": {
+"alvo_maior": 38.2,
+"alvo_mediano": 16.0,
+"alvo_medio": 18.94,
+"alvo_menor": 13.0,
+"indicacoes": {
+"-1m": [
+1,
+1,
+5,
+4,
+2
+],
+"-2m": [
+1,
+1,
+7,
+2,
+2
+],
+"-3m": [
+1,
+2,
+8,
+1,
+1
+],
+"0m": [
+1,
+1,
+5,
+4,
+2
+]
+},
+"n_analistas": 13,
+"nota_media": 3.53846,
+"recomendacao": "underperform"
+},
+"BBDC4": {
+"alvo_maior": 23.0,
+"alvo_mediano": 19.0,
+"alvo_medio": 19.0,
+"alvo_menor": 15.0,
+"indicacoes": {
+"-1m": [
+0,
+3,
+10,
+0,
+0
+],
+"-2m": [
+0,
+5,
+8,
+0,
+0
+],
+"-3m": [
+1,
+7,
+5,
+0,
+0
+],
+"0m": [
+0,
+4,
+8,
+1,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 2.53846,
+"recomendacao": "hold"
+},
+"BBSE3": {
+"alvo_maior": 46.0,
+"alvo_mediano": 38.0,
+"alvo_medio": 37.08,
+"alvo_menor": 30.0,
+"indicacoes": {
+"-1m": [
+0,
+1,
+5,
+3,
+3
+],
+"-2m": [
+0,
+1,
+5,
+3,
+3
+],
+"-3m": [
+0,
+1,
+5,
+3,
+3
+],
+"0m": [
+0,
+1,
+4,
+4,
+3
+]
+},
+"n_analistas": 12,
+"nota_media": 3.75,
+"recomendacao": "underperform"
+},
+"BEEF3": {
+"alvo_maior": 8.0,
+"alvo_mediano": 4.9,
+"alvo_medio": 5.21,
+"alvo_menor": 3.5,
+"indicacoes": {
+"-1m": [
+0,
+2,
+11,
+0,
+0
+],
+"-2m": [
+0,
+2,
+11,
+0,
+0
+],
+"-3m": [
+0,
+2,
+11,
+0,
+0
+],
+"0m": [
+0,
+2,
+11,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 2.69231,
+"recomendacao": "hold"
+},
+"BPAC11": {
+"alvo_maior": 80.0,
+"alvo_mediano": 65.0,
+"alvo_medio": 67.38,
+"alvo_menor": 58.0,
+"indicacoes": {
+"-1m": [
+2,
+8,
+3,
+0,
+0
+],
+"-2m": [
+2,
+8,
+3,
+0,
+0
+],
+"-3m": [
+3,
+8,
+2,
+0,
+0
+],
+"0m": [
+2,
+8,
+3,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 1.61538,
+"recomendacao": "buy"
+},
+"BRAP4": {
+"alvo_maior": 33.0,
+"alvo_mediano": 24.5,
+"alvo_medio": 24.37,
+"alvo_menor": 18.0,
+"indicacoes": {
+"-1m": [
+1,
+1,
+3,
+0,
+1
+],
+"-2m": [
+1,
+1,
+2,
+0,
+1
+],
+"0m": [
+1,
+1,
+3,
+0,
+1
+]
+},
+"n_analistas": 5,
+"nota_media": 2.66667,
+"recomendacao": "hold"
+},
+"BRAV3": {
+"alvo_maior": 26.0,
+"alvo_mediano": 21.5,
+"alvo_medio": 21.12,
+"alvo_menor": 16.0,
+"indicacoes": {
+"-1m": [
+1,
+5,
+5,
+1,
+0
+],
+"-2m": [
+2,
+5,
+4,
+1,
+0
+],
+"-3m": [
+2,
+5,
+4,
+1,
+0
+],
+"0m": [
+1,
+5,
+5,
+1,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 2.25,
+"recomendacao": "buy"
+},
+"BRKM5": {
+"alvo_maior": 9.0,
+"alvo_mediano": 3.25,
+"alvo_medio": 4.12,
+"alvo_menor": 1.75,
+"indicacoes": {
+"-1m": [
+0,
+0,
+5,
+3,
+1
+],
+"-2m": [
+0,
+0,
+5,
+3,
+1
+],
+"-3m": [
+0,
+0,
+7,
+3,
+1
+],
+"0m": [
+0,
+0,
+4,
+3,
+1
+]
+},
+"n_analistas": 8,
+"nota_media": 3.875,
+"recomendacao": "underperform"
+},
+"CMIG4": {
+"alvo_maior": 15.3,
+"alvo_mediano": 12.87,
+"alvo_medio": 12.66,
+"alvo_menor": 10.4,
+"indicacoes": {
+"-1m": [
+0,
+1,
+10,
+2,
+2
+],
+"-2m": [
+0,
+1,
+10,
+2,
+2
+],
+"-3m": [
+0,
+1,
+10,
+2,
+2
+],
+"0m": [
+0,
+1,
+10,
+2,
+2
+]
+},
+"n_analistas": 14,
+"nota_media": 3.26667,
+"recomendacao": "hold"
+},
+"CMIN3": {
+"alvo_maior": 6.7,
+"alvo_mediano": 5.3,
+"alvo_medio": 4.84,
+"alvo_menor": 2.2,
+"indicacoes": {
+"-1m": [
+0,
+1,
+5,
+5,
+2
+],
+"-2m": [
+0,
+1,
+5,
+5,
+2
+],
+"-3m": [
+0,
+1,
+5,
+5,
+2
+],
+"0m": [
+0,
+1,
+5,
+5,
+2
+]
+},
+"n_analistas": 11,
+"nota_media": 3.76923,
+"recomendacao": "underperform"
+},
+"COGN3": {
+"alvo_maior": 4.5,
+"alvo_mediano": 3.0,
+"alvo_medio": 2.91,
+"alvo_menor": 1.2,
+"indicacoes": {
+"-1m": [
+4,
+6,
+3,
+1,
+0
+],
+"-2m": [
+5,
+6,
+3,
+0,
+0
+],
+"-3m": [
+5,
+6,
+3,
+0,
+0
+],
+"0m": [
+4,
+6,
+3,
+1,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 2.0,
+"recomendacao": "buy"
+},
+"CPFE3": {
+"alvo_maior": 58.0,
+"alvo_mediano": 49.5,
+"alvo_medio": 50.03,
+"alvo_menor": 43.4,
+"indicacoes": {
+"-1m": [
+1,
+0,
+8,
+3,
+0
+],
+"-2m": [
+1,
+0,
+8,
+3,
+0
+],
+"-3m": [
+1,
+0,
+8,
+3,
+1
+],
+"0m": [
+1,
+0,
+9,
+2,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 3.25,
+"recomendacao": "hold"
+},
+"CSAN3": {
+"alvo_maior": 9.0,
+"alvo_mediano": 4.6,
+"alvo_medio": 5.06,
+"alvo_menor": 3.0,
+"indicacoes": {
+"-1m": [
+1,
+3,
+7,
+0,
+0
+],
+"-2m": [
+1,
+3,
+7,
+0,
+0
+],
+"-3m": [
+1,
+4,
+5,
+1,
+0
+],
+"0m": [
+1,
+5,
+5,
+0,
+0
+]
+},
+"n_analistas": 11,
+"nota_media": 2.0,
+"recomendacao": "buy"
+},
+"CSMG3": {
+"alvo_maior": 91.0,
+"alvo_mediano": 76.5,
+"alvo_medio": 76.47,
+"alvo_menor": 65.0,
+"indicacoes": {
+"-1m": [
+5,
+7,
+0,
+0,
+0
+],
+"-2m": [
+5,
+6,
+1,
+0,
+0
+],
+"-3m": [
+5,
+6,
+1,
+0,
+0
+],
+"0m": [
+5,
+7,
+0,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 1.41667,
+"recomendacao": "strong_buy"
+},
+"CSNA3": {
+"alvo_maior": 7.5,
+"alvo_mediano": 5.0,
+"alvo_medio": 5.21,
+"alvo_menor": 2.5,
+"indicacoes": {
+"-1m": [
+0,
+0,
+9,
+3,
+1
+],
+"-2m": [
+0,
+0,
+9,
+3,
+1
+],
+"-3m": [
+0,
+0,
+9,
+3,
+1
+],
+"0m": [
+0,
+0,
+9,
+3,
+1
+]
+},
+"n_analistas": 13,
+"nota_media": 3.53846,
+"recomendacao": "underperform"
+},
+"CVCB3": {
+"alvo_maior": 1.0,
+"alvo_mediano": 1.0,
+"alvo_medio": 1.0,
+"alvo_menor": 1.0,
+"indicacoes": {
+"-1m": [
+0,
+0,
+2,
+0,
+0
+],
+"-2m": [
+0,
+0,
+2,
+0,
+0
+],
+"0m": [
+0,
+0,
+2,
+0,
+0
+]
+},
+"n_analistas": 2,
+"nota_media": null,
+"recomendacao": "none"
+},
+"CXSE3": {
+"alvo_maior": 25.0,
+"alvo_mediano": 21.0,
+"alvo_medio": 21.14,
+"alvo_menor": 16.0,
+"indicacoes": {
+"-1m": [
+1,
+5,
+5,
+2,
+1
+],
+"-2m": [
+1,
+6,
+4,
+2,
+1
+],
+"-3m": [
+1,
+5,
+5,
+2,
+1
+],
+"0m": [
+1,
+4,
+6,
+2,
+1
+]
+},
+"n_analistas": 14,
+"nota_media": 2.71429,
+"recomendacao": "hold"
+},
+"CYRE3": {
+"alvo_maior": 40.0,
+"alvo_mediano": 33.0,
+"alvo_medio": 32.23,
+"alvo_menor": 24.0,
+"indicacoes": {
+"-1m": [
+2,
+9,
+2,
+0,
+0
+],
+"-2m": [
+2,
+9,
+2,
+0,
+0
+],
+"-3m": [
+2,
+9,
+2,
+0,
+0
+],
+"0m": [
+2,
+9,
+2,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 1.46154,
+"recomendacao": "strong_buy"
+},
+"DIRR3": {
+"alvo_maior": 20.0,
+"alvo_mediano": 15.0,
+"alvo_medio": 15.58,
+"alvo_menor": 13.0,
+"indicacoes": {
+"-1m": [
+3,
+9,
+0,
+0,
+0
+],
+"-2m": [
+3,
+9,
+0,
+0,
+0
+],
+"-3m": [
+3,
+9,
+0,
+0,
+0
+],
+"0m": [
+3,
+9,
+0,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 1.25,
+"recomendacao": "strong_buy"
+},
+"EGIE3": {
+"alvo_maior": 44.0,
+"alvo_mediano": 32.0,
+"alvo_medio": 32.61,
+"alvo_menor": 25.8,
+"indicacoes": {
+"-1m": [
+0,
+0,
+9,
+3,
+2
+],
+"-2m": [
+0,
+0,
+8,
+4,
+2
+],
+"-3m": [
+0,
+0,
+8,
+4,
+2
+],
+"0m": [
+0,
+0,
+10,
+2,
+2
+]
+},
+"n_analistas": 14,
+"nota_media": 3.42857,
+"recomendacao": "hold"
+},
+"ENEV3": {
+"alvo_maior": 37.0,
+"alvo_mediano": 33.05,
+"alvo_medio": 33.3,
+"alvo_menor": 26.7,
+"indicacoes": {
+"-1m": [
+3,
+9,
+0,
+0,
+0
+],
+"-2m": [
+3,
+9,
+0,
+0,
+0
+],
+"-3m": [
+3,
+9,
+0,
+0,
+0
+],
+"0m": [
+3,
+9,
+0,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 1.25,
+"recomendacao": "strong_buy"
+},
+"ENGI11": {
+"alvo_maior": 93.0,
+"alvo_mediano": 66.4,
+"alvo_medio": 68.97,
+"alvo_menor": 55.0,
+"indicacoes": {
+"-1m": [
+5,
+7,
+1,
+0,
+0
+],
+"-2m": [
+5,
+7,
+1,
+0,
+0
+],
+"-3m": [
+5,
+7,
+1,
+0,
+0
+],
+"0m": [
+5,
+7,
+1,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 1.53846,
+"recomendacao": "buy"
+},
+"EQTL3": {
+"alvo_maior": 69.0,
+"alvo_mediano": 51.9,
+"alvo_medio": 53.28,
+"alvo_menor": 44.0,
+"indicacoes": {
+"-1m": [
+5,
+9,
+0,
+0,
+0
+],
+"-2m": [
+5,
+9,
+0,
+0,
+0
+],
+"-3m": [
+5,
+9,
+0,
+0,
+0
+],
+"0m": [
+5,
+9,
+0,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 1.35714,
+"recomendacao": "strong_buy"
+},
+"FLRY3": {
+"alvo_maior": 30.0,
+"alvo_mediano": 23.1,
+"alvo_medio": 22.31,
+"alvo_menor": 18.0,
+"indicacoes": {
+"-1m": [
+1,
+1,
+8,
+0,
+2
+],
+"-2m": [
+1,
+2,
+7,
+0,
+2
+],
+"-3m": [
+1,
+2,
+7,
+0,
+2
+],
+"0m": [
+0,
+1,
+9,
+0,
+2
+]
+},
+"n_analistas": 12,
+"nota_media": 3.0,
+"recomendacao": "hold"
+},
+"GGBR4": {
+"alvo_maior": 37.0,
+"alvo_mediano": 31.0,
+"alvo_medio": 30.74,
+"alvo_menor": 22.0,
+"indicacoes": {
+"-1m": [
+3,
+7,
+5,
+0,
+0
+],
+"-2m": [
+4,
+6,
+5,
+0,
+0
+],
+"-3m": [
+3,
+6,
+6,
+0,
+0
+],
+"0m": [
+3,
+7,
+5,
+0,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 1.86667,
+"recomendacao": "buy"
+},
+"GOAU4": {
+"alvo_maior": 15.0,
+"alvo_mediano": 13.15,
+"alvo_medio": 12.9,
+"alvo_menor": 10.3,
+"indicacoes": {
+"-1m": [
+1,
+1,
+2,
+0,
+0
+],
+"-2m": [
+1,
+1,
+2,
+0,
+0
+],
+"-3m": [
+1,
+1,
+2,
+0,
+0
+],
+"0m": [
+1,
+1,
+2,
+0,
+0
+]
+},
+"n_analistas": 4,
+"nota_media": 2.25,
+"recomendacao": "buy"
+},
+"HAPV3": {
+"alvo_maior": 19.0,
+"alvo_mediano": 8.0,
+"alvo_medio": 9.8,
+"alvo_menor": 5.6,
+"indicacoes": {
+"-1m": [
+0,
+0,
+12,
+0,
+0
+],
+"-2m": [
+0,
+1,
+12,
+0,
+0
+],
+"-3m": [
+0,
+1,
+11,
+0,
+1
+],
+"0m": [
+0,
+0,
+12,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": null,
+"recomendacao": "none"
+},
+"HYPE3": {
+"alvo_maior": 36.0,
+"alvo_mediano": 28.5,
+"alvo_medio": 29.4,
+"alvo_menor": 25.0,
+"indicacoes": {
+"-1m": [
+4,
+10,
+1,
+0,
+0
+],
+"-2m": [
+4,
+10,
+1,
+0,
+0
+],
+"-3m": [
+4,
+10,
+1,
+0,
+0
+],
+"0m": [
+4,
+10,
+1,
+0,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 1.4,
+"recomendacao": "strong_buy"
+},
+"IGTI11": {
+"alvo_maior": 42.0,
+"alvo_mediano": 33.0,
+"alvo_medio": 34.06,
+"alvo_menor": 25.0,
+"indicacoes": {
+"-1m": [
+4,
+7,
+1,
+0,
+0
+],
+"-2m": [
+3,
+7,
+2,
+0,
+0
+],
+"-3m": [
+4,
+7,
+1,
+0,
+0
+],
+"0m": [
+4,
+7,
+1,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": null,
+"recomendacao": "none"
+},
+"IRBR3": {
+"alvo_maior": 90.0,
+"alvo_mediano": 78.0,
+"alvo_medio": 75.57,
+"alvo_menor": 61.0,
+"indicacoes": {
+"-1m": [
+2,
+4,
+1,
+0,
+0
+],
+"-2m": [
+2,
+4,
+1,
+0,
+0
+],
+"-3m": [
+2,
+4,
+1,
+0,
+0
+],
+"0m": [
+2,
+4,
+1,
+0,
+0
+]
+},
+"n_analistas": 7,
+"nota_media": 1.57143,
+"recomendacao": "buy"
+},
+"ISAE4": {
+"alvo_maior": 36.74,
+"alvo_mediano": 30.1,
+"alvo_medio": 31.1,
+"alvo_menor": 27.2,
+"indicacoes": {
+"-1m": [
+1,
+3,
+9,
+1,
+0
+],
+"-2m": [
+1,
+3,
+9,
+1,
+0
+],
+"-3m": [
+1,
+3,
+9,
+1,
+0
+],
+"0m": [
+1,
+4,
+8,
+1,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 2.5,
+"recomendacao": "buy"
+},
+"ITSA4": {
+"alvo_maior": 18.5,
+"alvo_mediano": 16.1,
+"alvo_medio": 16.7,
+"alvo_menor": 15.5,
+"indicacoes": {
+"-1m": [
+1,
+5,
+0,
+0,
+0
+],
+"-2m": [
+1,
+5,
+0,
+0,
+0
+],
+"-3m": [
+1,
+6,
+0,
+0,
+0
+],
+"0m": [
+1,
+6,
+0,
+0,
+0
+]
+},
+"n_analistas": 7,
+"nota_media": 1.14286,
+"recomendacao": "strong_buy"
+},
+"ITUB4": {
+"alvo_maior": 53.0,
+"alvo_mediano": 47.0,
+"alvo_medio": 46.73,
+"alvo_menor": 30.5,
+"indicacoes": {
+"-1m": [
+2,
+7,
+4,
+0,
+0
+],
+"-2m": [
+2,
+8,
+3,
+0,
+0
+],
+"-3m": [
+2,
+9,
+2,
+0,
+0
+],
+"0m": [
+2,
+8,
+3,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 1.61538,
+"recomendacao": "buy"
+},
+"KLBN11": {
+"alvo_maior": 25.0,
+"alvo_mediano": 20.8,
+"alvo_medio": 20.41,
+"alvo_menor": 17.0,
+"indicacoes": {
+"-1m": [
+1,
+5,
+10,
+0,
+0
+],
+"-2m": [
+1,
+7,
+8,
+0,
+0
+],
+"-3m": [
+1,
+7,
+8,
+0,
+0
+],
+"0m": [
+2,
+5,
+9,
+0,
+0
+]
+},
+"n_analistas": 16,
+"nota_media": 2.25,
+"recomendacao": "buy"
+},
+"LREN3": {
+"alvo_maior": 18.0,
+"alvo_mediano": 13.75,
+"alvo_medio": 13.83,
+"alvo_menor": 10.5,
+"indicacoes": {
+"-1m": [
+3,
+5,
+5,
+0,
+1
+],
+"-2m": [
+3,
+6,
+4,
+0,
+1
+],
+"-3m": [
+3,
+7,
+5,
+0,
+0
+],
+"0m": [
+1,
+5,
+7,
+0,
+1
+]
+},
+"n_analistas": 14,
+"nota_media": 2.28571,
+"recomendacao": "buy"
+},
+"MBRF3": {
+"alvo_maior": 26.2,
+"alvo_mediano": 23.0,
+"alvo_medio": 22.45,
+"alvo_menor": 13.5,
+"indicacoes": {
+"-1m": [
+2,
+4,
+8,
+1,
+0
+],
+"-2m": [
+2,
+4,
+8,
+1,
+0
+],
+"-3m": [
+2,
+5,
+7,
+1,
+0
+],
+"0m": [
+1,
+4,
+9,
+1,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 2.53333,
+"recomendacao": "hold"
+},
+"MGLU3": {
+"alvo_maior": 14.5,
+"alvo_mediano": 11.5,
+"alvo_medio": 11.18,
+"alvo_menor": 7.0,
+"indicacoes": {
+"-1m": [
+2,
+3,
+8,
+1,
+1
+],
+"-2m": [
+2,
+2,
+8,
+1,
+2
+],
+"-3m": [
+1,
+2,
+10,
+1,
+1
+],
+"0m": [
+2,
+3,
+8,
+1,
+1
+]
+},
+"n_analistas": 14,
+"nota_media": 2.66667,
+"recomendacao": "hold"
+},
+"MOTV3": {
+"alvo_maior": 24.0,
+"alvo_mediano": 17.4,
+"alvo_medio": 18.42,
+"alvo_menor": 15.2,
+"indicacoes": {
+"-1m": [
+2,
+6,
+3,
+0,
+0
+],
+"-2m": [
+2,
+7,
+3,
+0,
+0
+],
+"-3m": [
+2,
+7,
+3,
+0,
+0
+],
+"0m": [
+2,
+6,
+3,
+0,
+0
+]
+},
+"n_analistas": 11,
+"nota_media": 1.72727,
+"recomendacao": "buy"
+},
+"MRVE3": {
+"alvo_maior": 11.0,
+"alvo_mediano": 7.0,
+"alvo_medio": 7.39,
+"alvo_menor": 5.8,
+"indicacoes": {
+"-1m": [
+1,
+4,
+8,
+0,
+0
+],
+"-2m": [
+1,
+4,
+8,
+0,
+0
+],
+"-3m": [
+1,
+4,
+8,
+0,
+0
+],
+"0m": [
+1,
+4,
+8,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 2.30769,
+"recomendacao": "buy"
+},
+"MULT3": {
+"alvo_maior": 46.0,
+"alvo_mediano": 38.0,
+"alvo_medio": 38.46,
+"alvo_menor": 28.0,
+"indicacoes": {
+"-1m": [
+3,
+8,
+2,
+0,
+0
+],
+"-2m": [
+4,
+8,
+1,
+0,
+0
+],
+"0m": [
+4,
+8,
+1,
+0,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": null,
+"recomendacao": "none"
+},
+"NATU3": {
+"alvo_maior": 14.0,
+"alvo_mediano": 7.0,
+"alvo_medio": 7.37,
+"alvo_menor": 3.8,
+"indicacoes": {
+"-1m": [
+0,
+1,
+10,
+2,
+0
+],
+"-2m": [
+0,
+1,
+11,
+1,
+0
+],
+"-3m": [
+0,
+1,
+12,
+1,
+0
+],
+"0m": [
+0,
+1,
+9,
+2,
+1
+]
+},
+"n_analistas": 13,
+"nota_media": 3.23077,
+"recomendacao": "hold"
+},
+"PCAR3": {
+"alvo_maior": 4.0,
+"alvo_mediano": 3.0,
+"alvo_medio": 2.96,
+"alvo_menor": 1.3,
+"indicacoes": {
+"-1m": [
+0,
+0,
+2,
+2,
+2
+],
+"-2m": [
+0,
+0,
+3,
+2,
+2
+],
+"-3m": [
+0,
+0,
+3,
+2,
+2
+],
+"0m": [
+0,
+0,
+2,
+2,
+2
+]
+},
+"n_analistas": 5,
+"nota_media": null,
+"recomendacao": "none"
+},
+"PETR3": {
+"alvo_maior": 74.0,
+"alvo_mediano": 56.7,
+"alvo_medio": 59.46,
+"alvo_menor": 50.5,
+"indicacoes": {
+"-1m": [
+1,
+5,
+2,
+0,
+0
+],
+"-2m": [
+2,
+6,
+0,
+0,
+0
+],
+"-3m": [
+2,
+6,
+0,
+0,
+0
+],
+"0m": [
+1,
+5,
+2,
+0,
+0
+]
+},
+"n_analistas": 7,
+"nota_media": 1.625,
+"recomendacao": "buy"
+},
+"PETR4": {
+"alvo_maior": 74.0,
+"alvo_mediano": 56.0,
+"alvo_medio": 57.5,
+"alvo_menor": 44.0,
+"indicacoes": {
+"-1m": [
+3,
+8,
+2,
+0,
+0
+],
+"-2m": [
+4,
+8,
+1,
+0,
+0
+],
+"-3m": [
+4,
+8,
+1,
+0,
+0
+],
+"0m": [
+3,
+8,
+2,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 1.53846,
+"recomendacao": "buy"
+},
+"POMO4": {
+"alvo_maior": 7.0,
+"alvo_mediano": 5.75,
+"alvo_medio": 5.67,
+"alvo_menor": 4.0,
+"indicacoes": {
+"-1m": [
+1,
+5,
+4,
+0,
+0
+],
+"-2m": [
+1,
+5,
+4,
+0,
+0
+],
+"-3m": [
+2,
+6,
+2,
+0,
+0
+],
+"0m": [
+1,
+4,
+4,
+0,
+1
+]
+},
+"n_analistas": 10,
+"nota_media": 2.2,
+"recomendacao": "buy"
+},
+"PRIO3": {
+"alvo_maior": 80.0,
+"alvo_mediano": 72.5,
+"alvo_medio": 72.58,
+"alvo_menor": 60.0,
+"indicacoes": {
+"-1m": [
+4,
+8,
+2,
+0,
+0
+],
+"-2m": [
+4,
+7,
+3,
+0,
+0
+],
+"-3m": [
+4,
+7,
+3,
+0,
+0
+],
+"0m": [
+4,
+8,
+2,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 1.57143,
+"recomendacao": "buy"
+},
+"PSSA3": {
+"alvo_maior": 60.0,
+"alvo_mediano": 53.0,
+"alvo_medio": 54.0,
+"alvo_menor": 46.0,
+"indicacoes": {
+"-1m": [
+2,
+3,
+6,
+0,
+0
+],
+"-2m": [
+2,
+3,
+6,
+0,
+0
+],
+"-3m": [
+2,
+2,
+7,
+0,
+0
+],
+"0m": [
+2,
+4,
+5,
+0,
+0
+]
+},
+"n_analistas": 11,
+"nota_media": 2.09091,
+"recomendacao": "buy"
+},
+"RADL3": {
+"alvo_maior": 26.0,
+"alvo_mediano": 22.0,
+"alvo_medio": 22.23,
+"alvo_menor": 15.0,
+"indicacoes": {
+"-1m": [
+4,
+10,
+0,
+1,
+0
+],
+"-2m": [
+3,
+10,
+1,
+1,
+0
+],
+"-3m": [
+3,
+9,
+2,
+1,
+0
+],
+"0m": [
+4,
+10,
+0,
+1,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 1.53333,
+"recomendacao": "buy"
+},
+"RAIL3": {
+"alvo_maior": 28.3,
+"alvo_mediano": 19.2,
+"alvo_medio": 20.58,
+"alvo_menor": 16.0,
+"indicacoes": {
+"-1m": [
+4,
+7,
+4,
+0,
+0
+],
+"-2m": [
+4,
+6,
+5,
+0,
+0
+],
+"-3m": [
+2,
+7,
+5,
+1,
+0
+],
+"0m": [
+4,
+6,
+5,
+0,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 1.93333,
+"recomendacao": "buy"
+},
+"RAIZ4": {
+"alvo_maior": 1.1,
+"alvo_mediano": 0.28,
+"alvo_medio": 0.41,
+"alvo_menor": 0.16,
+"indicacoes": {
+"-1m": [
+0,
+0,
+3,
+2,
+1
+],
+"-2m": [
+0,
+0,
+4,
+1,
+1
+],
+"-3m": [
+1,
+0,
+4,
+1,
+1
+],
+"0m": [
+0,
+0,
+3,
+2,
+1
+]
+},
+"n_analistas": 6,
+"nota_media": 3.83333,
+"recomendacao": "underperform"
+},
+"RDOR3": {
+"alvo_maior": 53.0,
+"alvo_mediano": 48.0,
+"alvo_medio": 47.23,
+"alvo_menor": 37.7,
+"indicacoes": {
+"-1m": [
+4,
+9,
+1,
+0,
+0
+],
+"-2m": [
+4,
+9,
+1,
+0,
+0
+],
+"-3m": [
+4,
+9,
+1,
+0,
+0
+],
+"0m": [
+4,
+9,
+1,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 1.42857,
+"recomendacao": "strong_buy"
+},
+"RECV3": {
+"alvo_maior": 14.0,
+"alvo_mediano": 12.0,
+"alvo_medio": 11.88,
+"alvo_menor": 9.5,
+"indicacoes": {
+"-1m": [
+0,
+0,
+12,
+1,
+0
+],
+"-2m": [
+0,
+0,
+12,
+1,
+0
+],
+"-3m": [
+0,
+0,
+12,
+1,
+0
+],
+"0m": [
+0,
+0,
+12,
+1,
+0
+]
+},
+"n_analistas": 13,
+"nota_media": 3.15385,
+"recomendacao": "hold"
+},
+"RENT3": {
+"alvo_maior": 57.0,
+"alvo_mediano": 47.0,
+"alvo_medio": 46.36,
+"alvo_menor": 30.0,
+"indicacoes": {
+"-1m": [
+4,
+8,
+2,
+1,
+0
+],
+"-2m": [
+3,
+8,
+3,
+0,
+0
+],
+"-3m": [
+5,
+8,
+2,
+0,
+0
+],
+"0m": [
+4,
+8,
+2,
+1,
+0
+]
+},
+"n_analistas": 15,
+"nota_media": 1.8,
+"recomendacao": "buy"
+},
+"SANB11": {
+"alvo_maior": 44.0,
+"alvo_mediano": 29.0,
+"alvo_medio": 30.78,
+"alvo_menor": 27.0,
+"indicacoes": {
+"-1m": [
+0,
+1,
+10,
+0,
+0
+],
+"-2m": [
+0,
+1,
+10,
+0,
+0
+],
+"-3m": [
+0,
+1,
+10,
+0,
+0
+],
+"0m": [
+0,
+1,
+10,
+0,
+0
+]
+},
+"n_analistas": 9,
+"nota_media": 2.81818,
+"recomendacao": "hold"
+},
+"SAPR11": {
+"alvo_maior": 50.88,
+"alvo_mediano": 41.0,
+"alvo_medio": 41.66,
+"alvo_menor": 36.0,
+"indicacoes": {
+"-1m": [
+0,
+0,
+8,
+1,
+2
+],
+"-2m": [
+0,
+0,
+7,
+1,
+3
+],
+"-3m": [
+0,
+0,
+7,
+1,
+3
+],
+"0m": [
+0,
+0,
+8,
+1,
+2
+]
+},
+"n_analistas": 11,
+"nota_media": 3.36364,
+"recomendacao": "hold"
+},
+"SBSP3": {
+"alvo_maior": 38.0,
+"alvo_mediano": 35.0,
+"alvo_medio": 34.73,
+"alvo_menor": 32.0,
+"indicacoes": {
+"-1m": [
+5,
+11,
+0,
+0,
+0
+],
+"-2m": [
+5,
+10,
+0,
+1,
+0
+],
+"-3m": [
+5,
+10,
+0,
+1,
+0
+],
+"0m": [
+5,
+11,
+0,
+0,
+0
+]
+},
+"n_analistas": 16,
+"nota_media": 1.3125,
+"recomendacao": "strong_buy"
+},
+"SLCE3": {
+"alvo_maior": 23.0,
+"alvo_mediano": 21.45,
+"alvo_medio": 21.02,
+"alvo_menor": 18.0,
+"indicacoes": {
+"-1m": [
+3,
+3,
+6,
+0,
+0
+],
+"-2m": [
+3,
+2,
+7,
+0,
+0
+],
+"-3m": [
+3,
+0,
+9,
+0,
+0
+],
+"0m": [
+3,
+3,
+6,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 2.25,
+"recomendacao": "buy"
+},
+"SMFT3": {
+"alvo_maior": 36.0,
+"alvo_mediano": 30.0,
+"alvo_medio": 30.28,
+"alvo_menor": 23.0,
+"indicacoes": {
+"-1m": [
+4,
+8,
+1,
+0,
+0
+],
+"-2m": [
+4,
+8,
+1,
+0,
+0
+],
+"-3m": [
+4,
+9,
+0,
+0,
+0
+],
+"0m": [
+4,
+10,
+0,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 1.28571,
+"recomendacao": "strong_buy"
+},
+"SMTO3": {
+"alvo_maior": 26.0,
+"alvo_mediano": 21.0,
+"alvo_medio": 21.39,
+"alvo_menor": 16.0,
+"indicacoes": {
+"-1m": [
+1,
+1,
+6,
+1,
+1
+],
+"-2m": [
+1,
+1,
+8,
+0,
+0
+],
+"-3m": [
+1,
+1,
+7,
+0,
+1
+],
+"0m": [
+1,
+1,
+6,
+1,
+1
+]
+},
+"n_analistas": 10,
+"nota_media": 3.0,
+"recomendacao": "hold"
+},
+"SUZB3": {
+"alvo_maior": 73.0,
+"alvo_mediano": 65.0,
+"alvo_medio": 65.19,
+"alvo_menor": 56.0,
+"indicacoes": {
+"-1m": [
+5,
+12,
+0,
+0,
+0
+],
+"-2m": [
+5,
+12,
+0,
+0,
+0
+],
+"-3m": [
+5,
+12,
+0,
+0,
+0
+],
+"0m": [
+5,
+12,
+0,
+0,
+0
+]
+},
+"n_analistas": 17,
+"nota_media": 1.29412,
+"recomendacao": "strong_buy"
+},
+"TAEE11": {
+"alvo_maior": 43.7,
+"alvo_mediano": 36.5,
+"alvo_medio": 37.1,
+"alvo_menor": 31.0,
+"indicacoes": {
+"-1m": [
+0,
+1,
+3,
+5,
+4
+],
+"-2m": [
+0,
+1,
+4,
+4,
+4
+],
+"-3m": [
+0,
+1,
+4,
+4,
+4
+],
+"0m": [
+0,
+1,
+3,
+5,
+4
+]
+},
+"n_analistas": 13,
+"nota_media": 3.92308,
+"recomendacao": "underperform"
+},
+"TIMS3": {
+"alvo_maior": 30.0,
+"alvo_mediano": 24.0,
+"alvo_medio": 24.32,
+"alvo_menor": 21.5,
+"indicacoes": {
+"-1m": [
+2,
+3,
+9,
+0,
+0
+],
+"-2m": [
+1,
+4,
+10,
+0,
+0
+],
+"-3m": [
+1,
+3,
+10,
+0,
+1
+],
+"0m": [
+2,
+3,
+9,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 2.42857,
+"recomendacao": "buy"
+},
+"TOTS3": {
+"alvo_maior": 56.0,
+"alvo_mediano": 46.0,
+"alvo_medio": 46.21,
+"alvo_menor": 37.0,
+"indicacoes": {
+"-1m": [
+4,
+8,
+2,
+0,
+0
+],
+"-2m": [
+4,
+8,
+2,
+0,
+0
+],
+"-3m": [
+4,
+9,
+1,
+0,
+0
+],
+"0m": [
+4,
+7,
+3,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 1.71429,
+"recomendacao": "buy"
+},
+"UGPA3": {
+"alvo_maior": 45.0,
+"alvo_mediano": 39.75,
+"alvo_medio": 38.73,
+"alvo_menor": 29.5,
+"indicacoes": {
+"-1m": [
+2,
+6,
+7,
+1,
+0
+],
+"-2m": [
+2,
+6,
+7,
+1,
+0
+],
+"-3m": [
+3,
+6,
+7,
+0,
+0
+],
+"0m": [
+2,
+6,
+7,
+1,
+0
+]
+},
+"n_analistas": 16,
+"nota_media": 2.25,
+"recomendacao": "buy"
+},
+"USIM5": {
+"alvo_maior": 10.5,
+"alvo_mediano": 6.0,
+"alvo_medio": 6.86,
+"alvo_menor": 5.25,
+"indicacoes": {
+"-1m": [
+1,
+3,
+9,
+0,
+1
+],
+"-2m": [
+1,
+3,
+9,
+0,
+1
+],
+"-3m": [
+1,
+4,
+8,
+0,
+1
+],
+"0m": [
+1,
+2,
+10,
+0,
+1
+]
+},
+"n_analistas": 14,
+"nota_media": 2.71429,
+"recomendacao": "hold"
+},
+"VALE3": {
+"alvo_maior": 115.6,
+"alvo_mediano": 79.48,
+"alvo_medio": 80.79,
+"alvo_menor": 57.74,
+"indicacoes": {
+"-1m": [
+2,
+3,
+7,
+0,
+0
+],
+"-2m": [
+3,
+2,
+7,
+0,
+0
+],
+"-3m": [
+3,
+3,
+7,
+0,
+0
+],
+"0m": [
+3,
+4,
+5,
+0,
+0
+]
+},
+"n_analistas": 11,
+"nota_media": 2.08333,
+"recomendacao": "buy"
+},
+"VAMO3": {
+"alvo_maior": 9.0,
+"alvo_mediano": 4.8,
+"alvo_medio": 4.95,
+"alvo_menor": 2.8,
+"indicacoes": {
+"-1m": [
+3,
+4,
+6,
+0,
+0
+],
+"-2m": [
+4,
+4,
+5,
+0,
+0
+],
+"-3m": [
+4,
+4,
+5,
+0,
+0
+],
+"0m": [
+3,
+4,
+6,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 2.15385,
+"recomendacao": "buy"
+},
+"VBBR3": {
+"alvo_maior": 47.0,
+"alvo_mediano": 44.0,
+"alvo_medio": 41.86,
+"alvo_menor": 31.2,
+"indicacoes": {
+"-1m": [
+4,
+9,
+3,
+0,
+0
+],
+"-2m": [
+4,
+8,
+4,
+0,
+0
+],
+"-3m": [
+5,
+8,
+3,
+0,
+0
+],
+"0m": [
+4,
+9,
+3,
+0,
+0
+]
+},
+"n_analistas": 16,
+"nota_media": 1.625,
+"recomendacao": "buy"
+},
+"VIVA3": {
+"alvo_maior": 38.0,
+"alvo_mediano": 26.0,
+"alvo_medio": 27.39,
+"alvo_menor": 18.5,
+"indicacoes": {
+"-1m": [
+4,
+6,
+4,
+0,
+0
+],
+"-2m": [
+4,
+7,
+3,
+0,
+0
+],
+"-3m": [
+4,
+8,
+2,
+0,
+0
+],
+"0m": [
+3,
+5,
+6,
+0,
+0
+]
+},
+"n_analistas": 14,
+"nota_media": 2.07143,
+"recomendacao": "buy"
+},
+"VIVT3": {
+"alvo_maior": 52.0,
+"alvo_mediano": 38.0,
+"alvo_medio": 38.21,
+"alvo_menor": 30.0,
+"indicacoes": {
+"-1m": [
+1,
+4,
+8,
+0,
+1
+],
+"-2m": [
+1,
+3,
+7,
+2,
+1
+],
+"-3m": [
+1,
+4,
+6,
+2,
+2
+],
+"0m": [
+1,
+4,
+8,
+0,
+1
+]
+},
+"n_analistas": 15,
+"nota_media": 2.42857,
+"recomendacao": "buy"
+},
+"WEGE3": {
+"alvo_maior": 75.0,
+"alvo_mediano": 60.5,
+"alvo_medio": 60.6,
+"alvo_menor": 49.0,
+"indicacoes": {
+"-1m": [
+4,
+11,
+1,
+0,
+0
+],
+"-2m": [
+4,
+10,
+2,
+0,
+0
+],
+"-3m": [
+4,
+6,
+6,
+0,
+0
+],
+"0m": [
+4,
+11,
+1,
+0,
+0
+]
+},
+"n_analistas": 16,
+"nota_media": 1.375,
+"recomendacao": "strong_buy"
+},
+"YDUQ3": {
+"alvo_maior": 23.0,
+"alvo_mediano": 13.5,
+"alvo_medio": 14.28,
+"alvo_menor": 8.5,
+"indicacoes": {
+"-1m": [
+3,
+7,
+2,
+0,
+0
+],
+"-2m": [
+3,
+7,
+1,
+1,
+0
+],
+"-3m": [
+3,
+7,
+1,
+1,
+0
+],
+"0m": [
+3,
+7,
+2,
+0,
+0
+]
+},
+"n_analistas": 12,
+"nota_media": 1.58333,
+"recomendacao": "buy"
+}
+},
+"atualizado": "2026-12-21",
+"fonte": "Yahoo Finance · consenso de analistas"
+}

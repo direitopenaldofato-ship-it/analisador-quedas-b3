@@ -61,6 +61,12 @@ def cvm(ticker: str) -> dict:
     return out
 
 
+def consenso(ticker: str) -> dict:
+    d = _ler("consenso_analistas.json")
+    c = (d.get("acoes") or {}).get(ticker) or {}
+    return dict(c, atualizado=d.get("atualizado")) if c else {}
+
+
 def proventos(ticker: str) -> dict:
     return (_ler("proventos_b3.json").get("acoes") or {}).get(ticker) or {}
 

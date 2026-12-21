@@ -2,6 +2,8 @@
 
   * CVM (dados.cvm.gov.br): balanços e resultados anuais das companhias abertas
     (DFP dos últimos ~10 anos e o ITR mais recente). Gera data/cvm_fundamentos.json.
+  * Yahoo Finance: consenso dos analistas (preço-alvo maior, médio e menor e indicações de
+    compra, manutenção e venda). Gera data/consenso_analistas.json.
   * B3 (sistemaswebb3-listados.b3.com.br): proventos em dinheiro (dividendos, JCP e
     rendimentos) por ação, com a data com e o valor por papel. A B3 mostra só os
     últimos ~12 meses, então o arquivo data/proventos_b3.json vai acumulando o histórico
@@ -299,6 +301,51 @@ def b3(tickers: list[str], anterior: dict) -> dict:
             "atualizado": date.today().isoformat(), "acoes": acoes}
 
 
+# ---------------- Consenso de analistas (Yahoo Finance) ----------------
+def _consenso_um(ticker: str) -> dict | None:
+    import yfinance as yf
+    t = yf.Ticker(f"{ticker}.SA")
+    try:
+        info = t.info or {}
+    except Exception:
+        return None
+    n = info.get("numberOfAnalystOpinions")
+    if not n or not info.get("targetMeanPrice"):
+        return None
+    out = {"n_analistas": int(n), "recomendacao": info.get("recommendationKey"),
+           "nota_media": info.get("recommendationMean")}
+    for k, c in (("alvo_maior", "targetHighPrice"), ("alvo_medio", "targetMeanPrice"),
+                 ("alvo_mediano", "targetMedianPrice"), ("alvo_menor", "targetLowPrice")):
+        v = info.get(c)
+        out[k] = round(float(v), 2) if v else None
+    try:
+        r = t.recommendations
+        if r is not None and len(r):
+            r = r.set_index("period")
+            col = ["strongBuy", "buy", "hold", "sell", "strongSell"]
+            out["indicacoes"] = {p: [int(r.loc[p, c]) for c in col] for p in r.index if p in ("0m", "-1m", "-2m", "-3m")}
+    except Exception:
+        pass
+    return out
+
+
+def consenso(tickers: list[str], anterior: dict) -> dict:
+    acoes = dict(anterior.get("acoes") or {})
+    novos = 0
+    for tk in tickers:
+        try:
+            c = _consenso_um(tk)
+        except Exception:
+            c = None
+        if c:
+            acoes[tk] = c
+            novos += 1
+        time.sleep(0.4)
+    print(f"Consenso: {novos} de {len(tickers)} tickers com analistas")
+    return {"fonte": "Yahoo Finance · consenso de analistas", "atualizado": date.today().isoformat(),
+            "acoes": acoes}, novos
+
+
 def _gravar(nome: str, dados: dict) -> None:
     PASTA.mkdir(exist_ok=True)
     (PASTA / nome).write_text(json.dumps(dados, ensure_ascii=False, indent=0, sort_keys=True) + "\n", encoding="utf-8")
@@ -308,8 +355,19 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--so-b3", action="store_true")
     ap.add_argument("--so-cvm", action="store_true")
+    ap.add_argument("--so-consenso", action="store_true")
     args = ap.parse_args()
     tickers = list(a.TICKERS_PADRAO)
+    if not (args.so_b3 or args.so_cvm):
+        arq = PASTA / "consenso_analistas.json"
+        anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+        dados_c, novos = consenso(tickers, anterior)
+        if novos >= len(tickers) // 3 or not anterior:     # não troca por um download bloqueado
+            _gravar("consenso_analistas.json", dados_c)
+        else:
+            print("Consenso: poucos dados, arquivo anterior mantido", file=sys.stderr)
+    if args.so_consenso:
+        return
     if not args.so_cvm:
         arq = PASTA / "proventos_b3.json"
         anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
