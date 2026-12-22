@@ -1003,7 +1003,7 @@ def quadro_recomendacao(tk, pr, av, bv):
 SM_CSS = """<style>
 .smg{position:relative;height:14px;border-radius:7px;margin:30px 4px 8px;
 background:linear-gradient(90deg,#c23b3b 0%,#d07a00 25%,#8a8f98 50%,#3b6fd6 75%,#1f8a4c 100%)}
-.smg .pt{position:absolute;top:-9px;width:4px;height:32px;border-radius:2px;background:#111;transform:translateX(-50%);
+.smg .smpt{box-sizing:border-box;padding:0;position:absolute;top:-9px;width:4px;height:32px;border-radius:2px;background:#111;transform:translateX(-50%);
 box-shadow:0 0 0 2px #fff}
 .smg .pv{position:absolute;top:-30px;transform:translateX(-50%);font-weight:700;font-size:.95rem;white-space:nowrap}
 .smgl{display:flex;justify-content:space-between;font-size:.72rem;opacity:.75;margin:0 0 6px}
@@ -1052,7 +1052,7 @@ def termometro_sr_mercado(dados, tab):
     v = hm["valor"]
     var = v - hm["um_mes"] if pd.notna(hm["um_mes"]) else np.nan
     h = SM_CSS + (f'<div style="font-size:1.6rem;font-weight:700;color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
-                  f'<div class="smg"><div class="pt" style="left:{v:.1f}%"></div>'
+                  f'<div class="smg"><div class="smpt" style="left:{v:.1f}%"></div>'
                   f'<div class="pv" style="left:{min(max(v, 6), 94):.1f}%">{v:.0f}</div></div>'
                   '<div class="smgl"><span>Eufórico</span><span>Otimista</span><span>Indeciso</span>'
                   '<span>Pessimista</span><span>Deprimido</span></div>')
@@ -1752,7 +1752,7 @@ PM_CSS = """<style>
 .rg .ok{position:absolute;top:10px;left:0;height:6px;border-radius:3px;background:rgba(31,138,76,.45)}
 .rg .lm{position:absolute;top:4px;width:2px;height:18px;background:#1f8a4c}
 .rg .mx{position:absolute;top:7px;width:2px;height:12px;background:#8a8f98}
-.rg .pt{position:absolute;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#3b6fd6;
+.rg .rgpt{box-sizing:border-box;padding:0;position:absolute;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#3b6fd6;
 border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6}
 .rgl{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.74rem;opacity:.8;margin:0 2px 6px}
 .rgl i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
@@ -1788,7 +1788,7 @@ def _cartao_promo(pos, r, novas_):
           + (f'<div class="ok" style="width:{rg["ate"]:.1f}%"></div><div class="lm" style="left:{rg["ate"]:.1f}%"></div>'
              if pd.notna(rg["ate"]) else "")
           + (f'<div class="mx" style="left:{rg["max"]:.1f}%"></div>' if pd.notna(rg["max"]) else "")
-          + f'<div class="pt" style="left:{rg["preco"]:.1f}%"></div></div>'
+          + f'<div class="rgpt" title="Preço de hoje" style="left:{rg["preco"]:.1f}%"></div></div>'
           f'<div class="rgl"><span><i style="background:#3b6fd6"></i>hoje R$ {_br(r["Preço (R$)"])}</span>'
           f'<span><i style="background:#1f8a4c;border-radius:1px"></i>comprar até R$ {_br(r["Comprar até (R$)"])}</span>'
           f'<span><i style="background:#8a8f98;border-radius:1px"></i>máx. 52s R$ {_br(r["Máx. 52s (R$)"])}</span></div>')
@@ -2437,26 +2437,26 @@ def _humor_dados():
 
 
 PT_CSS = """<style>
-.pt{border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px 16px;margin:4px 0 12px}
-.pt .r1{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
-.pt .lb{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
-.pt .ix{font-size:1.8rem;font-weight:800;line-height:1.05}
-.pt .vr{font-weight:700;font-size:1rem}.pt .vm{font-size:.82rem;opacity:.75}
-.pt .chp{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:.66rem;margin-left:6px;
+.ptop{border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px 16px;margin:4px 0 12px}
+.ptop .r1{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.ptop .lb{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+.ptop .ix{font-size:1.8rem;font-weight:800;line-height:1.05}
+.ptop .vr{font-weight:700;font-size:1rem}.ptop .vm{font-size:.82rem;opacity:.75}
+.ptop .chp{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:.66rem;margin-left:6px;
 letter-spacing:0;text-transform:none;vertical-align:middle}
-.pt .am{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:rgba(128,128,128,.15)}
-.pt .am span{display:block;height:10px}
-.pt .aml{display:flex;justify-content:space-between;font-size:.8rem}
-.pt .hu{margin-top:12px}.pt .hb{position:relative;height:10px;border-radius:5px;margin:6px 0 2px;
+.ptop .am{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:rgba(128,128,128,.15)}
+.ptop .am span{display:block;height:10px}
+.ptop .aml{display:flex;justify-content:space-between;font-size:.8rem}
+.ptop .hu{margin-top:12px}.ptop .hb{position:relative;height:10px;border-radius:5px;margin:6px 0 2px;
 background:linear-gradient(90deg,#c23b3b 0%,#d07a00 30%,#8a8f98 50%,#3b6fd6 70%,#1f8a4c 100%)}
-.pt .hb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#111;
+.ptop .hb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#111;
 box-shadow:0 0 0 2px #fff}
-.pt .ptlg{display:flex;justify-content:space-between;font-size:.68rem;opacity:.65}
-.pt .fr{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18);font-size:.92rem;text-align:justify}
-.pt .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:.8rem}
-.pt .ch a{border-radius:12px;padding:2px 9px;text-decoration:none!important;font-weight:600}
-.pt .ch .dn{background:rgba(194,59,59,.12);color:#c23b3b!important}
-.pt .ch .up{background:rgba(31,138,76,.12);color:#1f8a4c!important}
+.ptop .ptlg{display:flex;justify-content:space-between;font-size:.68rem;opacity:.65}
+.ptop .fr{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18);font-size:.92rem;text-align:justify}
+.ptop .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:.8rem}
+.ptop .ch a{border-radius:12px;padding:2px 9px;text-decoration:none!important;font-weight:600}
+.ptop .ch .dn{background:rgba(194,59,59,.12);color:#c23b3b!important}
+.ptop .ch .up{background:rgba(31,138,76,.12);color:#1f8a4c!important}
 </style>"""
 
 
@@ -2479,7 +2479,7 @@ def painel_topo():
     cor_d = "#1f8a4c" if pd.notna(ib_dia) and ib_dia >= 0 else "#c23b3b"
     chip = (f'<b class="chp" style="background:{"#1f8a4c" if estado == "aberto" else "#6b7280"}">'
             f'Pregão {estado}</b>')
-    h = PT_CSS + f'<div class="pt"><div class="r1"><div style="flex:1"><div class="lb">Ibovespa {chip}</div>'
+    h = PT_CSS + f'<div class="ptop"><div class="r1"><div style="flex:1"><div class="lb">Ibovespa {chip}</div>'
     if ok:
         h += (f'<div class="ix">{_br(ib_.iloc[-1], 0)}</div>'
               f'<span class="vr" style="color:{cor_d}">{_pct(ib_dia, 2)} hoje</span> '
