@@ -61,6 +61,14 @@ def cvm(ticker: str) -> dict:
     return out
 
 
+def documentos(ticker: str) -> tuple[list[dict], str | None]:
+    """Fatos relevantes, comunicados e avisos entregues à CVM, do mais novo para o mais antigo."""
+    d = _ler("cvm_documentos.json")
+    itens = (d.get("acoes") or {}).get(ticker) or []
+    return ([{"data": x[0], "categoria": x[1], "tipo": x[2], "assunto": x[3], "link": x[4]} for x in itens],
+            d.get("ultimo"))
+
+
 def consenso(ticker: str) -> dict:
     d = _ler("consenso_analistas.json")
     c = (d.get("acoes") or {}).get(ticker) or {}

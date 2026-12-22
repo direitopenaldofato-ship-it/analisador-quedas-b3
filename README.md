@@ -58,6 +58,15 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Histórico da ação nos alertas, links para ir além, botões ‹ › para passar de uma ação a outra e modo
   **Comparar duas** (radar sobreposto, critérios lado a lado e preço base 100).
 
+## Por que a ação caiu
+- Na análise de cada ação (e em uma linha nos cartões de Ações em promoção), separa a queda em partes:
+  Ibovespa, setor além do Ibovespa e só da empresa (`queda.py`).
+- Mostra os piores pregões, com dividendos que saíram da cotação e os documentos entregues à CVM perto de cada dia.
+- Lista fatos relevantes, comunicados, avisos aos acionistas e resultados do período, com link para o documento
+  original (dados abertos da CVM, gravados em `data/cvm_documentos.json` todo dia pelo GitHub Actions).
+- Veredito: parece o Sr. Mercado, queda do mercado ou do setor, queda própria (com ou sem comunicado) ou motivo nos
+  números (lucro ou dividendos em queda).
+
 ## Minha carteira
 - Cadastre cada compra (ação, quantidade, preço pago); o app soma as quantidades e calcula o preço médio (`carteira.py`).
 - Patrimônio, resultado, variação do dia, dividendos estimados por ano e por mês e yield sobre o custo.

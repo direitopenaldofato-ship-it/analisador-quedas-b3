@@ -346,6 +346,49 @@ def consenso(tickers: list[str], anterior: dict) -> dict:
             "acoes": acoes}, novos
 
 
+CATEGORIAS_DOC = {"Fato Relevante", "Comunicado ao Mercado", "Aviso aos Acionistas", "Dados Econômico-Financeiros",
+                  "Informações de Companhias em Recuperação Judicial ou Extrajudicial"}
+DIAS_DOC = 200
+
+
+def documentos(tickers: list[str]) -> dict:
+    """Fatos relevantes, comunicados, avisos e resultados entregues à CVM (IPE) nos últimos DIAS_DOC dias."""
+    from html import unescape
+    mapa = mapa_tickers(tickers)
+    por_cnpj: dict[str, list[str]] = {}
+    for tk, cnpj in mapa.items():
+        por_cnpj.setdefault(cnpj, []).append(tk)
+    corte = (date.today() - pd.Timedelta(days=DIAS_DOC)).isoformat()
+    frames = []
+    for y in sorted({date.today().year - 1, date.today().year}):
+        raw = _baixar(f"{CVM}/IPE/DADOS/ipe_cia_aberta_{y}.zip", recente=True)
+        if not raw:
+            continue
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        nome = f"ipe_cia_aberta_{y}.csv"
+        if nome in z.namelist():
+            frames.append(pd.read_csv(z.open(nome), sep=";", encoding="latin1", dtype=str))
+    if not frames:
+        return {}
+    df = pd.concat(frames, ignore_index=True)
+    df = df[df["CNPJ_Companhia"].isin(por_cnpj) & df["Categoria"].isin(CATEGORIAS_DOC)
+            & (df["Data_Entrega"] >= corte)].copy()
+    df["Versao"] = pd.to_numeric(df["Versao"], errors="coerce").fillna(1)
+    df = df.sort_values("Versao").drop_duplicates("Protocolo_Entrega", keep="last")
+    df = df.sort_values("Data_Entrega", ascending=False)
+    acoes: dict[str, list] = {}
+    for cnpj, g in df.groupby("CNPJ_Companhia"):
+        itens = []
+        for r in g.head(40).itertuples():
+            limpa = lambda v: unescape(str(v)).strip() if isinstance(v, str) and v.strip() else ""
+            itens.append([r.Data_Entrega, r.Categoria, limpa(r.Tipo), limpa(r.Assunto), r.Link_Download])
+        for tk in por_cnpj[cnpj]:
+            acoes[tk] = itens
+    print(f"CVM documentos: {len(acoes)} ações, {len(df)} documentos desde {corte}")
+    return {"atualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ultimo": df["Data_Entrega"].max()
+            if len(df) else None, "acoes": acoes}
+
+
 def _gravar(nome: str, dados: dict) -> None:
     PASTA.mkdir(exist_ok=True)
     (PASTA / nome).write_text(json.dumps(dados, ensure_ascii=False, indent=0, sort_keys=True) + "\n", encoding="utf-8")
@@ -356,8 +399,17 @@ def main() -> None:
     ap.add_argument("--so-b3", action="store_true")
     ap.add_argument("--so-cvm", action="store_true")
     ap.add_argument("--so-consenso", action="store_true")
+    ap.add_argument("--so-documentos", action="store_true")
     args = ap.parse_args()
     tickers = list(a.TICKERS_PADRAO)
+    if args.so_documentos or not (args.so_b3 or args.so_cvm or args.so_consenso):
+        docs = documentos(tickers)
+        if len(docs.get("acoes") or {}) >= len(tickers) // 2:
+            _gravar("cvm_documentos.json", docs)
+        else:
+            print("CVM documentos: poucos dados, arquivo anterior mantido", file=sys.stderr)
+    if args.so_documentos:
+        return
     if not (args.so_b3 or args.so_cvm):
         arq = PASTA / "consenso_analistas.json"
         anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
