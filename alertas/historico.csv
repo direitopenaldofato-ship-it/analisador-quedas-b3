@@ -17,3 +17,5 @@ data,ticker,evento,selo,preco,da_max_52s,margem_graham,preco_teto_bazin,margem_b
 2026-12-21T20:00-03:00,ITSA4,entrou,Graham,12.89,-22.1,41.4,15.92,23.5,7.4
 2026-12-21T20:00-03:00,EGIE3,entrou,Graham,26.22,-31.7,26.5,29.33,11.9,6.7
 2026-12-21T20:00-03:00,TIMS3,saiu,Bazin,21.46,-24.3,-5.8,29.94,39.5,8.4
+2026-12-22T18:28-03:00,CMIG4,entrou,Graham + Bazin,11.04,-20.1,79.2,22.07,99.9,12.0
+2026-12-22T18:28-03:00,ITUB4,entrou,Graham,38.86,-23.0,14.5,42.81,10.2,6.6
