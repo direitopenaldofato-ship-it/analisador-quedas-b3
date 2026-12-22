@@ -952,6 +952,239 @@ def _pct(v, d=1, s=True):
     return (f"{v:+.{d}f}" if s else f"{v:.{d}f}").replace(".", ",") + "%"
 
 
+def grafico_precos(tk, df, av, bv, pr, k=""):
+    """Gráfico de preços com período, camadas, zona de compra, proventos e comparação com o Ibovespa."""
+    st.subheader("Preço")
+    PER = {"1M": 21, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "5A": 1260}
+    janela = st.segmented_control("Período", list(PER), default="6M" if CELULAR else "1A",
+                                  key=f"janela{k}", label_visibility="collapsed") or ("6M" if CELULAR else "1A")
+    camadas_opc = ["Zona de compra", "Médias", "Proventos", "Volume", "RSI"]
+    camadas = st.pills("Mostrar", camadas_opc, selection_mode="multi", key=f"camadas{k}",
+                       default=["Zona de compra", "Médias", "Proventos"] + ([] if CELULAR else ["Volume", "RSI"]),
+                       label_visibility="collapsed") or []
+    tipo = st.segmented_control("Tipo", ["Linha", "Candles"], default="Linha" if CELULAR else "Candles",
+                                key=f"tipo{k}", label_visibility="collapsed") or "Linha"
+
+    full = df.copy()
+    if getattr(full.index, "tz", None) is not None:
+        full.index = full.index.tz_localize(None)
+    full["MM50"] = full["Close"].rolling(50).mean()
+    full["MM200"] = full["Close"].rolling(200).mean()
+    full["RSI"] = a.rsi(full["Close"])
+    d = full.iloc[-PER[janela]:]
+    if len(d) < 2:
+        st.info("Poucos dados de preço para este período.")
+        return
+    fech = d["Close"]
+    ini, ult = float(fech.iloc[0]), float(fech.iloc[-1])
+    var = (ult / ini - 1) * 100
+    i_max, i_min = fech.idxmax(), fech.idxmin()
+    topo = fech.cummax()
+    dd = (fech / topo - 1) * 100
+    ret = fech.pct_change().dropna()
+    vol = float(ret.std() * np.sqrt(252) * 100) if len(ret) > 5 else np.nan
+
+    # Ibovespa no mesmo período
+    ib5 = ibov_hist()
+    rel = None
+    if ib5 is not None:
+        idx = pd.DatetimeIndex(d.index).normalize()
+        ibp = ib5.reindex(idx, method="ffill").dropna()
+        if len(ibp) > 2:
+            ib_var = (float(ibp.iloc[-1]) / float(ibp.iloc[0]) - 1) * 100
+            rel = (ibp, ib_var)
+
+    cartoes([
+        (f"Variação em {janela}", _pct(var), f"de R$ {_br(ini)} para R$ {_br(ult)}", sinal(var)),
+        ("Ibovespa no período", "—" if rel is None else _pct(rel[1]),
+         "" if rel is None else f"ação {_pct(var - rel[1])[:-1]} p.p. vs índice",
+         None if rel is None else sinal(var - rel[1])),
+        ("Faixa do período", f"R$ {_br(float(fech.min()))} a {_br(float(fech.max()))}",
+         f"hoje {_pct(dd.iloc[-1])} do topo", sinal(dd.iloc[-1]) if dd.iloc[-1] < -0.5 else None),
+        ("Volatilidade", "—" if pd.isna(vol) else f"{vol:.0f}% a.a.", "oscilação típica anualizada", None),
+    ])
+
+    # ---- Gráfico principal ----
+    linhas_sub = [x for x in ("Volume", "RSI") if x in camadas]
+    n_rows = 1 + len(linhas_sub)
+    alturas = [0.62] + [0.38 / len(linhas_sub)] * len(linhas_sub) if linhas_sub else [1.0]
+    fig = make_subplots(rows=n_rows, cols=1, shared_xaxes=True, row_heights=alturas, vertical_spacing=0.04)
+    cor = "#1f8a4c" if var >= 0 else "#c23b3b"
+    if tipo == "Candles":
+        fig.add_trace(go.Candlestick(x=d.index, open=d["Open"], high=d["High"], low=d["Low"], close=d["Close"],
+                                     name=tk, showlegend=False, increasing_line_color="#2e9e5b",
+                                     decreasing_line_color="#d64545"), 1, 1)
+        y_lo, y_hi = float(d["Low"].min()), float(d["High"].max())
+    else:
+        fig.add_trace(go.Scatter(x=d.index, y=fech, name=tk, showlegend=False, line=dict(color=cor, width=2),
+                                 hovertemplate="%{x|%d/%m/%Y}: R$ %{y:.2f}<extra></extra>"), 1, 1)
+        y_lo, y_hi = float(fech.min()), float(fech.max())
+    if "Médias" in camadas:
+        fig.add_trace(go.Scatter(x=d.index, y=d["MM50"], name="MM50", line=dict(width=1.3, color="#e0a100"),
+                                 hovertemplate="MM50: R$ %{y:.2f}<extra></extra>"), 1, 1)
+        fig.add_trace(go.Scatter(x=d.index, y=d["MM200"], name="MM200", line=dict(width=1.3, color="#3b6fd6"),
+                                 hovertemplate="MM200: R$ %{y:.2f}<extra></extra>"), 1, 1)
+
+    # Máxima, mínima e último preço do período
+    fig.add_trace(go.Scatter(x=[i_max, i_min], y=[fech.max(), fech.min()], mode="markers+text", showlegend=False,
+                             marker=dict(size=7, color=["#1f8a4c", "#c23b3b"]),
+                             text=[f"máx. {_br(float(fech.max()))}", f"mín. {_br(float(fech.min()))}"],
+                             textposition=[("top left" if fech.index.get_loc(i_max) > len(fech) * 0.85 else
+                                            "top right" if fech.index.get_loc(i_max) < len(fech) * 0.15 else "top center"),
+                                           ("bottom left" if fech.index.get_loc(i_min) > len(fech) * 0.85 else
+                                            "bottom right" if fech.index.get_loc(i_min) < len(fech) * 0.15 else
+                                            "bottom center")], textfont=dict(size=11),
+                             hoverinfo="skip"), 1, 1)
+
+    # Proventos (data com) como marcadores sobre o preço
+    if "Proventos" in camadas:
+        divs = [(pd.Timestamp(x), float(v)) for x, v in (fund.get(tk, {}).get("div_datas") or [])]
+        divs = [(x, v) for x, v in divs if d.index[0] <= x <= d.index[-1]]
+        if divs:
+            pos = [fech.index[min(fech.index.searchsorted(x), len(fech) - 1)] for x, _ in divs]
+            fig.add_trace(go.Scatter(
+                x=pos, y=[float(fech.loc[p]) for p in pos], mode="markers", name="Proventos",
+                marker=dict(symbol="diamond", size=9, color="#d07a00", line=dict(color="white", width=1)),
+                customdata=[[x.strftime("%d/%m/%Y"), v, v / float(fech.loc[p]) * 100] for (x, v), p in zip(divs, pos)],
+                hovertemplate="Provento: R$ %{customdata[1]:.4f}<br>data com %{customdata[0]}"
+                              "<br>%{customdata[2]:.2f}% do preço<extra></extra>"), 1, 1)
+
+    # Zona de compra e linhas de valor (Graham e Bazin)
+    fora = []
+    if "Zona de compra" in camadas:
+        ref = [("Nº de Graham", av.get("Nº de Graham (R$)"), "#1f8a4c"),
+               ("Teto Bazin", bv.get("Preço teto Bazin (R$)"), "#d07a00")]
+        faixa = (y_lo * 0.6, y_hi * 1.6)
+        for nome_, v, c in ref:
+            if v is None or pd.isna(v):
+                continue
+            if faixa[0] <= v <= faixa[1]:
+                fig.add_hline(y=v, line_dash="dash", line_color=c, row=1, col=1,
+                              annotation_text=f"{nome_} R$ {_br(v)}", annotation_position="top left",
+                              annotation_font=dict(size=11, color=c))
+                y_lo, y_hi = min(y_lo, v), max(y_hi, v)
+            else:
+                fora.append(f"{nome_} R$ {_br(v)} ({'acima' if v > y_hi else 'abaixo'} da escala)")
+        if pr.get("comprar_ate"):
+            lim = float(pr["comprar_ate"][1])
+            if lim >= faixa[0]:
+                topo_zona = min(lim, y_hi * 1.6)
+                fig.add_hrect(y0=min(y_lo, lim) * 0.97, y1=topo_zona, fillcolor="#1f8a4c", opacity=0.08,
+                              line_width=0, row=1, col=1)
+                if lim <= faixa[1]:
+                    fig.add_annotation(x=d.index[len(d) // 2], y=topo_zona, yshift=-12, showarrow=False, row=1, col=1,
+                                       text=f"zona de compra (até R$ {_br(lim)})",
+                                       font=dict(size=11, color="#1f8a4c"))
+                    y_lo, y_hi = min(y_lo, lim), max(y_hi, lim)
+            else:
+                fora.append(f"comprar até R$ {_br(lim)} (abaixo da escala)")
+    pad = (y_hi - y_lo) * 0.12 or y_hi * 0.05
+    fig.update_yaxes(range=[y_lo - pad, y_hi + pad], tickprefix="R$ ", row=1, col=1)
+
+    r_ = 2
+    if "Volume" in camadas:
+        sobe = d["Close"].diff().fillna(0) >= 0
+        fig.add_trace(go.Bar(x=d.index, y=d["Volume"], name="Volume", showlegend=False,
+                             marker_color=np.where(sobe, "#8cc9a5", "#e7a1a1"),
+                             hovertemplate="Volume: %{y:,.0f}<extra></extra>"), r_, 1)
+        fig.add_trace(go.Scatter(x=d.index, y=d["Volume"].rolling(20).mean(), name="Volume médio 20d",
+                                 showlegend=False, line=dict(color="#6b7280", width=1)), r_, 1)
+        fig.update_yaxes(title_text="Vol.", row=r_, col=1, title_font=dict(size=10))
+        r_ += 1
+    if "RSI" in camadas:
+        fig.add_trace(go.Scatter(x=d.index, y=d["RSI"], name="RSI", showlegend=False, line=dict(color="#7d4cc2"),
+                                 hovertemplate="RSI: %{y:.0f}<extra></extra>"), r_, 1)
+        fig.add_hrect(y0=0, y1=30, fillcolor="#d64545", opacity=0.08, line_width=0, row=r_, col=1)
+        fig.add_hrect(y0=70, y1=100, fillcolor="#2e9e5b", opacity=0.08, line_width=0, row=r_, col=1)
+        fig.update_yaxes(range=[0, 100], title_text="RSI", row=r_, col=1, title_font=dict(size=10))
+    fig.update_layout(xaxis_rangeslider_visible=False, margin=dict(l=10, r=10, t=10, b=10), hovermode="x unified",
+                      legend=dict(orientation="h", y=1.04, x=0, font=dict(size=11)))
+    altura_pc = 420 + 130 * len(linhas_sub)
+    mostrar(fig, altura_pc, 330 + 100 * len(linhas_sub))
+
+    notas = []
+    if "Zona de compra" in camadas and pr.get("comprar_ate"):
+        lim = float(pr["comprar_ate"][1])
+        notas.append(f"Faixa verde: preços até R$ {_br(lim)}, o limite de compra pelo parecer "
+                     f"({pr['comprar_ate'][0]}); hoje o preço está {'dentro' if ult <= lim else 'fora'} dela.")
+    if fora:
+        notas.append("Fora da escala: " + "; ".join(fora) + ".")
+    if "Proventos" in camadas:
+        notas.append("Losangos laranja: proventos na data com (toque para ver o valor).")
+    if "Médias" in camadas and pd.notna(d["MM200"].iloc[-1]):
+        notas.append(f"Preço {'acima' if ult >= d['MM200'].iloc[-1] else 'abaixo'} da média de 200 dias "
+                     f"(R$ {_br(float(d['MM200'].iloc[-1]))}).")
+    if notas:
+        st.caption(" ".join(notas))
+
+    # ---- Contra o Ibovespa ----
+    if rel is not None:
+        ibp, ib_var = rel
+        acao_n = fech / ini * 100
+        ib_n = ibp / float(ibp.iloc[0]) * 100
+        f2 = go.Figure()
+        f2.add_trace(go.Scatter(x=acao_n.index, y=acao_n, name=tk, line=dict(color=cor, width=2),
+                                hovertemplate=tk + ": %{y:.0f}<extra></extra>"))
+        f2.add_trace(go.Scatter(x=ib_n.index, y=ib_n, name="Ibovespa", line=dict(color="#6b7280", width=1.6, dash="dot"),
+                                hovertemplate="Ibovespa: %{y:.0f}<extra></extra>"))
+        f2.add_hline(y=100, line_color="rgba(128,128,128,.4)", line_width=1)
+        for serie_, nome_, c_ in ((acao_n, tk, cor), (ib_n, "Ibov", "#6b7280")):
+            f2.add_annotation(x=serie_.index[-1], y=float(serie_.iloc[-1]), text=f"{nome_} {float(serie_.iloc[-1]):.0f}",
+                              showarrow=False, xanchor="right", yshift=10, font=dict(size=11, color=c_),
+                              bgcolor="rgba(255,255,255,.7)")
+        f2.update_layout(title=f"{tk} (linha cheia) × Ibovespa (pontilhado), base 100" if not CELULAR
+                         else f"{tk} × Ibovespa (base 100)", margin=dict(l=10, r=10, t=40, b=10),
+                         hovermode="x unified", showlegend=False)
+        mostrar(f2, 280, 250)
+        dif = var - ib_var
+        if abs(dif) < 3:
+            leitura = ("A ação acompanhou o mercado: o que se vê é o humor geral do Sr. Mercado, não um problema "
+                       "específico da empresa.")
+        elif dif < 0 and ib_var < 0:
+            leitura = ("A ação caiu mais que o mercado, que também caiu: parte é o Sr. Mercado deprimido, parte é "
+                       "algo da empresa. Vale checar os fatos relevantes antes de comprar.")
+        elif dif < 0:
+            leitura = ("O mercado subiu e a ação ficou para trás: a queda é da empresa, não do mercado. Confira se os "
+                       "lucros e os dividendos continuam de pé (Graham e Bazin) antes de ver isso como oportunidade.")
+        else:
+            leitura = "A ação foi melhor que o mercado no período."
+        st.caption(f"Em {janela}: {tk} {_pct(var)} e Ibovespa {_pct(ib_var)} ({_pct(dif)[:-1]} p.p.). " + leitura)
+
+    # ---- Quedas a partir do topo ----
+    st.markdown("**Queda a partir do topo**")
+    f3 = go.Figure(go.Scatter(x=dd.index, y=dd, fill="tozeroy", line_color="#d64545",
+                              hovertemplate="%{x|%d/%m/%Y}: %{y:.1f}%<extra></extra>"))
+    i_pior = dd.idxmin()
+    f3.add_trace(go.Scatter(x=[i_pior], y=[dd.min()], mode="markers+text", showlegend=False,
+                            marker=dict(color="#c23b3b", size=7), text=[_pct(dd.min(), s=False)],
+                            textposition="bottom center", hoverinfo="skip"))
+    f3.update_layout(margin=dict(l=10, r=10, t=10, b=10), yaxis_ticksuffix="%", showlegend=False,
+                     yaxis_range=[min(float(dd.min()) * 1.2, -1), 1])
+    mostrar(f3, 220, 200)
+    rec = a.recuperacao_necessaria(float(dd.iloc[-1])) if dd.iloc[-1] < 0 else 0
+    st.caption(f"Maior queda do período: {_pct(dd.min(), s=False)} em {i_pior:%d/%m/%Y}. "
+               + (f"Hoje está {_pct(abs(dd.iloc[-1]), s=False)} abaixo do topo do período e precisaria subir "
+                  f"{_pct(rec, s=False)} para voltar a ele. " if dd.iloc[-1] < -0.5 else "Hoje está no topo do período. ")
+               + "Graham: queda de preço não é perda se a empresa continua sã; é a hora em que o Sr. Mercado vende barato.")
+
+    # ---- Maiores quedas diárias ----
+    st.markdown("**Maiores quedas diárias no período**")
+    piores = ret.nsmallest(8)
+    vm = (d["Volume"] / d["Volume"].rolling(20).mean()).reindex(piores.index)
+    st.dataframe(pd.DataFrame({
+        "Data": [x.strftime("%d/%m/%Y") for x in piores.index],
+        "Queda": [_pct(v * 100, 2, s=False) for v in piores.values],
+        "Vol./média": ["—" if pd.isna(v) else _br(v, 1) + "×" for v in vm.values],
+        "Depois": [_pct((ult / float(fech.loc[x]) - 1) * 100) for x in piores.index],
+    }), hide_index=True, width="stretch")
+    st.caption("Vol./média acima de 2× costuma indicar notícia: vale procurar o fato relevante do dia. "
+               "“Depois” mostra quanto o preço andou desde o fechamento daquele dia até hoje.")
+
+
+def _brl(v):
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def _pct2(v):
     return f"{v:.2f}%".replace(".", ",")
 
@@ -2169,7 +2402,7 @@ position:relative}.mira .bb span{position:absolute;left:0;top:0;height:8px;borde
 .pml th{font-size:.68rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px}.pml th:nth-child(2){text-align:left}
 .pml small{display:block;font-size:.7rem;opacity:.7;white-space:normal}
 .pmo{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
-.pmo .pmo-v{margin-left:auto;text-align:right;white-space:nowrap}
+.pmo .pmo-v{margin-left:auto;text-align:right;white-space:nowrap}.pmo a.tk{white-space:nowrap;flex:none}
 .ofq{margin:6px 0 0;font-size:.82rem;line-height:1.45;border:1px solid rgba(59,111,214,.25);border-radius:8px;
 padding:6px 9px;text-align:left}.ofq>div{margin:3px 0}.ofq a{text-decoration:none;font-weight:600}
 .ofq .ofh{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.03em;margin:0 0 2px}
