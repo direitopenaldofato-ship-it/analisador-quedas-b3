@@ -22,6 +22,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Aba **Dividendos (Bazin)**: dividend yield de 12 meses e dos 3 últimos anos, **preço teto** (dividendo × 16,67,
   ou seja, yield de 6%), margem até o teto, classificação e regra de venda (yield abaixo do mínimo por 2 anos).
 - **Carteira em cotas iguais**: digite o valor e o app divide entre as aprovadas, com dividendos esperados.
+- **Nota Bazin** (0 a 100: renda, constância, preço e solidez) e cartões com dividendos ano a ano, anos seguidos
+  pagando, crescimento, payout, tendência e próximos proventos; listas **Aprovadas**, **Quase lá** (boas pagadoras
+  acima do teto) e **Bazin venderia** (yield abaixo do mínimo há 2 anos) (`dividendos.py`).
+- **Agenda de proventos** da B3: data com e pagamento, com destaque para o que ainda dá tempo de garantir.
+- Carteira em cotas iguais com a **renda mês a mês** e simulador da **bola de neve** (reinvestir os dividendos).
 - Selo **Graham + Bazin** para quem passa nos dois testes; a lista do Sr. Mercado deprimido mostra os dois primeiro.
 - Na análise individual: checklist de Bazin, yield ano a ano e linha do preço teto no gráfico.
 
