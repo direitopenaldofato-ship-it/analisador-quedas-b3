@@ -6,6 +6,12 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 ## Filosofia de Graham no app
 - **Sr. Mercado × valor** (cap. 8 e 20): gráfico queda desde a máxima × margem de Graham, com a leitura de cada ação
   ("Sr. Mercado deprimido: oportunidade a estudar", "Caiu, mas ainda sem margem", "Evitar: queda sem lucro").
+  - **Humor do Sr. Mercado**: índice de 0 (eufórico) a 100 (deprimido) feito com a fatia de ações abaixo da média
+    de 200 dias, a queda mediana desde a máxima e a queda do Ibovespa, com histórico desde 2022, comparação com
+    o passado, rendimento dos lucros contra a renda fixa e queda por setor (`sr_mercado.py`).
+  - **Deprimidas**: cada ação com minigráfico de 1 ano, preço máximo de compra, origem da queda (mercado, setor ou
+    empresa), checagem do valor (lucro e dividendos contra os anos anteriores) e nota de oportunidade de 0 a 100.
+  - **Na fila** (boas empresas que ainda não caíram) e **Armadilhas** (caíram sem valor por trás).
 - **7 critérios do investidor defensivo** (cap. 14) e **critérios do empreendedor** (cap. 15), com checklist por ação.
 - **Número de Graham** √(22,5 × LPA × VPA), rendimento dos lucros comparado com a renda fixa e **net-nets**
   (preço abaixo do capital de giro líquido).
