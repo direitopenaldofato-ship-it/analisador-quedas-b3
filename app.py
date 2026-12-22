@@ -2546,6 +2546,9 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
     """Feed dos últimos dias: documentos entregues à CVM e proventos anunciados na B3 pelas ações dadas."""
     from html import escape as esc
     ev = of.novidades(ofi, hoje_d, dias)
+    res_ = {d["link"]: d.get("resumo") or "" for r_ in ofi.values() for d in (r_.get("docs") or {}).get("itens", [])}
+    for e in ev:                                   # resumo do documento, pelo link (vale mesmo com módulo antigo em memória)
+        e["resumo"] = e.get("resumo") or res_.get(e.get("link"), "")
     if titulo:
         st.subheader(titulo)
     if not ev:
