@@ -60,6 +60,9 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - **O que Graham diria**: veredito do livro, a empresa é sólida? (7 critérios do cap. 14, com placar, e o perfil
   empreendedor do cap. 15), o preço é bom? (conta do número de Graham, P/L, P/VPA, lucros × renda fixa, cap. 20),
   o Sr. Mercado (cap. 8) e a lição para o caso.
+- **Pontos fortes e de atenção** por tema (lucro, solidez, dividendos, preço, mercado e notícias), cada um com o
+  porquê e o peso para os livros (●●●), lucro do último trimestre, rentabilidade, P/L contra o setor e notícia
+  negativa na CVM; no topo, o saldo entre forças e riscos, a maior força e o maior risco.
 - **O que Bazin diria**: veredito do livro, dividend yield de cada ano em barras com a marca de 6%, conta do preço
   teto, critérios com placar, quanto R$ 10.000 renderiam, quando ele venderia e a lição para o caso.
 

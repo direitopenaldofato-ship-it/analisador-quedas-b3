@@ -2639,6 +2639,72 @@ def bloco_bazin(b):
     st.markdown(h, unsafe_allow_html=True)
 
 
+PF_CSS = """<style>
+.pfx{text-align:left}
+.pfx .sd{border-radius:12px;padding:10px 12px;margin:2px 0 10px}
+.pfx .sd b{display:block}
+.pfx .br{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px}
+.pfx .bl{display:flex;justify-content:space-between;font-size:.8rem}
+.pfx .mi{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:.86rem;margin-top:8px}
+.pfx .hd{font-weight:700;margin:14px 0 4px;font-size:.95rem}
+.pfx .pp{padding:7px 0 7px 10px;border-left:3px solid;margin:6px 0;text-align:left}
+.pfx .pp .tt{font-weight:600;font-size:.92rem}
+.pfx .pp .wh{font-size:.82rem;opacity:.75;margin-top:2px}
+.pfx .pp .tg{display:inline-block;font-size:.68rem;font-weight:700;border-radius:8px;padding:0 6px;margin-right:6px;
+background:rgba(128,128,128,.15);vertical-align:middle}
+.pfx .pp .ps{float:right;font-size:.7rem;letter-spacing:1px;margin-left:6px}
+</style>"""
+_PF_ICONE = {"Lucro": "💼", "Solidez": "🏦", "Dividendos": "💵", "Preço": "🏷️", "Mercado": "🎭", "Notícias": "📰"}
+
+
+def _pf_item(p, cor):
+    import re as _re
+    from html import escape as esc
+    peso = "●" * p["peso"] + "○" * (3 - p["peso"])
+    return (f'<div class="pp" style="border-color:{cor}"><span class="ps" style="color:{cor}" '
+            f'title="peso para os livros">{peso}</span><div class="tt"><span class="tg">{_PF_ICONE.get(p["tema"], "")} '
+            f'{p["tema"]}</span>{esc(p["titulo"])}</div><div class="wh">'
+            f'{esc(_re.sub(r"(\d)\.(\d)", r"\1,\2", p["porque"]))}</div></div>')
+
+
+def pontos_fortes_atencao(tk):
+    from html import escape as esc
+    l_ = tab.set_index("Ticker").loc[tk]
+    e_ = _queda(tk)
+    idx_ = tab.index[tab["Ticker"] == tk][0]
+    par_ = tab[GRUPO == GRUPO.get(idx_)] if GRUPO.get(idx_) is not None else tab.iloc[0:0]
+    plp = par_["P/L"][par_["P/L"] > 0] if "P/L" in par_ else pd.Series(dtype=float)
+    setor_ = {"P/L": float(plp.median()) if len(plp) else np.nan, "n": len(plp)}
+    pf = pc.pontos(l_, aval[tk], avb[tk], fund.get(tk, {}), qd.lucro_recente(fund.get(tk, {})), setor_,
+                   (e_ or {}).get("negativos", []), (e_ or {}).get("partes", {}).get("Própria empresa", np.nan),
+                   taxa_rf, dy_min)
+    nf, na = len(pf["fortes"]), len(pf["atencao"])
+    tot = (pf["peso_f"] + pf["peso_a"]) or 1
+    c = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b"}[pf["saldo"][0]]
+    h = PF_CSS + '<div class="pfx">'
+    h += (f'<div class="sd" style="background:{c}14;border:1px solid {c}55"><b style="color:{c}">⚖️ {pf["saldo"][1]}</b>'
+          f'<div class="br"><span style="width:{pf["peso_f"] / tot * 100:.0f}%;background:#1f8a4c"></span>'
+          f'<span style="width:{pf["peso_a"] / tot * 100:.0f}%;background:#d07a00"></span></div>'
+          f'<div class="bl"><span style="color:#1f8a4c">✅ {nf} ponto{"s" if nf != 1 else ""} forte{"s" if nf != 1 else ""}</span>'
+          f'<span style="color:#d07a00">⚠️ {na} de atenção</span></div>')
+    mi = []
+    if pf["fortes"]:
+        mi.append(("💪 Maior força:", pf["fortes"][0]["titulo"]))
+    if pf["atencao"]:
+        mi.append(("🚩 Maior risco:", pf["atencao"][0]["titulo"]))
+    if mi:
+        h += '<div class="mi">' + "".join(f'<b>{a}</b><span>{esc(b)}</span>' for a, b in mi) + '</div>'
+    h += '</div>'
+    if pf["fortes"]:
+        h += '<div class="hd">✅ Pontos fortes</div>' + "".join(_pf_item(p, "#1f8a4c") for p in pf["fortes"])
+    if pf["atencao"]:
+        h += '<div class="hd">⚠️ Pontos de atenção</div>' + "".join(_pf_item(p, "#d07a00") for p in pf["atencao"])
+    h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("●●● = pesa muito para Graham ou Bazin · ●○○ = pesa pouco. O saldo soma os pesos. Comparação com o setor "
+               "pela mediana das ações do mesmo grupo no app.")
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2659,11 +2725,8 @@ def analise_individual(tk: str, k: str = ""):
         bloco_graham(lv_["graham"])
     with st.expander("📗 O que Bazin diria", expanded=True):
         bloco_bazin(lv_["bazin"])
-    with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção"):
-        if pr["fortes"]:
-            st.markdown("**Pontos fortes**\n" + "\n".join(f"- ✅ {x}" for x in pr["fortes"]))
-        if pr["atencao"]:
-            st.markdown("**Pontos de atenção**\n" + "\n".join(f"- ⚠️ {x}" for x in pr["atencao"]))
+    with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção", expanded=True):
+        pontos_fortes_atencao(tk)
     with st.expander("🔔 Quando reavaliar"):
         st.markdown("\n".join(f"- {x}" for x in pr["gatilhos"]))
         if pr["simulacao"]:
