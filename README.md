@@ -179,6 +179,12 @@ Dados: Yahoo Finance (via `yfinance`), com atraso de ~15 min. Ferramenta de estu
 O app detecta o celular e entra na **visão compacta**: cartões em 2 colunas, tabela com 5 colunas,
 gráficos menores e que não "prendem" o dedo ao rolar. Dá para ligar e desligar essa visão no menu lateral (»).
 
+Para ficar leve no celular, **só a aba aberta é calculada e enviada** (cada toque responde em cerca de meio segundo),
+e a aba fica no endereço: tocar num ticker abre a análise e mantém você na mesma aba. Uma linha no topo mostra se
+os dados estão em dia (cotações, proventos da B3, balanços da CVM) ou o que está atrasado e o que isso afeta. O
+workflow `acordar.yml` abre o app a cada 4 horas, para o Streamlit Cloud não colocá-lo para dormir (o que faz a
+primeira abertura demorar).
+
 Para abrir no iPhone em qualquer lugar, publique de graça no **Streamlit Community Cloud**:
 1. Coloque esta pasta num repositório do GitHub (`app.py` na raiz).
 2. Entre em https://share.streamlit.io com sua conta do GitHub → **Create app** → escolha o repositório,

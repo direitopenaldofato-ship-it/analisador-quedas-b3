@@ -1,0 +1,38 @@
+name: Manter o app acordado
+
+# O Streamlit Community Cloud põe o app para dormir depois de 12 horas sem visitas; aí ele demora a abrir.
+# A cada 4 horas um navegador abre o app (e o acorda, se for preciso).
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acordar
+  cancel-in-progress: true
+
+jobs:
+  acordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Instalar o navegador
+        run: |
+          npm install --no-save --prefix .github/scripts playwright@1
+          npx --prefix .github/scripts playwright install --with-deps chromium
+      - name: Abrir o app
+        run: node .github/scripts/acordar.js "https://mf3w3eg8vb2if7gqsqeq7w.streamlit.app/"
+      - name: Guardar a tela, se falhou
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tela-acordar
+          path: acordar.png
+          if-no-files-found: ignore
