@@ -1,6 +1,6 @@
 """Minha carteira: posições do usuário, leitura dos livros sobre cada uma e sugestão de aporte.
 
-A carteira fica num cookie do próprio navegador ("BBAS3:100:14.53|ITSA4:200:9.8") e num CSV de backup.
+A carteira fica no localStorage do próprio navegador ("BBAS3:100:14.53|ITSA4:200:9.8") e num CSV de backup.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def ticker_valido(t: str) -> bool:
 
 
 def ler(txt: str | None) -> list[dict]:
-    """Texto do cookie -> lista de posições."""
+    """Texto guardado no navegador -> lista de posições."""
     out = []
     for parte in (txt or "").split("|"):
         try:

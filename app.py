@@ -241,14 +241,14 @@ def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS, oficiais: 
     return g.baixar_fundamentos(list(tickers))
 
 
-# ---------------- Minha carteira (cookie do navegador) ----------------
+# ---------------- Minha carteira (guardada no navegador) ----------------
+# A carteira fica no localStorage do aparelho. Ao abrir o app, um script lê o que está guardado e o entrega
+# ao Python por um campo escondido ("ct_sync"); daí em diante o que vale é o que está na sessão.
 if "cart" not in st.session_state:
-    try:
-        _ck = st.context.cookies.get(ct.COOKIE)
-    except Exception:
-        _ck = None
-    from urllib.parse import unquote
-    st.session_state["cart"] = ct.ler(unquote(_ck) if _ck else "")
+    st.session_state["cart"], st.session_state["cart_auth"] = [], False
+if st.session_state.get("ct_sync") and not st.session_state["cart_auth"]:
+    st.session_state["cart"] = ct.ler(st.session_state["ct_sync"])
+    st.session_state["cart_auth"] = True
 
 # ---------------- Barra lateral ----------------
 HORIZONTES = ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %",
@@ -1946,6 +1946,7 @@ margin-left:auto;white-space:nowrap}
 
 def _salvar_carteira(cart):
     st.session_state["cart"] = cart
+    st.session_state["cart_auth"] = True
 
 
 def _cartao_carteira(r) -> str:
@@ -2124,7 +2125,7 @@ def minha_carteira():
 def _carteira_backup(cart):
     with st.expander("💾 Backup e privacidade"):
         st.markdown(
-            "Sua carteira fica guardada **só neste navegador**, num cookie: não é salva em nenhum servidor nem "
+            "Sua carteira fica guardada **só neste navegador** (no armazenamento local do aparelho): não é salva em nenhum servidor nem "
             "no GitHub. Por isso ela **não aparece em outro aparelho**, e o Safari pode apagá-la se você ficar "
             "mais de 7 dias sem abrir o app. **Baixe o backup** de vez em quando e carregue-o se ela sumir.")
         if cart:
@@ -2150,13 +2151,34 @@ def _carteira_backup(cart):
                     st.rerun()
 
 
-def gravar_carteira_cookie():
-    """Grava (ou apaga) o cookie da carteira. Roda a cada visita, o que também renova o prazo do cookie."""
+def sincronizar_carteira():
+    """Guarda a carteira no localStorage do aparelho e, numa sessão nova, devolve a guardada ao Python."""
+    st.markdown("<style>.st-key-ctsync{display:none!important}</style>", unsafe_allow_html=True)
+    with st.container(key="ctsync"):
+        st.text_input("carteira", key="ct_sync", label_visibility="collapsed")
+    auth = "true" if st.session_state.get("cart_auth") else "false"
     v = ct.escrever(st.session_state.get("cart", []))
-    idade = 63072000 if v else 0
     components.html(f"""<script>
-try {{ (window.parent || window).document.cookie = "{ct.COOKIE}={v}; max-age={idade}; path=/; SameSite=Lax"; }}
-catch (e) {{ document.cookie = "{ct.COOKIE}={v}; max-age={idade}; path=/; SameSite=Lax"; }}
+(function () {{
+  const K = "{ct.COOKIE}", auth = {auth}, val = "{v}";
+  let W = window, D = document;
+  try {{ W = window.parent; D = W.document; }} catch (e) {{}}
+  let LS; try {{ LS = W.localStorage; }} catch (e) {{ return; }}
+  if (auth) {{ if (val) LS.setItem(K, val); else LS.removeItem(K); return; }}
+  const s = LS.getItem(K);
+  if (!s) return;
+  let n = 0;
+  const entregar = () => {{
+    const el = D.querySelector('.st-key-ctsync input');
+    if (!el) {{ if (n++ < 60) setTimeout(entregar, 250); return; }}
+    const set = Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set;
+    set.call(el, s);
+    el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+    el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }}));
+    el.dispatchEvent(new FocusEvent('blur', {{ bubbles: true }}));
+  }};
+  entregar();
+}})();
 </script>""", height=0)
 
 
@@ -2919,7 +2941,7 @@ painel_topo()
 aba_comprar, aba_cart, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ["Ações em promoção", "Minha carteira", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
-gravar_carteira_cookie()
+sincronizar_carteira()
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
