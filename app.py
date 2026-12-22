@@ -636,6 +636,164 @@ def _grafico_yield(gy):
                f"{gy['ano_atual']}\\* ainda está em andamento.")
 
 
+BZR_CSS = """<style>
+.bzr{border:1px solid rgba(128,128,128,.25);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.bzr-h{font-weight:700;font-size:1.02rem;margin:0 0 2px}.bzr-s{font-size:.8rem;opacity:.72;margin-bottom:8px}
+.bzr-v{border-left:6px solid #1f8a4c}.bzr-atencao{border-left-color:#d07a00}.bzr-vender{border-left-color:#c23b3b}
+.bzr-vt{font-weight:800;font-size:1.12rem}.bzr-vs{font-size:.9rem;margin:2px 0 8px}
+.bzr-li{display:flex;gap:9px;padding:7px 0;border-top:1px solid rgba(128,128,128,.16);align-items:flex-start}
+.bzr-li .bzr-ic{flex:0 0 auto;font-size:1rem;line-height:1.3}.bzr-li b{display:block;font-size:.92rem}
+.bzr-li small{display:block;font-size:.82rem;opacity:.8;line-height:1.38}
+.bzr-pv{margin-top:8px;font-size:.86rem;background:rgba(128,128,128,.1);border-radius:8px;padding:7px 9px}
+.bzr-ev{display:flex;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.16)}
+.bzr-dt{flex:0 0 54px;text-align:center;border-radius:8px;padding:4px 0;font-weight:700;font-size:.95rem;line-height:1.1}
+.bzr-dt small{display:block;font-size:.66rem;font-weight:600;opacity:.8}
+.bzr-g{background:rgba(31,138,76,.14);color:#1f8a4c}.bzr-r{background:rgba(128,128,128,.14)}
+.bzr-et{font-size:.86rem;line-height:1.4}.bzr-et b{font-size:.92rem}
+.bzr-ms{display:flex;gap:3px;margin-top:6px}.bzr-ms span{flex:1;text-align:center;font-size:.68rem;border-radius:4px;
+padding:3px 0;background:rgba(128,128,128,.1);opacity:.6}.bzr-ms span.on{background:rgba(31,138,76,.2);opacity:1;font-weight:700}
+.bzr-t{width:100%;border-collapse:collapse;font-size:.88rem}
+.bzr-t td{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:6px 2px;white-space:nowrap;text-align:right}
+.bzr-t td:first-child{text-align:left;white-space:normal}.bzr-t tr:last-child td{border-bottom:none}
+.bzr-t small{display:block;font-size:.72rem;opacity:.7;font-weight:400}
+.bzr-t tr.bzr-hj td{background:rgba(59,110,201,.12);font-weight:700}.bzr-t tr.bzr-mn td{font-weight:700}
+.bzr-big{font-size:1.5rem;font-weight:800;line-height:1.1}.bzr-big small{font-size:.8rem;font-weight:500;opacity:.75}
+</style>"""
+
+
+def _bz_renda(tk, det, preco):
+    """Aba Renda e venda da análise de Bazin: regra de venda, agenda, simulador e preço por yield."""
+    from html import escape as e
+    import math
+    st.markdown(BZR_CSS, unsafe_allow_html=True)
+    R = lambda v: "R$&nbsp;" + _br(v)
+    dt = lambda iso: f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if iso else "a definir"
+
+    # 1. Regra de venda
+    vd = det["venda"]
+    cls, tit, txt = vd["veredito"]
+    ic = {"ok": "✅", "alerta": "⚠️", "venda": "⛔", "info": "ℹ️"}
+    h = (f'<div class="bzr bzr-v bzr-{cls}"><div class="bzr-vt">🚦 {e(tit)}</div><div class="bzr-vs">{e(txt)}</div>'
+         + "".join(f'<div class="bzr-li"><span class="bzr-ic">{ic[k_]}</span><div><b>{e(t_)}</b><small>{e(x_)}</small>'
+                   f'</div></div>' for k_, t_, x_ in vd["sinais"]))
+    pv = vd["preco_venda"]
+    if pd.notna(pv):
+        h += (f'<div class="bzr-pv">📍 Com os proventos dos últimos 12 meses, o yield fica abaixo de {dy_min:g}% '
+              + (f'se o preço passar de <b>{R(pv)}</b> ({(pv / preco - 1) * 100:+.0f}% do preço atual).' if pv >= preco
+                 else f'em qualquer preço acima de <b>{R(pv)}</b>; hoje está {(preco / pv - 1) * 100:.0f}% acima.')
+              + '</div>')
+    st.markdown(h + "</div>", unsafe_allow_html=True)
+
+    # 2. Agenda de proventos
+    ag = det["agenda"]
+    h = '<div class="bzr"><div class="bzr-h">📅 Agenda de proventos</div><div class="bzr-s">Anúncios da B3. Recebe ' \
+        'quem tiver a ação no fim do pregão da data com, mesmo que venda no dia seguinte.</div>'
+    if not ag:
+        h += '<div class="bzr-et">Nenhum provento anunciado e ainda não pago no momento.</div>'
+    for ev in ag[:5]:
+        if ev["estado"] == "garantir":
+            d_ = ev["data_com"]
+            h += (f'<div class="bzr-ev"><div class="bzr-dt bzr-g">{d_[8:10]}/{d_[5:7]}<small>data com</small></div>'
+                  f'<div class="bzr-et"><b>🟢 Ainda dá tempo: compre até {dt(d_)}</b>'
+                  f'{e(ev["tipo"])} de {R(ev["valor"])} por ação, pago em {dt(ev["pagamento"])}. '
+                  f'Faltam {ev["dias"]} dia{"s" if ev["dias"] != 1 else ""}.</div></div>')
+        else:
+            d_ = ev["pagamento"]
+            h += (f'<div class="bzr-ev"><div class="bzr-dt bzr-r">{d_[8:10]}/{d_[5:7]}<small>pagamento</small></div>'
+                  f'<div class="bzr-et"><b>⏳ Já garantido para quem tinha em {" e ".join(dt(x) for x in ev["datas_com"])}</b>'
+                  f'{e(ev["tipo"])} de {R(ev["valor"])} por ação, pago em {ev["dias"]} dia{"s" if ev["dias"] != 1 else ""}. '
+                  'Quem comprar agora não recebe este.</div></div>')
+    if len(ag) > 5:
+        resto = ag[5:]
+        h += (f'<div class="bzr-et" style="margin-top:6px;opacity:.8">E mais {len(resto)} pagamento{"s" if len(resto) > 1 else ""} '
+              f'já garantido{"s" if len(resto) > 1 else ""}, somando {R(sum(x["valor"] for x in resto))} por ação, até '
+              f'{dt(max(x["pagamento"] for x in resto))}.</div>')
+    mh = det["meses_hab"]
+    if mh:
+        nomes_m = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+        h += ('<div class="bzr-et" style="margin-top:8px"><b>Meses em que costuma pagar</b> (pagou em pelo menos 2 dos '
+              '3 últimos anos)</div><div class="bzr-ms">'
+              + "".join(f'<span class="{"on" if m_ + 1 in mh else ""}">{n_}</span>' for m_, n_ in enumerate(nomes_m))
+              + '</div>')
+    st.markdown(h + "</div>", unsafe_allow_html=True)
+
+    # 3. Simulador de renda
+    sm = det["sim"]
+    st.markdown('<div class="bzr-h">💰 Simulador de renda</div>', unsafe_allow_html=True)
+    if sm["soma12"] <= 0:
+        st.caption("Sem proventos nos últimos 12 meses: não há renda para simular.")
+    else:
+        c1, c2 = st.columns(2)
+        val = c1.number_input("Quanto investir (R$)", 0.0, 1e8, 10_000.0, 1_000.0, key=f"bzr_v_{tk}", format="%.0f")
+        meta = c2.number_input("Renda desejada por mês (R$)", 0.0, 1e7, 1_000.0, 100.0, key=f"bzr_m_{tk}", format="%.0f")
+        liq_f = 1 - 0.15 * sm["frac_jcp"]
+        n = int(val // preco) if preco > 0 else 0
+        b12, med = n * sm["soma12"], n * sm["div_medio"]
+        liq = b12 * liq_f
+        yoc = sm["soma12"] / preco * 100
+        cresc = (1 + yoc / 100) ** 10
+        a3 = sm["anos3"]
+        lin = [
+            ("Ações compradas", f"{n:,}".replace(",", "."), f"{R(n * preco)} · sobra {R(val - n * preco)}"),
+            ("Renda bruta por ano", R(b12), "se os próximos 12 meses repetirem os últimos"),
+            ("Renda líquida por ano", R(liq), f"descontados 15% de IR dos JCP ({sm['frac_jcp'] * 100:.0f}% dos proventos)"
+             if sm["frac_jcp"] > 0 else "dividendos isentos de IR"),
+            ("Por mês, em média", R(liq / 12), f"~{sm['pagamentos_ano']} pagamentos por ano" if sm["pagamentos_ano"] else ""),
+        ]
+        if sm["div_medio"] > 0 and a3:
+            lin.append((f"Pela média de {a3[0]}–{a3[-1]}", R(med * liq_f) + "/ano", "mais estável que só os últimos 12 meses"))
+        lin.append(("Em 10 anos, reinvestindo", R(liq * cresc) + "/ano",
+                    "com o mesmo preço e dividendo, as ações viram " + f"{int(n * cresc):,}".replace(",", ".")))
+        h = '<div class="bzr"><table class="bzr-t">' + "".join(
+            f'<tr><td>{a_}<small>{b_}</small></td><td>{v_}</td></tr>' for a_, v_, b_ in lin) + '</table>'
+        if meta > 0:
+            por_acao = sm["soma12"] * liq_f
+            n_m = math.ceil(meta * 12 / por_acao)
+            h += (f'<div class="bzr-pv">🎯 Para receber <b>{R(meta)} por mês</b> (líquido) seriam '
+                  f'<b>{n_m:,} ações</b>, cerca de <b>{R(n_m * preco)}</b> ao preço de hoje.'.replace(f"{n_m:,}", f"{n_m:,}".replace(",", "."))
+                  + (f' Pela média de 3 anos: {R(math.ceil(meta * 12 / (sm["div_medio"] * liq_f)) * preco)}.'
+                     if sm["div_medio"] > 0 else "")
+                  + f' Bazin recomenda dividir em cotas iguais entre várias ações, e não concentrar numa só.</div>')
+        st.markdown(h + "</div>", unsafe_allow_html=True)
+        st.caption("Valores estimados com proventos passados, que não garantem os futuros. Dividendos de uma mesma "
+                   "empresa até R$ 50 mil por mês são isentos de IR; JCP têm 15% retidos na fonte.")
+
+    # 4. Preço para cada yield
+    esc = det["escada"]
+    if esc:
+        base = sm["div_medio"] if sm["div_medio"] > 0 else sm["soma12"]
+        linhas, pos = [], False
+        for x in esc:
+            if not pos and preco > x["preco"]:
+                linhas.append(("hj", f'📍 Hoje<small>yield de {vd["y_atual_med"]:.1f}% pela média</small>'.replace(".", ","), R(preco), ""))
+                pos = True
+            rot = f'{x["yield"]:g}%' + (" · teto de Bazin" if x["minimo"] else " · faixa aceitável" if x["yield"] == 5
+                                        else " · caro" if x["yield"] < 5 else " · pechincha" if x["yield"] >= 10 else "")
+            linhas.append(("mn" if x["minimo"] else "", rot, R(x["preco"]), f'{(x["preco"] / preco - 1) * 100:+.0f}%'))
+        if not pos:
+            linhas.append(("hj", f'📍 Hoje<small>yield de {vd["y_atual_med"]:.1f}% pela média</small>'.replace(".", ","), R(preco), ""))
+        h = (f'<div class="bzr"><div class="bzr-h">📏 Preço para cada yield</div><div class="bzr-s">Pelo dividendo médio '
+             f'de 3 anos ({R(base)} por ação). Quanto mais baixo o preço, maior o yield.'
+             + (f' Pelos proventos dos últimos 12 meses ({R(sm["soma12"])}), o yield de hoje é '
+                f'{_br(sm["soma12"] / preco * 100, 1)}%.'
+                if sm["soma12"] > 0 and sm["div_medio"] > 0 and abs(sm["soma12"] / sm["div_medio"] - 1) > .15 else "")
+             + '</div><table class="bzr-t">'
+             + "".join(f'<tr class="{"bzr-" + c_ if c_ else ""}"><td>{a_}</td><td>{b_}</td><td>{d_}</td></tr>'
+                       for c_, a_, b_, d_ in linhas) + '</table></div>')
+        st.markdown(h, unsafe_allow_html=True)
+
+    # 5. Proventos dos últimos 12 meses
+    if det["tabela"]:
+        h = ('<div class="bzr"><div class="bzr-h">🧾 Proventos dos últimos 12 meses (B3)</div><div class="bzr-s">Valores '
+             'brutos por ação. ⏳ = ainda não pago.</div><table class="bzr-t">'
+             '<tr><td><small>Data com · tipo</small></td><td><small>Valor</small></td><td><small>Pagamento</small></td></tr>'
+             + "".join(f'<tr><td>{e(r_["Data com"])}<small>{e(r_["Tipo"])}</small></td><td>{e(r_["Valor"]).replace("R$ ", "R$&nbsp;")}</td>'
+                       f'<td>{e(r_["Pagamento"])}</td></tr>' for r_ in det["tabela"]) + '</table></div>')
+        st.markdown(h, unsafe_allow_html=True)
+    else:
+        st.caption("A B3 não listou proventos desta ação nos últimos 12 meses.")
+
+
 def bazin_detalhado(tk, bv, setor, preco, precos, lpa):
     det = bd.detalhar(fund.get(tk, {}), bv, preco, precos, setor, dy_min, lpa, do.proventos(tk), tk)
     r = det["resumo"]
@@ -660,20 +818,7 @@ def bazin_detalhado(tk, bv, setor, preco, precos, lpa):
             if it["n"] == 2:
                 _grafico_yield(det["grafico"])
     with t2:
-        from html import escape as e
-        for nome_, val, sub, txt in det["renda"]:
-            st.markdown(f'<div class="gc gna"><div class="gh"><span class="gt">{e(nome_)}</span>'
-                        + (f'<span class="gb">{e(val)}</span>' if val else "")
-                        + f'</div><div class="gr">{e(sub)}</div><p class="gp">{e(txt)}</p></div>',
-                        unsafe_allow_html=True)
-        if det["tabela"]:
-            st.markdown("**Proventos dos últimos 12 meses (B3)**")
-            st.dataframe(pd.DataFrame(det["tabela"]), hide_index=True, width="stretch")
-            st.caption("Valores brutos por ação, como a B3 informa. ⏳ = ainda não pago. Quem tem a ação no fim "
-                       "da data com recebe o provento, mesmo que venda depois.")
-        else:
-            st.caption("A B3 não listou proventos desta ação nos últimos 12 meses; os números acima vêm das "
-                       "outras fontes.")
+        _bz_renda(tk, det, preco)
     st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
                "negativas ameaçam o lucro e os dividendos, nunca só porque o preço caiu.")
 

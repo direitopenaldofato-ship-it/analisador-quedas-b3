@@ -119,6 +119,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   anteriores, o imposto dos JCP e o que já foi anunciado), a tabela ano a ano dividendo ÷ preço médio (com o ano
   corrente até agora e quando a janela de 3 anos fica limpa), os 10 últimos anos em casas, para onde vai o preço
   teto se o dividendo atual se repetir e o lucro do último trimestre.
+  A aba **Renda e venda** traz a regra de venda de Bazin em lista (yield de 12 meses, yield do último ano, dois
+  períodos seguidos abaixo do mínimo, lucro do trimestre, payout, dívida e o lembrete de que queda de preço não é
+  motivo de venda), a agenda de proventos (o que ainda dá para garantir e o que já está garantido, com os meses em
+  que a empresa costuma pagar), um simulador de renda com valor e renda mensal desejada (bruto, líquido de IR dos
+  JCP, média de 3 anos e reinvestindo por 10 anos), a escada de preço para cada yield e os proventos da B3.
 
 ## Análise de quedas
 - **Ranking de quedas**: dia, 5 dias, 1/3/6/12 meses, distância da máxima de 52 semanas e uma

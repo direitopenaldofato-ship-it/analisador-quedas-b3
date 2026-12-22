@@ -173,7 +173,7 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
         falta = (f"Margem de {_pc((teto / preco - 1) * 100, 0, True)} até o teto." if est[3] else
                  f"Precisaria cair {_pc((1 - teto / preco) * 100, 0)}, até {_r(teto)}"
                  + (" (já está na faixa aceitável de 5% a 6%)." if _ok(teto20) and preco <= teto20 else "."))
-        if len(divs3) == 3 and soma12 > 0 and abs(soma12 / divs3[-1] - 1) > 0.15:
+        if len(divs3) == 3 and soma12 > 0 and divs3[-1] > 0 and abs(soma12 / divs3[-1] - 1) > 0.15:
             novo_m = (divs3[1] + divs3[2] + soma12) / 3
             leit += (f" Para onde vai: se o próximo ano pagar o mesmo que os últimos 12 meses ({_r(soma12)}), a "
                      f"média de 3 anos {'sobe' if novo_m > div_medio else 'cai'} para {_r(novo_m)} e o teto para "
@@ -289,47 +289,115 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
 
     # ================= Renda: proventos da B3, simulação e venda =================
     hoje_iso = hoje.isoformat()
-    a_receber = [i for i in itens_b3 if len(i) > 3 and i[3] and i[3] > hoje_iso and i[0] <= hoje_iso]
-    data_com_futura = [i for i in itens_b3 if i[0] > hoje_iso]
     tabela = [{"Data com": _data_br(i[0]), "Tipo": i[2], "Valor": "R$ " + _n(float(i[1]), 4),
                "Pagamento": ((("⏳ " if i[3] > hoje_iso else "") + _data_br(i[3])) if len(i) > 3 and i[3] else "—")}
               for i in sorted(itens_b3, key=lambda x: x[0], reverse=True) if i[0] >= corte]
-    renda = []
-    if data_com_futura:
-        prox = min(data_com_futura, key=lambda x: x[0])
-        renda.append(("Ainda dá tempo", _r(sum(float(i[1]) for i in data_com_futura)),
-                      f"data com em {_data_br(prox[0])}",
-                      f"Provento já anunciado com data com em {_data_br(prox[0])}: quem tiver a ação no fim desse dia "
-                      f"recebe {_r(float(prox[1]))} por ação ({prox[2]}), pagos em "
-                      f"{_data_br(prox[3]) if len(prox) > 3 and prox[3] else 'data a definir'}."))
-    if a_receber:
-        renda.append(("A receber", _r(sum(float(i[1]) for i in a_receber)),
-                      f"{len(a_receber)} pagamento{'s' if len(a_receber) > 1 else ''} já garantido{'s' if len(a_receber) > 1 else ''}",
-                      "Proventos com data com já passada e pagamento futuro: ficam com quem tinha a ação na data com, "
-                      "não com quem comprar agora. Próximo pagamento em "
-                      + _data_br(min(i[3] for i in a_receber)) + "."))
-    if soma12 > 0:
-        n_acoes = int(10_000 // preco) if preco > 0 else 0
-        renda.append(("R$ 10 mil hoje rendem", _r(n_acoes * soma12) + "/ano",
-                      f"{n_acoes} ações · {_r(n_acoes * soma12 / 12)}/mês",
-                      f"Se os próximos 12 meses repetirem os últimos ({_r(soma12)} por ação). Pela média de "
-                      f"{anos3[0]}–{anos3[-1]} seriam {_r(n_acoes * div_medio)} por ano. Valores brutos, antes de impostos; "
-                      "dividendo passado não garante dividendo futuro."))
-    if soma12 > 0:
-        venda = soma12 / dy_min * 100
-        if venda >= preco:
-            renda.append(("Bazin começaria a vender acima de", _r(venda),
-                          f"{_pc((venda / preco - 1) * 100, 0, True)} do preço atual",
-                          f"Acima desse preço, o yield dos últimos 12 meses fica abaixo de {_n(dy_min, 0)}%. Bazin vende "
-                          "quando isso se repete em dois períodos seguidos, e não por causa de uma queda de preço."))
+    # ---- Agenda: o que ainda dá para garantir e o que já está garantido ----
+    agenda = []
+    for i in sorted(itens_b3, key=lambda x: x[0]):
+        pg = i[3] if len(i) > 3 and i[3] else ""
+        if i[0] > hoje_iso:
+            agenda.append({"estado": "garantir", "data_com": i[0], "pagamento": pg, "valor": float(i[1]),
+                           "tipo": i[2], "dias": (date.fromisoformat(i[0]) - hoje).days})
+        elif pg and pg > hoje_iso:
+            agenda.append({"estado": "receber", "data_com": i[0], "pagamento": pg, "valor": float(i[1]),
+                           "tipo": i[2], "dias": (date.fromisoformat(pg) - hoje).days})
+    # junta o que tem a mesma data (a B3 lista um provento em parcelas separadas)
+    grup: dict = {}
+    for ev in agenda:
+        ch = (ev["estado"], ev["data_com"] if ev["estado"] == "garantir" else ev["pagamento"])
+        if ch in grup:
+            g_ = grup[ch]
+            g_["valor"] += ev["valor"]
+            if ev["tipo"] not in g_["tipo"]:
+                g_["tipo"] += " e " + ev["tipo"]
+            if ev["data_com"] not in g_["datas_com"]:
+                g_["datas_com"].append(ev["data_com"])
         else:
-            renda.append(("Yield de 12 meses já abaixo do mínimo", _r(venda), "preço em que voltaria a 6%".replace("6", _n(dy_min, 0)),
-                          f"Com os proventos dos últimos 12 meses ({_r(soma12)}), o yield só volta a {_n(dy_min, 0)}% com o "
-                          f"preço em {_r(venda)}, {_pc((1 - venda / preco) * 100, 0)} abaixo do atual. Se o próximo período "
-                          "também ficar abaixo do mínimo, é o sinal de venda do livro."))
-    if div_medio > 0:
-        renda.append(("Preço para cada yield", "", "pelo dividendo médio de 3 anos",
-                      " · ".join(f"{y}%: {_r(div_medio / y * 100)}" for y in (5, 6, 7, 8, 10))))
+            grup[ch] = dict(ev, datas_com=[ev["data_com"]])
+    agenda = sorted(grup.values(), key=lambda x: (x["estado"] != "garantir", x["dias"]))
+    # meses em que a empresa costuma pagar (pagou no mês em pelo menos 2 dos 3 últimos anos)
+    mes_anos: dict[int, set] = {}
+    for dd, _ in datas:
+        if int(dd[:4]) >= hoje.year - 3 and int(dd[:4]) < hoje.year:
+            mes_anos.setdefault(int(dd[5:7]), set()).add(int(dd[:4]))
+    meses_hab = sorted(m for m, aa in mes_anos.items() if len(aa) >= 2)
+
+    # ---- Base do simulador de renda ----
+    tot_tipos = sum(tipos12.values())
+    frac_jcp = tipos12.get("JCP", 0.0) / tot_tipos if tot_tipos > 0 else 0.0
+    sim = {"preco": preco, "soma12": soma12, "div_medio": div_medio, "frac_jcp": frac_jcp,
+           "anos3": anos3, "dy_min": dy_min, "pagamentos_ano": f_ult}
+
+    # ---- Escada: preço para cada yield ----
+    escada = []
+    base_div = div_medio if div_medio > 0 else soma12
+    if base_div > 0:
+        for y in (4, 5, dy_min, 7, 8, 10):
+            escada.append({"yield": y, "preco": base_div / y * 100, "minimo": y == dy_min})
+        escada.sort(key=lambda x: -x["preco"])
+    y_atual_med = base_div / preco * 100 if base_div > 0 and preco > 0 else np.nan
+
+    # ---- Regra de venda ----
+    sinais = []
+    y_ult = ys3[-1] if ys3 else np.nan
+    abaixo12 = not (_ok(dy12) and dy12 >= dy_min)
+    abaixo_ano = not (_ok(y_ult) and y_ult >= dy_min)
+    sinais.append(("ok" if not abaixo12 else "alerta", f"Yield dos últimos 12 meses: {_pc(dy12, 1) if _ok(dy12) else '0%'}",
+                   f"O mínimo é {_n(dy_min, 0)}%. " + ("Está acima: a ação cumpre o papel de render."
+                    if not abaixo12 else "Está abaixo: é o primeiro período fraco.")))
+    sinais.append(("ok" if not abaixo_ano else "alerta", f"Yield de {anos3[-1] if anos3 else '—'}: {_pc(y_ult, 1) if _ok(y_ult) else '—'}",
+                   "Dividendo do ano sobre o preço médio do ano. " + ("Acima do mínimo." if not abaixo_ano
+                    else "Abaixo do mínimo.")))
+    dois = abaixo12 and abaixo_ano
+    sinais.append(("venda" if dois else "ok", "Dois períodos seguidos abaixo do mínimo" if dois else
+                   "Sem dois períodos seguidos abaixo do mínimo",
+                   "Este é o sinal de venda do livro: o último ano e os últimos 12 meses ficaram abaixo do mínimo. "
+                   "Bazin trocaria por uma ação que pague mais." if dois else
+                   "Não aconteceu: um período fraco isolado não basta para vender."))
+    preju = lpa is not None and lpa <= 0
+    caiu_lucro = False
+    if lr.get("3m") is not None and lr.get("3m_ant"):
+        q, q0 = lr["3m"], lr["3m_ant"]
+        caiu_lucro = q <= 0 or (q0 > 0 and q / q0 - 1 <= -0.2)
+    if preju:
+        sinais.append(("venda", "Prejuízo nos últimos 12 meses",
+                       "Sem lucro, o dividendo não se sustenta: Bazin venderia antes do corte."))
+    elif caiu_lucro:
+        q, q0 = lr["3m"], lr["3m_ant"]
+        sinais.append(("alerta", f"Lucro do {lr['nome']} em queda forte",
+                       (f"Prejuízo de {_bi(q)} no trimestre." if q <= 0 else
+                        f"{_bi(q)}, {_pc((1 - q / q0) * 100, 0)} abaixo do {lr['nome_ant']}.")
+                       + " Bazin manda vender quando notícias negativas ameaçam o lucro e os dividendos: confira se "
+                       "a queda é passageira."))
+    else:
+        sinais.append(("ok", "Lucro sem sinal de alarme", "Sem prejuízo e sem queda forte no último trimestre."))
+    if _ok(payout) and payout > 100:
+        sinais.append(("alerta", f"Payout de {_pc(payout, 0)}", "Paga mais do que lucra: o dividendo atual tende a cair."))
+    if est[4] is False:
+        sinais.append(("alerta", "Dívida acima do patrimônio", "Em crise, os juros comem o lucro e o dividendo é o primeiro a ser cortado."))
+    max52 = float(precos[precos.index >= pd.Timestamp(hoje - timedelta(days=365))].max()) if precos is not None and len(precos) else np.nan
+    queda52 = (1 - preco / max52) * 100 if _ok(max52) and max52 > 0 else np.nan
+    if _ok(queda52) and queda52 >= 15:
+        sinais.append(("info", f"Caiu {_pc(queda52, 0)} da máxima de 52 semanas",
+                       "Queda de preço sozinha não é motivo de venda para Bazin: se o dividendo se mantém, o yield sobe "
+                       "e a ação fica mais atraente. \"Os crashes são salutares.\""))
+    n_venda = sum(1 for x in sinais if x[0] == "venda")
+    n_alerta = sum(1 for x in sinais if x[0] == "alerta")
+    if soma12 <= 0 and div_medio <= 0:
+        veredito = ("vender", "Não paga dividendos", "Para Bazin, ação sem dividendo não tem lugar na carteira.")
+    elif n_venda:
+        veredito = ("vender", "Bazin venderia",
+                    "Há sinal de venda do livro. Quem tem a ação deveria trocá-la por outra que pague mais.")
+    elif n_alerta:
+        veredito = ("atencao", "Manter, mas de olho",
+                    f"{n_alerta} sinal{'is' if n_alerta > 1 else ''} de atenção. Ainda não é o sinal de venda; "
+                    "acompanhe o próximo período.")
+    else:
+        veredito = ("manter", "Bazin manteria", "Nenhum sinal de venda: a ação continua rendendo o mínimo.")
+    preco_venda = soma12 / dy_min * 100 if soma12 > 0 else np.nan
+    venda = {"veredito": veredito, "sinais": sinais, "preco_venda": preco_venda,
+             "y_atual_med": y_atual_med}
 
     # Série do gráfico: yield por ano com o preço médio de cada ano
     serie = []
@@ -339,5 +407,6 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
             dv = div_ano.get(int(a_), 0.0)
             if len(p) and p.mean() > 0:
                 serie.append((int(a_), dv, float(p.mean()), dv / float(p.mean()) * 100))
-    return {"resumo": resumo, "criterios": d, "renda": renda, "tabela": tabela,
+    return {"resumo": resumo, "criterios": d, "agenda": agenda, "meses_hab": meses_hab, "sim": sim,
+            "escada": escada, "venda": venda, "tabela": tabela,
             "grafico": {"serie": serie, "anos3": anos3, "dy_min": dy_min, "ano_atual": hoje.year}}
