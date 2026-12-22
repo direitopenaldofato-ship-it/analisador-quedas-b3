@@ -5,6 +5,7 @@ import recomendacao as rc
 import sr_mercado as sm
 import dividendos as dv
 import ranking as rk
+import setores as se
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -23,7 +24,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -984,14 +985,14 @@ def termometro_sr_mercado(dados, tab):
             "(−40% ou pior conta o máximo) e **25%** a queda do Ibovespa desde a máxima (−30% ou pior conta o "
             "máximo). O rendimento dos lucros (inverso do P/L mediano) é a comparação que Graham faz no cap. 3: "
             "ações só compensam o risco quando rendem mais que a renda fixa.")
-        se = sm.setores(tab)
-        if len(se):
-            mx = max(float(-se["queda"].min()), 1)
+        se_tab = sm.setores(tab)
+        if len(se_tab):
+            mx = max(float(-se_tab["queda"].min()), 1)
             st.markdown("**Queda mediana por setor** (desde a máxima de 52 semanas)")
             st.markdown("".join(
                 f'<div class="smr"><span class="n">{esc(s_)}</span><span class="b"><div style="width:'
                 f'{max(-r_["queda"], 0) / mx * 100:.0f}%"></div></span><span class="q">{_pct(r_["queda"], 0)}</span></div>'
-                for s_, r_ in se.iterrows()), unsafe_allow_html=True)
+                for s_, r_ in se_tab.iterrows()), unsafe_allow_html=True)
             st.caption("Quando o setor inteiro cai, o motivo costuma ser o ciclo ou o humor; quando só uma empresa "
                        "cai, o motivo costuma ser dela.")
     with st.expander("📈 Histórico do humor"):
@@ -1650,6 +1651,174 @@ def ranking_quedas():
                            "quedas_b3.csv", "text/csv")
 
 
+# ---------------- Quedas por setor ----------------
+def quedas_por_setor():
+    from html import escape as esc
+    per = st.segmented_control("Período", list(se.PERIODOS), default="1 mês", key="st_per") or "1 mês"
+    col, dias = se.PERIODOS[per]
+    grupo = se.grupos(tab, a.BESST if so_besst else None)
+    ib = ibov_hist()
+    ib_var = rk.ibov_periodo(ib, None if per == "Da máxima" else dias)
+    px = sm._precos(dados)
+    jan = max(dias, 21)
+    res = se.resumo(tab, grupo, col, ib_var, px, jan)
+    if res.empty:
+        st.info("Sem setores para mostrar.")
+        return
+    nl = se.NOME_LONGO[per]
+    caindo = res[res["var"] < 0]
+    cartoes([("Mais castigado", res.iloc[0]["Setor"], f"{_pct(res.iloc[0]['var'], 1)} {nl}", "vermelho"),
+             ("Mais forte", res.iloc[-1]["Setor"], f"{_pct(res.iloc[-1]['var'], 1)} {nl}",
+              "verde" if res.iloc[-1]["var"] >= 0 else None),
+             ("Setores em queda", f"{len(caindo)} de {len(res)}", "pela mediana das ações", None),
+             ("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", nl,
+              ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None)])
+
+    # ---- barras por setor com a linha do Ibovespa ----
+    fig = go.Figure(go.Bar(x=res["var"], y=res["Setor"], orientation="h",
+                           marker_color=["#c23b3b" if x < 0 else "#2e9e5b" for x in res["var"]],
+                           text=[_pct(x, 1) for x in res["var"]], textposition="auto",
+                           hovertemplate="%{y}: %{x:+.1f}% (mediana)<extra></extra>"))
+    if pd.notna(ib_var):
+        fig.add_vline(x=ib_var, line_dash="dash", line_color="#3b6fd6",
+                      annotation_text=f"Ibovespa {_pct(ib_var, 1)}", annotation_position="top",
+                      annotation_font_color="#3b6fd6")
+    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=30, b=10), xaxis_ticksuffix="%",
+                      title=f"Variação mediana por setor · {nl}", showlegend=False)
+    mostrar(fig, 40 * len(res) + 100, 34 * len(res) + 90)
+    st.caption("Mediana das ações de cada setor (uma ação muito fora da curva não distorce). A linha azul é o "
+               "Ibovespa no mesmo período: barras à esquerda dela foram piores que o mercado.")
+
+    # ---- cartões por setor ----
+    st.subheader("Setor a setor")
+    h = SM_CSS
+    for _, r in res.iterrows():
+        cor_v = "#c23b3b" if r["var"] < 0 else "#1f8a4c"
+        h += (f'<div class="sm"><div class="smh"><b style="color:inherit;font-size:1.15rem">{esc(r["Setor"])}</b>'
+              f'<span style="margin-left:auto;text-align:right;line-height:1.1"><b style="color:{cor_v};'
+              f'font-size:1.3rem">{_pct(r["var"], 1)}</b><br><span class="smsub">{esc(nl)}</span></span></div>'
+              f'<div class="cr">{r["n"]} ações · mediana do setor</div>')
+        if col != "Da máx. 52s %":
+            idx = se.indice(px, [x[0] for x in r["acoes"]], jan)
+            if len(idx) > 2:
+                h += se.linhas_svg(idx, se.ibov_base(ib, idx.index))
+                h += (f'<div class="smlg">setor (peso igual) × <span style="color:#3b6fd6">Ibovespa tracejado</span>'
+                      f' · últimos {jan} pregões</div>')
+        cel = [("vs Ibovespa", (f'{_br(r["vs_ibov"], 1)} p.p.'.replace("-", "−") if r["vs_ibov"] < 0
+                                else f'+{_br(r["vs_ibov"], 1)} p.p.') if pd.notna(r["vs_ibov"]) else "—"),
+               ("Em queda", f'{r["caindo"]:.0f}%'), ("Sob MM200", f'{r["abaixo_mm200"]:.0f}%'),
+               ("Yield", f'{_br(r["dy"], 1)}%' if pd.notna(r["dy"]) else "—"),
+               ("P/L", _br(r["pl"], 1) if pd.notna(r["pl"]) else "—"),
+               ("P/VPA", _br(r["pvpa"], 2) if pd.notna(r["pvpa"]) else "—"),
+               ("Margem", _pct(r["margem"], 0) if pd.notna(r["margem"]) else "—"),
+               ("Pior", f'{r["pior"]} {_pct(r["pior_v"], 0)}')]
+        h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
+                                          for a_, b_ in cel) + '</div>'
+        bad = []
+        if r["aprovadas"]:
+            bad.append((f'{len(r["aprovadas"])} aprovada{"s" if len(r["aprovadas"]) > 1 else ""} pelos livros', "#1f8a4c"))
+        if r["deprimidas"]:
+            bad.append((f'{len(r["deprimidas"])} no Sr. Mercado deprimido', "#3b6fd6"))
+        if r["caindo"] >= 75 and r["var"] < 0:
+            bad.append(("Queda generalizada", "#c23b3b"))
+        if bad:
+            h += '<div class="smb">' + "".join(f'<span style="color:{c_}">{esc(t_)}</span>' for t_, c_ in bad) + '</div>'
+        lt = se.leitura(r, nl, dy_min)
+        if lt:
+            h += f'<div class="smsub" style="margin-top:4px">{esc(lt)}</div>'
+        h += ('<details><summary>Ações do setor</summary><div style="margin-top:6px">'
+              + se.barras_acoes(r["acoes"], link_acao)
+              + '<div class="smsub">★ aprovada por Graham ou Bazin · toque no ticker para abrir a análise</div>'
+              '</div></details></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("**Em queda** = parcela das ações do setor que caíram no período. **Sob MM200** = parcela abaixo da "
+               "média de 200 dias. **Margem** = margem de Graham mediana (positiva quando o preço está abaixo do nº "
+               "de Graham). Yield, P/L e P/VPA são medianas do setor.")
+
+    # ---- rotação setorial ----
+    st.subheader("🔄 Rotação setorial")
+    st.caption("Cada bolha é um setor, comparado ao Ibovespa. Para a direita: melhor que o mercado em 3 meses "
+               "(tendência). Para cima: melhor no último mês (momento). Setores costumam girar no sentido horário: "
+               "Melhorando → Liderando → Perdendo força → Ficando para trás.")
+    rot = se.rotacao(px, tab, grupo, ib)
+    if len(rot):
+        cores_f = {"Liderando": "#1f8a4c", "Perdendo força": "#b7791f", "Ficando para trás": "#c23b3b",
+                   "Melhorando": "#3b6fd6"}
+        fig = go.Figure()
+        for fase, c_ in cores_f.items():
+            d_ = rot[rot["Fase"] == fase]
+            if len(d_):
+                fig.add_trace(go.Scatter(
+                    x=d_["rel3"], y=d_["rel1"], mode="markers+text", name=fase, text=d_["Setor"],
+                    textposition="top center", textfont=dict(size=10 if CELULAR else 11),
+                    marker=dict(size=10 + d_["n"] * 2.5, color=c_, opacity=0.8, line=dict(width=1, color="#fff")),
+                    customdata=np.c_[d_["r3"], d_["r1"]],
+                    hovertemplate="%{text}<br>3 meses: %{customdata[0]:+.1f}% (%{x:+.1f} p.p. vs Ibov)"
+                                  "<br>1 mês: %{customdata[1]:+.1f}% (%{y:+.1f} p.p.)<extra></extra>"))
+        mx = max(rot["rel3"].abs().max(), rot["rel1"].abs().max(), 2) * 1.35
+        fig.add_hline(y=0, line_color="#9aa4b2", line_width=1)
+        fig.add_vline(x=0, line_color="#9aa4b2", line_width=1)
+        for (x_, y_, t_, c_) in ((mx, mx, "Liderando", "#1f8a4c"), (mx, -mx, "Perdendo força", "#b7791f"),
+                                 (-mx, -mx, "Ficando para trás", "#c23b3b"), (-mx, mx, "Melhorando", "#3b6fd6")):
+            fig.add_annotation(x=x_ * 0.97, y=y_ * 0.95, text=t_, showarrow=False, font=dict(color=c_, size=11),
+                               xanchor="right" if x_ > 0 else "left", yanchor="top" if y_ > 0 else "bottom")
+        fig.update_layout(xaxis=dict(range=[-mx, mx], title="vs Ibovespa em 3 meses (p.p.)", zeroline=False),
+                          yaxis=dict(range=[-mx, mx], title="vs Ibovespa em 1 mês (p.p.)", zeroline=False),
+                          margin=dict(l=10, r=10, t=10, b=10), showlegend=False)
+        mostrar(fig, 480, 420)
+        fr = {f: list(rot.loc[rot["Fase"] == f, "Setor"]) for f in cores_f}
+        txt = " · ".join(f"**{f}:** {', '.join(v)}" for f, v in fr.items() if v)
+        st.markdown(txt)
+        st.caption("Graham lembra que o investidor não precisa adivinhar a próxima rotação: setores \"ficando para "
+                   "trás\" com empresas aprovadas pelos livros são onde o Sr. Mercado costuma oferecer preços melhores.")
+
+    # ---- evolução ----
+    with st.expander("📈 Evolução dos setores (base 100)"):
+        jan_e = {"Hoje": 21, "5 dias": 21, "1 mês": 63, "3 meses": 63, "6 meses": 126, "12 meses": 252,
+                 "Da máxima": 252}[per]
+        fig = go.Figure()
+        paleta = ["#c23b3b", "#1f8a4c", "#b7791f", "#7c3aed", "#0f766e", "#db2777", "#4b5563", "#ea580c",
+                  "#2563eb", "#65a30d", "#9333ea", "#0891b2", "#a16207", "#be123c", "#15803d"]
+        ult = None
+        for i, (_, r) in enumerate(res.iterrows()):
+            idx = se.indice(px, [x[0] for x in r["acoes"]], jan_e)
+            if len(idx) > 2:
+                ult = idx.index
+                fig.add_trace(go.Scatter(x=idx.index, y=idx.values, name=r["Setor"], mode="lines",
+                                         line=dict(width=1.8, color=paleta[i % len(paleta)]),
+                                         hovertemplate="%{x|%d/%m}: %{y:.1f}<extra>" + r["Setor"] + "</extra>"))
+        if ult is not None:
+            ibb = se.ibov_base(ib, ult)
+            if len(ibb):
+                fig.add_trace(go.Scatter(x=ibb.index, y=ibb.values, name="Ibovespa", mode="lines",
+                                         line=dict(width=2.4, color="#111", dash="dash")))
+        fig.add_hline(y=100, line_color="#9aa4b2", line_width=1)
+        fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation="h", y=-0.15),
+                          yaxis_title="base 100" if not CELULAR else None, hovermode="x unified" if not CELULAR else "closest")
+        mostrar(fig, 460, 440)
+        st.caption(f"Cada setor como uma carteira com o mesmo valor em cada ação, começando em 100 há {jan_e} pregões.")
+
+    # ---- mapa de ações ----
+    with st.expander("🎯 Mapa das ações: queda desde a máxima × RSI"):
+        tg = tab.assign(_g=grupo.values)
+        fig = go.Figure()
+        paleta2 = ["#c23b3b", "#1f8a4c", "#b7791f", "#7c3aed", "#0f766e", "#db2777", "#4b5563", "#ea580c",
+                   "#2563eb", "#65a30d", "#9333ea", "#0891b2", "#a16207", "#be123c", "#15803d"]
+        for i, (g_, d_) in enumerate(tg.groupby("_g")):
+            fig.add_trace(go.Scatter(
+                x=d_["Da máx. 52s %"], y=d_["RSI 14"], mode="markers" if CELULAR else "markers+text", name=g_,
+                text=d_["Ticker"], textposition="top center", textfont_size=9,
+                marker=dict(size=[13 if ap else 8 for ap in d_["Aprovada"]], color=paleta2[i % len(paleta2)],
+                            symbol=["star" if ap else "circle" for ap in d_["Aprovada"]]),
+                hovertemplate="%{text}: %{x:.0f}% da máxima · RSI %{y:.0f}<extra>" + g_ + "</extra>"))
+        fig.add_hline(y=30, line_dash="dot", annotation_text="RSI 30 (sobrevenda)")
+        fig.add_vline(x=-20, line_dash="dot", annotation_text="−20% da máx.")
+        fig.update_layout(xaxis_title="Distância da máx. 52s (%)", yaxis_title="RSI 14",
+                          margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation="h", y=-0.2))
+        mostrar(fig, 560, 460)
+        st.caption("★ = aprovada por Graham ou Bazin. Canto inferior esquerdo: caiu muito e está sobrevendida.")
+
+
 def ao_tocar(ev, df: pd.DataFrame, nome: str):
     """Tabela com seleção de célula: tocar numa ação abre a análise individual.
     Só abre quando a seleção muda, para a janela não reabrir a cada interação."""
@@ -2036,27 +2205,7 @@ with aba_rank:
     ranking_quedas()
 
 with aba_setor:
-    st.subheader("Variação média por setor")
-    hz = st.radio("Horizonte", ["Dia %", "5 dias %", "1 mês %", "3 meses %", "12 meses %", "Da máx. 52s %"],
-                  horizontal=True, index=2)
-    g = tab.groupby("Setor")[hz].mean().sort_values()
-    fig = go.Figure(go.Bar(x=g.values, y=g.index, orientation="h",
-                           marker_color=["#d64545" if x < 0 else "#2e9e5b" for x in g.values],
-                           text=[f"{x:+.1f}%" for x in g.values], textposition="auto"))
-    fig.update_layout(margin=dict(l=10, r=10, t=10, b=10))
-    mostrar(fig, 40 * len(g) + 80, 32 * len(g) + 60)
-
-    st.subheader("Mapa: queda desde a máxima × momento (RSI)")
-    fig = go.Figure(go.Scatter(x=tab["Da máx. 52s %"], y=tab["RSI 14"], mode="markers+text",
-                               text=None if CELULAR else tab["Ticker"], hovertext=tab["Ticker"],
-                               textposition="top center", textfont_size=9,
-                               marker=dict(size=9, color=tab["1 mês %"], colorscale="RdYlGn", cmid=0,
-                                           showscale=not CELULAR, colorbar_title="1 mês %")))
-    fig.add_hline(y=30, line_dash="dot", annotation_text="RSI 30 (sobrevenda)")
-    fig.add_vline(x=-20, line_dash="dot", annotation_text="−20% da máx.")
-    fig.update_layout(xaxis_title="Distância da máx. 52s (%)", yaxis_title="RSI 14",
-                      margin=dict(l=10, r=10, t=10, b=10))
-    mostrar(fig, 560, 420)
+    quedas_por_setor()
 
 with aba_detalhe:
     opcoes = list(f["Ticker"]) or list(tab["Ticker"])

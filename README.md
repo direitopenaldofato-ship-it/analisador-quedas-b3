@@ -25,6 +25,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   no histórico de 5 anos da própria ação e **o que aconteceu 3 meses depois** de quedas parecidas (`ranking.py`).
 - **Mapa de calor** ação × período e tabela completa com CSV.
 
+## Quedas por setor
+- Variação mediana de cada setor no período escolhido, com a linha do Ibovespa para comparar (`setores.py`).
+- Cartão por setor: setor × Ibovespa em minigráfico, % das ações em queda e abaixo da MM200, yield, P/L, P/VPA,
+  margem de Graham, aprovadas pelos livros e leitura (queda generalizada ou concentrada), com as ações clicáveis.
+- **Rotação setorial** (tendência de 3 meses × momento de 1 mês contra o Ibovespa), evolução base 100 e mapa
+  queda × RSI.
+
 ## Sistema de Décio Bazin (*Faça Fortuna com Ações*)
 - Aba **Dividendos (Bazin)**: dividend yield de 12 meses e dos 3 últimos anos, **preço teto** (dividendo × 16,67,
   ou seja, yield de 6%), margem até o teto, classificação e regra de venda (yield abaixo do mínimo por 2 anos).
