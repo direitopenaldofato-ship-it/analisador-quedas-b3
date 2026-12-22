@@ -2613,6 +2613,62 @@ def _ct_form(cart):
 
 
 
+def _ct_importar_b3(cart):
+    """Importa os extratos (Excel) que a Área do Investidor da B3 exporta: posição, negociação ou movimentação."""
+    st.markdown(
+        "A B3 não oferece conexão direta para apps pessoais: a API da Área do Investidor só é liberada para "
+        "instituições credenciadas. Mas ela deixa **baixar seus extratos em Excel**, e o app lê esses arquivos:\n"
+        "1. Entre em **investidor.b3.com.br** (ou no app **B3 Investidor**) com sua conta gov.br.\n"
+        "2. Vá em **Extratos** e baixe em Excel:\n"
+        "   - **Posição**: as ações e quantidades que você tem hoje;\n"
+        "   - **Negociação** (ou **Movimentação**), com o período mais longo possível: as compras e vendas, de "
+        "onde sai o **preço médio**.\n"
+        "3. Envie os dois arquivos aqui (no iPhone, ficam em Arquivos › Downloads).\n\n"
+        "Você revisa tudo antes de gravar. O arquivo é lido só nesta sessão e não é guardado em lugar nenhum.")
+    arqs = st.file_uploader("Extratos da B3 (Excel ou CSV)", type=["xlsx", "xls", "csv"], accept_multiple_files=True,
+                            key="ct_b3")
+    if not arqs:
+        return
+    imp = ct.importar_b3([(f.name, f.getvalue()) for f in arqs])
+    for av in imp["avisos"]:
+        st.warning(av)
+    if not imp["posicao"] and not imp["ops"]:
+        st.error("Não encontrei ações nesses arquivos. Confira se são os extratos de Posição, Negociação ou "
+                 "Movimentação da Área do Investidor, baixados em Excel.")
+        return
+    st.caption("Lido: " + ", ".join(dict.fromkeys(imp["tipos"])) + ". "
+               + ("A quantidade vem da posição e o preço médio das compras e vendas." if imp["posicao"] and imp["ops"]
+                  else "Só a posição: sem compras e vendas não dá para calcular o preço médio; ele vem da sua "
+                       "carteira atual quando a ação já está lá, e o resto você preenche." if imp["posicao"]
+                  else "Quantidade e preço médio calculados pelas compras e vendas: se o extrato não cobre desde "
+                       "a primeira compra, envie também a posição."))
+    rev = ct.montar_importacao(imp, cart)
+    ed = st.data_editor(rev, hide_index=True, width="stretch", key="ct_b3_ed", disabled=["Ticker", "De onde veio o preço"],
+                        column_config={
+                            "Importar": st.column_config.CheckboxColumn("✓", width=34),
+                            "Ticker": st.column_config.TextColumn(width=70),
+                            "Quantidade": st.column_config.NumberColumn("Qtd.", min_value=0, format="%g", width=60),
+                            "Preço médio (R$)": st.column_config.NumberColumn("Preço médio (R$)", min_value=0.0,
+                                                                              format="localized", width=95),
+                            "De onde veio o preço": st.column_config.TextColumn("Origem do preço")})
+    st.caption("Confira as quantidades e preencha os preços médios que faltarem. O preço médio do app não desconta "
+               "taxas; o da sua corretora ou do informe de rendimentos pode ser um pouco diferente.")
+    c1, c2 = st.columns(2)
+    subst = c1.button("Substituir minha carteira", type="primary", width="stretch", key="ct_b3_sub")
+    atual = c2.button("Atualizar só estas ações", width="stretch", key="ct_b3_at")
+    if subst or atual:
+        novo, faltam = ct.aplicar_importacao(ed, cart, substituir=subst)
+        if faltam:
+            st.error("Preencha o preço médio de " + ", ".join(faltam) + " (ou desmarque essas linhas).")
+        elif not novo:
+            st.error("Nenhuma linha marcada para importar.")
+        else:
+            _salvar_carteira(novo)
+            st.session_state["cart_auth"] = True
+            st.toast(f"Carteira {'substituída' if subst else 'atualizada'} com o extrato da B3: {len(novo)} ações.")
+            st.rerun()
+
+
 def minha_carteira():
     from html import escape as esc
     cart = st.session_state.get("cart", [])
@@ -2628,6 +2684,8 @@ def minha_carteira():
                    "Para não depender do aparelho, guarde o código da carteira em “💾 Backup e privacidade”.")
     with st.expander("➕ Adicionar compra", expanded=not cart):
         _ct_form(cart)
+    with st.expander("🏦 Importar da B3 (Área do Investidor)"):
+        _ct_importar_b3(cart)
 
     if not cart:
         st.info("Sua carteira está vazia. Adicione a primeira compra acima ou carregue um backup abaixo.")

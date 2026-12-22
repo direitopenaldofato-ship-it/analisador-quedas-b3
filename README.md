@@ -105,6 +105,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - A carteira é salva sozinha a cada mudança no armazenamento local (localStorage) do aparelho, com cópia num cookie
   (nada é salvo no servidor nem no GitHub). Se a carteira guardada ainda não carregou quando você adiciona uma compra,
   o app junta as duas em vez de apagar a antiga. Backup por **código da carteira** (copiar e colar) ou CSV.
+- **Importar da B3**: a API da Área do Investidor só é liberada para instituições credenciadas, então o app lê os
+  extratos em Excel que você baixa lá (Posição, Negociação ou Movimentação). A quantidade vem da posição e o preço
+  médio das compras e vendas (vendas saem pelo preço médio; desdobramentos e bonificações entram com custo zero).
+  Você revisa numa tabela e escolhe substituir a carteira ou atualizar só aquelas ações. FIIs e ETFs vêm
+  desmarcados. O arquivo não é guardado.
 
 ## Ações em promoção
 - Destaque do dia, ordenação (nota, folga, yield, queda), filtros (os dois livros, Graham, Bazin, Sr. Mercado
