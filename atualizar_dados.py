@@ -61,12 +61,12 @@ def _baixar(url: str, recente: bool) -> bytes | None:
     return arq.read_bytes() if arq.exists() else None
 
 
-def _csv(z: zipfile.ZipFile, nome: str, cnpjs: set[str]) -> pd.DataFrame:
+def _csv(z: zipfile.ZipFile, nome: str, cnpjs: set[str], inicio: bool = False) -> pd.DataFrame:
     if nome not in z.namelist():
         return pd.DataFrame()
     df = pd.read_csv(z.open(nome), sep=";", encoding="latin1", dtype={"CD_CONTA": str, "VERSAO": int},
                      usecols=["CNPJ_CIA", "DT_REFER", "VERSAO", "ESCALA_MOEDA", "ORDEM_EXERC",
-                              "DT_FIM_EXERC", "CD_CONTA", "DS_CONTA", "VL_CONTA"])
+                              "DT_FIM_EXERC", "CD_CONTA", "DS_CONTA", "VL_CONTA"] + (["DT_INI_EXERC"] if inicio else []))
     df = df[df["CNPJ_CIA"].isin(cnpjs) & (df["ORDEM_EXERC"] == "ÚLTIMO")]
     if df.empty:
         return df
@@ -203,13 +203,29 @@ def cvm(tickers: list[str]) -> dict:
                           for t in ("BPA_con", "BPA_ind", "BPP_con", "BPP_ind")))
         print(f"  DFP {y}: ok")
 
-    for y in (ano - 1, ano):                  # balanço trimestral mais recente
-        raw = _baixar(f"{CVM}/ITR/DADOS/itr_cia_aberta_{y}.zip", recente=True)
+    trim: dict[str, dict[str, dict[str, float]]] = {c: {} for c in cnpjs}   # fim -> {"3m": lucro, "ytd": lucro}
+    for y in (ano - 2, ano - 1, ano):         # balanço trimestral mais recente e lucros dos trimestres
+        raw = _baixar(f"{CVM}/ITR/DADOS/itr_cia_aberta_{y}.zip", recente=y >= ano - 1)
         if not raw:
             continue
         z = zipfile.ZipFile(io.BytesIO(raw))
-        guardar_balanco(*(_csv(z, f"itr_cia_aberta_{t}_{y}.csv", cnpjs)
-                          for t in ("BPA_con", "BPA_ind", "BPP_con", "BPP_ind")))
+        if y >= ano - 1:
+            guardar_balanco(*(_csv(z, f"itr_cia_aberta_{t}_{y}.csv", cnpjs)
+                              for t in ("BPA_con", "BPA_ind", "BPP_con", "BPP_ind")))
+        dre_c = _csv(z, f"itr_cia_aberta_DRE_con_{y}.csv", cnpjs, inicio=True)
+        dre_i = _csv(z, f"itr_cia_aberta_DRE_ind_{y}.csv", cnpjs, inicio=True)
+        for cnpj in cnpjs:
+            d = _escolher(dre_c, dre_i, cnpj)
+            if d.empty:
+                continue
+            for (ini, fim), g in d.groupby(["DT_INI_EXERC", "DT_FIM_EXERC"]):
+                lu = _lucro(g)
+                if lu is None:
+                    continue
+                meses = (int(fim[:4]) - int(ini[:4])) * 12 + int(fim[5:7]) - int(ini[5:7]) + 1
+                chave = "3m" if meses == 3 else "ytd" if ini[5:] == "01-01" else None
+                if chave:
+                    trim[cnpj].setdefault(fim, {})[chave] = round(lu)
         print(f"  ITR {y}: ok")
 
     acoes = {}
@@ -218,6 +234,8 @@ def cvm(tickers: list[str]) -> dict:
         item = {"cnpj": cnpj, "lucros": {str(k): round(v) for k, v in sorted(lu.items())}}
         if cnpj in receita:
             item["receita_ano"], item["receita"] = receita[cnpj][0], round(receita[cnpj][1])
+        if trim.get(cnpj):
+            item["trimestres"] = dict(sorted(trim[cnpj].items()))
         if cnpj in balancos:
             item["balanco_ref"] = balancos[cnpj][0]
             item.update({k: (round(v) if v is not None else None) for k, v in balancos[cnpj][1].items()})

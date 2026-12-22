@@ -1968,6 +1968,55 @@ def _queda(tk):
     return _MEMO_QUEDA[tk]
 
 
+def _chip_tema(d):
+    from html import escape as esc
+    c = qd.COR_TOM.get(d.get("tom", "neutro"), "#6b7280")
+    return (f'<span style="display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;'
+            f'color:{c};background:{c}1f;margin-right:4px">{esc(d.get("tema", ""))}</span>')
+
+
+def _link_doc(d):
+    from html import escape as esc
+    return (f'{qd.ICONE_DOC.get(d["categoria"], "📄")} <a href="{esc(d["link"])}" target="_blank">'
+            f'{esc(d["assunto"] or d["tipo"] or d["categoria"])}</a>')
+
+
+def _grafico_queda(tk, e):
+    s_ = e["serie"]
+    if s_ is None or s_.empty or len(s_) < 3:
+        return
+    fig = go.Figure()
+    cores = {tk: "#c23b3b" if s_[tk].iloc[-1] < 100 else "#1f8a4c", "Ibovespa": "#8a8f98", "Setor": "#3b6fd6"}
+    for col in s_.columns:
+        fig.add_trace(go.Scatter(x=s_.index, y=s_[col], name=col if col != tk else tk, mode="lines",
+                                 line=dict(color=cores.get(col, "#999"), width=3 if col == tk else 1.6,
+                                           dash="dot" if col == "Setor" else None),
+                                 hovertemplate=f"{col}: %{{y:.0f}}<extra></extra>"))
+    # documentos e dividendos marcados sobre a linha da ação
+    docs_m = [d for d in e["todos_docs"] if d["tom"] in ("ruim", "atencao") or d["categoria"] == "Fato Relevante"]
+    if docs_m:
+        xs = [s_.index[s_.index.get_indexer([pd.Timestamp(d["data"])], method="nearest")[0]] for d in docs_m]
+        fig.add_trace(go.Scatter(
+            x=xs, y=[float(s_.loc[x, tk]) for x in xs], mode="markers", name="Comunicado",
+            marker=dict(size=11, color=[qd.COR_TOM[d["tom"]] for d in docs_m], symbol="diamond",
+                        line=dict(color="white", width=1.5)),
+            text=[f'{d["data"][8:10]}/{d["data"][5:7]} · {d["tema"]}<br>{(d["assunto"] or d["tipo"])[:60]}' for d in docs_m],
+            hovertemplate="%{text}<extra></extra>"))
+    if e["divs"]:
+        xs = [s_.index[s_.index.get_indexer([d], method="nearest")[0]] for d, _ in e["divs"]]
+        fig.add_trace(go.Scatter(
+            x=xs, y=[float(s_.loc[x, tk]) for x in xs], mode="markers", name="Dividendo",
+            marker=dict(size=9, color="#1f8a4c", symbol="triangle-down", line=dict(color="white", width=1)),
+            text=[f"{d:%d/%m} · dividendo R$ {_br(v)}" for d, v in e["divs"]], hovertemplate="%{text}<extra></extra>"))
+    fig.add_hline(y=100, line=dict(color="rgba(128,128,128,.5)", width=1, dash="dash"))
+    fig.update_xaxes(tickformat="%m/%y")
+    fig.update_layout(title="O que aconteceu (base 100 no início do período)", margin=dict(l=10, r=10, t=40, b=10),
+                      legend=dict(orientation="h", y=-0.15), hovermode="closest", plot_bgcolor="rgba(0,0,0,0)")
+    mostrar(fig, 360, 320)
+    st.caption("♦ Comunicados que pedem atenção (cor pelo assunto) · ▼ datas de dividendo. Toque num marcador para "
+               "ver o assunto.")
+
+
 def por_que_caiu(tk):
     from html import escape as esc
     e = _queda(tk)
@@ -1979,29 +2028,48 @@ def por_que_caiu(tk):
     icone = {"bom": "🟢", "ruim": "🔴", "atencao": "🟡", "neutro": "⚪"}
     caixa[e["tom"]](f"**{icone[e['tom']]} {e['titulo']}**\n\n{e['resumo']}")
 
+    _grafico_queda(tk, e)
+
     # de onde veio a queda
     p_ = e["partes"]
     mx = max([abs(v) for v in p_.values()] + [abs(e["acao"]), 1])
-    linhas = [("Ação", e["acao"], "")] + [(k_, v_, "") for k_, v_ in p_.items()]
+    linhas = [("Ação", e["acao"])] + list(p_.items())
     h = QD_CSS + f'<div class="cr">Queda {esc(e["janela"])}, separada em partes:</div><div class="qdp">'
-    for nome_, v_, _ in linhas:
+    for nome_, v_ in linhas:
         w = abs(v_) / mx * 50
         cor = "#c23b3b" if v_ < 0 else "#1f8a4c"
         pos = f"right:50%;width:{w:.1f}%" if v_ < 0 else f"left:50%;width:{w:.1f}%"
         rot = {"Ação": f"<b style='text-align:left'>{tk}</b>", "Ibovespa": "Ibovespa",
-               "Setor": f"Setor além do Ibov.", "Própria empresa": "Só da empresa"}[nome_]
+               "Setor": "Setor além do Ibov.", "Própria empresa": "Só da empresa"}[nome_]
         h += (f'<span>{rot}</span><div class="bx"><i style="{pos};background:{cor}"></i>'
               f'<i style="left:50%;width:1px;background:rgba(128,128,128,.6)"></i></div>'
               f'<b style="color:{cor}">{_pct(v_, 0)}</b>')
     h += '</div>'
     sub = []
-    if e["n_pares"] >= 2:
-        sub.append(f'Setor ({esc(str(e["setor_nome"]))}, {e["n_pares"]} ações): {_pct(e["setor"], 0)} no mesmo período')
-    if e["div_pct"] >= 0.5:
-        sub.append(f'Dividendos que saíram do preço no período: {_br(e["div_pct"], 1)}% da cotação')
+    if e["div_pct"] >= 0.5 and pd.notna(e["total"]):
+        sub.append(f'Com os dividendos recebidos ({_br(e["div_pct"], 1)}% do preço), o resultado real foi '
+                   f'{_pct(e["total"], 0)}')
     if sub:
         h += '<div class="cr">' + " · ".join(sub) + '</div>'
     st.markdown(h, unsafe_allow_html=True)
+
+    # o setor, ação por ação
+    if len(e["pares_lista"]) >= 3:
+        with st.expander(f"🏢 Como foram as outras de {e['setor_nome']} no mesmo período"):
+            mx2 = max(abs(r_) for _, r_ in e["pares_lista"]) or 1
+            h = '<div class="qdp" style="grid-template-columns:4.6rem 1fr 3.4rem">'
+            for t_, r_ in e["pares_lista"]:
+                cor = "#c23b3b" if r_ < 0 else "#1f8a4c"
+                w = abs(r_) / mx2 * 50
+                pos = f"right:50%;width:{w:.1f}%" if r_ < 0 else f"left:50%;width:{w:.1f}%"
+                nome_t = (f"<b>{t_}</b>" if t_ == tk else
+                          f'<a class="tk" href="{link_acao(t_)}" target="_self">{t_}</a>')
+                h += (f'<span>{nome_t}</span><div class="bx" style="{"outline:2px solid #3b6fd6" if t_ == tk else ""}">'
+                      f'<i style="{pos};background:{cor}"></i><i style="left:50%;width:1px;background:rgba(128,128,128,.6)">'
+                      f'</i></div><b style="color:{cor}">{_pct(r_, 0)}</b>')
+            st.markdown(h + '</div>', unsafe_allow_html=True)
+            st.caption(f"Mediana do setor: {_pct(e['setor'], 0)}. Se quase todas caíram parecido, o motivo é do setor "
+                       "(juros, preço de commodity, regulação), não da empresa.")
 
     # piores pregões
     if e["piores"]:
@@ -2011,41 +2079,97 @@ def por_que_caiu(tk):
                   f'<span style="color:#c23b3b">{_pct(p["queda"], 1)}</span>'
                   + (f' <span class="cr">(Ibovespa {_pct(p["ibov"], 1)})</span>' if pd.notna(p["ibov"]) else "")
                   + '</div>')
+            if p.get("suspeito"):
+                h += ('<div class="cr">⚠️ Variação do Ibovespa fora do normal neste dia: pode ser falha nos dados '
+                      '(um pregão faltando na série).</div>')
             if p["dividendo"]:
                 h += f'<div>💵 Data com/ex de dividendo: {_br(p["dividendo"], 1)}% do preço saiu da cotação</div>'
             for d in p["docs"]:
-                h += (f'<div>{qd.ICONE_DOC.get(d["categoria"], "📄")} <a href="{esc(d["link"])}" target="_blank">'
-                      f'{esc(d["assunto"] or d["tipo"] or d["categoria"])}</a> <span class="cr">({d["data"][8:10]}/{d["data"][5:7]}, '
-                      f'{esc(d["categoria"].lower())})</span></div>')
+                h += (f'<div>{_chip_tema(d)}{_link_doc(d)} <span class="cr">({d["data"][8:10]}/{d["data"][5:7]})</span></div>')
             if not p["docs"] and not p["dividendo"]:
                 h += ('<div class="cr">Nenhum documento na CVM perto deste dia' +
-                      (": o mercado todo caiu junto." if pd.notna(p["ibov"]) and p["ibov"] <= -1.5 else ".") + '</div>')
+                      (": o mercado todo caiu junto." if pd.notna(p["ibov"]) and p["ibov"] <= -1.5 else
+                       ": procure notícias da imprensa.") + '</div>')
             h += '</div>'
         st.markdown(h, unsafe_allow_html=True)
 
     # números
     if e["numeros"]:
-        st.markdown('<ul class="qdl">' + "".join(
-            f'<li>{"✅" if c_ == "bom" else "⚠️"} {esc(t_)}</li>' for c_, t_ in e["numeros"]) + '</ul>',
-            unsafe_allow_html=True)
+        st.markdown('<div style="margin-top:10px;font-weight:700">Os números da empresa</div><ul class="qdl">' + "".join(
+            f'<li>{"✅" if c_ == "bom" else "⚠️" if c_ == "ruim" else "➖"} {esc(t_)}</li>' for c_, t_ in e["numeros"])
+            + '</ul>', unsafe_allow_html=True)
+
+    # o que conferir
+    if e["conferir"]:
+        h = '<div style="margin-top:10px;font-weight:700">✔️ O que conferir antes de decidir</div><ol class="qdl" style="padding-left:1.2rem;list-style:decimal">'
+        for tipo_, x in e["conferir"]:
+            if tipo_ == "doc":
+                h += (f'<li>Leia {_link_doc(x)} <span class="cr">({x["data"][8:10]}/{x["data"][5:7]}, '
+                      f'{esc(x["tema"].lower())})</span></li>')
+            else:
+                h += f'<li>{esc(x)}</li>'
+        st.markdown(h + '</ol>', unsafe_allow_html=True)
 
     # documentos do período
-    with st.expander(f"📑 O que a empresa publicou na CVM no período ({len(e['docs'])})"):
+    with st.expander(f"📑 O que a empresa publicou na CVM no período ({len(e['todos_docs'])})"):
+        if e["temas"]:
+            st.markdown("".join(
+                f'<span style="display:inline-block;border-radius:10px;padding:1px 9px;margin:2px 4px 2px 0;'
+                f'font-size:.78rem;background:rgba(128,128,128,.14)">{esc(k)} · {n}</span>'
+                for k, n in sorted(e["temas"].items(), key=lambda x: -x[1])), unsafe_allow_html=True)
         if e["docs"]:
             st.markdown('<ul class="qdl">' + "".join(
-                f'<li><span class="dt">{d["data"][8:10]}/{d["data"][5:7]}/{d["data"][:4]}</span>'
-                f'{qd.ICONE_DOC.get(d["categoria"], "📄")} <a href="{esc(d["link"])}" target="_blank">'
-                f'{esc(d["assunto"] or d["tipo"] or d["categoria"])}</a><br><span class="cr">{esc(d["categoria"])}'
+                f'<li><span class="dt">{d["data"][8:10]}/{d["data"][5:7]}/{d["data"][:4]}</span>{_chip_tema(d)}<br>'
+                f'{_link_doc(d)}<br><span class="cr">{esc(d["categoria"])}'
                 + (f' · {esc(d["tipo"])}' if d["tipo"] and d["tipo"] != d["assunto"] else "") + '</span></li>'
                 for d in e["docs"]) + '</ul>', unsafe_allow_html=True)
+            if len(e["todos_docs"]) > len(e["docs"]):
+                st.caption(f"Mostrando os {len(e['docs'])} mais importantes de {len(e['todos_docs'])}.")
         else:
             st.markdown("Nenhum fato relevante, comunicado ou aviso no período.")
         _, ult_ = do.documentos(tk)
         st.caption("Fatos relevantes, comunicados, avisos aos acionistas e resultados entregues à CVM (dados abertos, "
                    "atualizados todo dia de madrugada" + (f"; documentos até {ult_[8:10]}/{ult_[5:7]}" if ult_ else "")
-                   + "). Toque para abrir o documento original.")
+                   + "). O assunto é identificado pelas palavras do título. Toque para abrir o documento original.")
     st.caption("A conta separa a queda em partes somadas: o Ibovespa, o quanto o setor caiu além dele e o quanto a "
-               "empresa caiu além do setor. Notícias da imprensa não entram: só o que a empresa informou à CVM.")
+               "empresa caiu além do setor. Lucros trimestrais dos balanços (ITR) entregues à CVM. Notícias da imprensa "
+               "não entram: só o que a empresa informou oficialmente.")
+
+
+def panorama_quedas():
+    """Por que as ações do universo estão caindo: agrupa pelo veredito."""
+    from html import escape as esc
+    st.subheader("🔍 Por que estão caindo")
+    caiu = tab[tab["Da máx. 52s %"] <= -10]["Ticker"].tolist()
+    if not caiu:
+        st.info("Nenhuma ação está 10% ou mais abaixo da máxima de 52 semanas.")
+        return
+    grupos_: dict[str, list] = {}
+    for t_ in caiu:
+        e = _queda(t_)
+        if e and e["curto"] != "sem queda relevante":
+            grupos_.setdefault(e["curto"], []).append((t_, e))
+    ordem = ["parece o Sr. Mercado", "queda do mercado", "mercado, mas números piores", "queda própria, investigue",
+             "notícia negativa", "motivo nos números"]
+    expl = {"parece o Sr. Mercado": ("🟢", "Caíram com o mercado ou o setor e seguem aprovadas pelos livros"),
+            "queda do mercado": ("⚪", "Caíram com o mercado ou o setor, mas não passam nos livros"),
+            "mercado, mas números piores": ("🟡", "Caíram com o mercado, mas o lucro piorou"),
+            "queda própria, investigue": ("🟡", "Caíram mais que o setor: leia os comunicados"),
+            "notícia negativa": ("🔴", "Caíram mais que o setor, com notícia negativa na CVM"),
+            "motivo nos números": ("🔴", "Caíram mais que o setor, e o lucro ou os dividendos caíram")}
+    h = QD_CSS
+    for k in ordem + [k for k in grupos_ if k not in ordem]:
+        if k not in grupos_:
+            continue
+        ic, tx = expl.get(k, ("⚪", k))
+        itens = sorted(grupos_[k], key=lambda x: x[1]["acao"])
+        h += (f'<div class="qdd"><div class="h">{ic} {esc(tx)} ({len(itens)})</div><div class="cl" style="display:flex;'
+              f'flex-wrap:wrap;gap:6px;margin-top:4px">' + "".join(
+                  f'<a class="ck" href="{link_acao(t_)}" target="_self">{t_} {_pct(e_["acao"], 0)}</a>'
+                  for t_, e_ in itens) + '</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption(f"Ações 10% ou mais abaixo da máxima de 52 semanas ({len(caiu)}). Toque numa ação para ver o "
+               "“Por que caiu?” completo.")
 
 
 # ---------------- Minha carteira ----------------
@@ -2641,6 +2765,8 @@ def ranking_quedas():
                       plot_bgcolor="rgba(0,0,0,0)")
     mostrar(fig, max(320, 26 * len(hm) + 40), max(300, 24 * len(hm) + 40))
     st.caption("Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a variação real.")
+
+    panorama_quedas()
 
     # ---- Tabela ----
     with st.expander("📋 Tabela completa"):

@@ -53,6 +53,8 @@ def cvm(ticker: str) -> dict:
         out["anos_lucros"] = [a for a, _ in lucros]
     if c.get("receita") and c.get("receita_ano", 0) >= hoje.year - 2:
         out["receita"] = float(c["receita"])
+    if c.get("trimestres"):
+        out["trimestres"] = c["trimestres"]
     ref = c.get("balanco_ref")
     if ref and date.fromisoformat(ref) >= hoje - timedelta(days=550):
         out["balanco_ref"] = ref

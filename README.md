@@ -64,8 +64,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Mostra os piores pregões, com dividendos que saíram da cotação e os documentos entregues à CVM perto de cada dia.
 - Lista fatos relevantes, comunicados, avisos aos acionistas e resultados do período, com link para o documento
   original (dados abertos da CVM, gravados em `data/cvm_documentos.json` todo dia pelo GitHub Actions).
-- Veredito: parece o Sr. Mercado, queda do mercado ou do setor, queda própria (com ou sem comunicado) ou motivo nos
-  números (lucro ou dividendos em queda).
+- Gráfico "o que aconteceu" (ação × Ibovespa × setor, com comunicados e dividendos marcados), comparação com cada
+  ação do setor e perda real somando os dividendos.
+- Assunto de cada documento pelo título (resultado, dividendos, rating, oferta de ações, processo, troca na diretoria,
+  esclarecimento de notícia…), com destaque para os que costumam derrubar o preço.
+- Lucro do último trimestre e dos últimos 12 meses, pelos ITR da CVM.
+- Veredito (parece o Sr. Mercado, queda do mercado ou do setor, queda própria, notícia negativa ou motivo nos números)
+  e a lista do que conferir antes de decidir. Na aba Ranking, o panorama de por que as ações estão caindo.
 
 ## Minha carteira
 - Cadastre cada compra (ação, quantidade, preço pago); o app soma as quantidades e calcula o preço médio (`carteira.py`).
