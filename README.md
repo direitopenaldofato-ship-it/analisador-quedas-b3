@@ -140,6 +140,10 @@ Primeira aba: junta numa tela só o que pede ação ou atenção (`hoje.py`).
   o mesmo do ano anterior e de 12 meses), documentos da CVM dos últimos 30 dias (o mais importante primeiro, com link) e
   proventos anunciados na B3 (próxima data com ou último anúncio). Filtros **Lucro em alta (CVM)**, **Sem alerta na
   CVM** e **Provento anunciado (B3)**, ordem **Lucro crescendo mais (CVM)**, e o lucro do trimestre na lista rápida.
+- **Resumo de cada documento da CVM** (`resumos_cvm.py`): a atualização diária baixa o PDF dos documentos dos
+  últimos 45 dias, lê o texto e grava em `data/cvm_resumos.json` um resumo tirado do próprio documento (a frase em que a
+  empresa diz o que comunica e as seguintes, sem cabeçalho jurídico). Os links abrem no visualizador da CVM
+  (`frmExibirArquivoIPEExterno`), porque o link de download dos dados abertos dá erro no Safari do iPhone.
 - **Novidades oficiais (CVM e B3)**: feed dos últimos 15 dias com os documentos entregues à CVM e os proventos
   anunciados na B3 pelas ações da lista, com o assunto em cores e a opção de ver só o que pede atenção.
 - **Na mira**: aprovadas que ainda precisam cair para entrar na lista; **Saíram da lista** nos últimos 30 dias, com o

@@ -65,10 +65,17 @@ def cvm(ticker: str) -> dict:
 
 def documentos(ticker: str) -> tuple[list[dict], str | None]:
     """Fatos relevantes, comunicados e avisos entregues à CVM, do mais novo para o mais antigo."""
+    import resumos_cvm as rc
     d = _ler("cvm_documentos.json")
+    res = _ler("cvm_resumos.json").get("resumos") or {}
     itens = (d.get("acoes") or {}).get(ticker) or []
-    return ([{"data": x[0], "categoria": x[1], "tipo": x[2], "assunto": x[3], "link": x[4]} for x in itens],
-            d.get("ultimo"))
+    out = []
+    for x in itens:
+        p = rc.protocolo(x[4])
+        out.append({"data": x[0], "categoria": x[1], "tipo": x[2], "assunto": x[3],
+                    "link": rc.link_visualizar(x[4]),          # o link de download dá erro no iPhone
+                    "resumo": res.get(p) or ""})
+    return out, d.get("ultimo")
 
 
 def consenso(ticker: str) -> dict:

@@ -2464,7 +2464,7 @@ def _quadro_oficial(o, preco, qtd=None):
                    + (f', {d["atencao"]} pede{"m" if d["atencao"] > 1 else ""} leitura' if d["atencao"] else ""))
         lin.append(f'📄 <span class="ofs">CVM</span> <b>30 dias:</b> {resumo_}. '
                    f'<a href="{esc(top["link"])}" target="_blank" style="color:{cor}">{esc(top["tema"])}: '
-                   f'{esc((top["assunto"] or top["tipo"])[:70])}</a> ({_DM(top["data"])})')
+                   f'{esc((top["assunto"] or top["tipo"])[:70])}</a> ({_DM(top["data"])})' + _resumo_doc(top, 170))
     elif d:
         lin.append('📄 <span class="ofs">CVM</span> <b>30 dias:</b> nenhum comunicado relevante.')
     p_ = o.get("b3") or {}
@@ -2564,7 +2564,7 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
         h += (f'<div class="ofn"><span class="dt">{_DM(e["data"])}</span><span class="tx">'
               f'<a class="tk" href="{link_acao(e["ticker"])}" target="_self"><b>{esc(e["ticker"])} ›</b></a> '
               f'<span class="ofs">{e["fonte"]}</span> <span class="tm" style="color:{cor};background:{cor}1f">'
-              f'{esc(e["tema"])}</span><br>{txt}</span></div>')
+              f'{esc(e["tema"])}</span><br>{txt}{_resumo_doc(e)}</span></div>')
     st.markdown(PM_CSS + h, unsafe_allow_html=True)
     if not ev:
         st.caption(f"Nada que peça atenção nos últimos {dias} dias.")
@@ -2573,7 +2573,8 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
     ult_ = do.documentos(next(iter(ofi)))[1]
     st.caption("Documentos entregues à CVM (fatos relevantes, comunicados e avisos; os rotineiros ficam de fora), "
                "com a cor pelo assunto: vermelho costuma pesar no preço, laranja pede leitura, verde costuma ser bom. "
-               "Toque no título para abrir o documento na CVM."
+               "Toque no título para abrir o documento na CVM. O resumo é tirado do próprio texto do documento (as "
+               "primeiras frases em que a empresa diz o que está comunicando)."
                + (f" CVM até {_DM(ult_)}" if ult_ else "")
                + (f" · B3 de {_DM(do.atualizado('b3'))}." if do.atualizado("b3") else "."))
 
@@ -2812,6 +2813,18 @@ def _chip_tema(d):
             f'color:{c};background:{c}1f;margin-right:4px">{esc(d.get("tema", ""))}</span>')
 
 
+def _resumo_doc(d, n=None):
+    """Resumo do documento (tirado do próprio PDF pela atualização diária), logo abaixo do link."""
+    from html import escape as esc
+    r = (d.get("resumo") or "").strip()
+    if not r:
+        return ""
+    if n and len(r) > n:
+        r = r[:n].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return (f'<div style="font-size:.82rem;line-height:1.45;opacity:.85;margin:3px 0 2px;text-align:left">'
+            f'<b style="opacity:.75">Resumo:</b> {esc(r)}</div>')
+
+
 def _link_doc(d):
     from html import escape as esc
     return (f'{qd.ICONE_DOC.get(d["categoria"], "📄")} <a href="{esc(d["link"])}" target="_blank">'
@@ -2922,7 +2935,8 @@ def por_que_caiu(tk):
             if p["dividendo"]:
                 h += f'<div>💵 Data com/ex de dividendo: {_br(p["dividendo"], 1)}% do preço saiu da cotação</div>'
             for d in p["docs"]:
-                h += (f'<div>{_chip_tema(d)}{_link_doc(d)} <span class="cr">({d["data"][8:10]}/{d["data"][5:7]})</span></div>')
+                h += (f'<div>{_chip_tema(d)}{_link_doc(d)} <span class="cr">({d["data"][8:10]}/{d["data"][5:7]})</span>'
+                      f'{_resumo_doc(d)}</div>')
             if not p["docs"] and not p["dividendo"]:
                 h += ('<div class="cr">Nenhum documento na CVM perto deste dia' +
                       (": o mercado todo caiu junto." if pd.notna(p["ibov"]) and p["ibov"] <= -1.5 else
@@ -2942,7 +2956,7 @@ def por_que_caiu(tk):
         for tipo_, x in e["conferir"]:
             if tipo_ == "doc":
                 h += (f'<li>Leia {_link_doc(x)} <span class="cr">({x["data"][8:10]}/{x["data"][5:7]}, '
-                      f'{esc(x["tema"].lower())})</span></li>')
+                      f'{esc(x["tema"].lower())})</span>{_resumo_doc(x)}</li>')
             else:
                 h += f'<li>{esc(x)}</li>'
         st.markdown(h + '</ol>', unsafe_allow_html=True)
@@ -2958,7 +2972,8 @@ def por_que_caiu(tk):
             st.markdown('<ul class="qdl">' + "".join(
                 f'<li><span class="dt">{d["data"][8:10]}/{d["data"][5:7]}/{d["data"][:4]}</span>{_chip_tema(d)}<br>'
                 f'{_link_doc(d)}<br><span class="cr">{esc(d["categoria"])}'
-                + (f' · {esc(d["tipo"])}' if d["tipo"] and d["tipo"] != d["assunto"] else "") + '</span></li>'
+                + (f' · {esc(d["tipo"])}' if d["tipo"] and d["tipo"] != d["assunto"] else "") + '</span>'
+                + _resumo_doc(d) + '</li>'
                 for d in e["docs"]) + '</ul>', unsafe_allow_html=True)
             if len(e["todos_docs"]) > len(e["docs"]):
                 st.caption(f"Mostrando os {len(e['docs'])} mais importantes de {len(e['todos_docs'])}.")
@@ -2967,7 +2982,8 @@ def por_que_caiu(tk):
         _, ult_ = do.documentos(tk)
         st.caption("Fatos relevantes, comunicados, avisos aos acionistas e resultados entregues à CVM (dados abertos, "
                    "atualizados todo dia de madrugada" + (f"; documentos até {ult_[8:10]}/{ult_[5:7]}" if ult_ else "")
-                   + "). O assunto é identificado pelas palavras do título. Toque para abrir o documento original.")
+                   + "). O assunto é identificado pelas palavras do título. Toque para abrir o documento na CVM; o "
+                   "resumo é tirado do próprio texto do documento.")
     st.caption("A conta separa a queda em partes somadas: o Ibovespa, o quanto o setor caiu além dele e o quanto a "
                "empresa caiu além do setor. Lucros trimestrais dos balanços (ITR) entregues à CVM. Notícias da imprensa "
                "não entram: só o que a empresa informou oficialmente.")

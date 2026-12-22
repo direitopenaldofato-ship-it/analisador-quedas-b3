@@ -104,7 +104,8 @@ def novidades(resumos: dict[str, dict], hoje: date, dias: int = 15) -> list[dict
         for d in r["docs"]["itens"]:
             if d["data"] >= ini:
                 ev.append({"data": d["data"], "ticker": tk, "fonte": "CVM", "tema": d["tema"], "tom": d["tom"],
-                           "texto": d["assunto"] or d["tipo"], "link": d["link"], "categoria": d["categoria"]})
+                           "texto": d["assunto"] or d["tipo"], "link": d["link"], "categoria": d["categoria"],
+                           "resumo": d.get("resumo") or ""})
         u = (r["b3"] or {}).get("ultimo")
         if u and u["anuncio"] >= ini:
             ev.append({"data": u["anuncio"], "ticker": tk, "fonte": "B3", "tema": "Dividendos e JCP", "tom": "bom",

@@ -436,6 +436,21 @@ def main() -> None:
             _gravar("cvm_documentos.json", docs)
         else:
             print("CVM documentos: poucos dados, arquivo anterior mantido", file=sys.stderr)
+            try:
+                docs = json.loads((PASTA / "cvm_documentos.json").read_text(encoding="utf-8"))
+            except Exception:
+                docs = {}
+        try:                                               # resumo de cada documento recente (texto do PDF)
+            import queda as qd
+            import resumos_cvm as rc
+            arq = PASTA / "cvm_resumos.json"
+            cache = json.loads(arq.read_text(encoding="utf-8")).get("resumos", {}) if arq.exists() else {}
+            cache, novos = rc.atualizar(docs, cache, rotina=qd._rotina)
+            _gravar("cvm_resumos.json", {"atualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                         "resumos": cache})
+            print(f"CVM resumos: {novos} novos, {sum(1 for v in cache.values() if v)} com texto")
+        except Exception as e:
+            print("CVM resumos: não gerou", e, file=sys.stderr)
     if args.so_documentos:
         return
     if not (args.so_b3 or args.so_cvm):
