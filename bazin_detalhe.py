@@ -51,24 +51,45 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
     graham_txt = (f"Para Bazin, o cash-yield (dividendo ÷ preço) é o índice mais importante: qualquer aplicação "
                   f"precisa render pelo menos {_n(dy_min, 0)}% ao ano para ser investimento remunerativo. "
                   "Ação que não paga dividendo, nas palavras dele, é como se não existisse.")
+    corte2 = (hoje - timedelta(days=730)).isoformat()
+    ant12 = sum(v for dd, v in datas if corte2 <= dd < corte)
+    futuros = [i for i in itens_b3 if i[0] > hoje.isoformat()]
+    meses = []
+    for k in range(11, -1, -1):
+        m_ = (pd.Timestamp(hoje).to_period("M") - k)
+        meses.append({"mes": m_.strftime("%m/%y"),
+                      "valor": sum(v for dd, v in ult12 if dd[:7] == m_.strftime("%Y-%m"))})
     if ult12:
         leit = (f"Nos últimos 12 meses foram {len(ult12)} pagamentos, somando {_r(soma12)} por ação: "
                 f"{_pc(dy12, 1)} sobre o preço de {_r(preco)}.")
+        if ant12 > 0:
+            var = (soma12 / ant12 - 1) * 100
+            leit += (f" Nos 12 meses anteriores tinham sido {_r(ant12)} ({_pc(ant12 / preco * 100, 1)} sobre o preço "
+                     f"de hoje): os proventos {'subiram' if var >= 0 else 'caíram'} {_pc(abs(var), 0)}.")
         if tipos12:
             partes = [f"{t} {_r(v)}" for t, v in sorted(tipos12.items(), key=lambda x: -x[1])]
             leit += " Pela B3: " + ", ".join(partes) + "."
+            if "JCP" in tipos12:
+                leit += " Os JCP têm imposto retido na fonte: o valor que cai na conta é menor que o bruto."
+        if futuros:
+            fv = sum(float(i[1]) for i in futuros)
+            leit += (f" Já anunciados e ainda por vir: {_r(fv)} por ação "
+                     f"({_pc(fv / preco * 100, 1)} a mais sobre o preço de hoje).")
+        p_ok = soma12 / dy_min * 100
         falta = (None if est[0] else
-                 f"Com o dividendo atual, passaria com o preço em até {_r(soma12 / dy_min * 100)}, "
-                 f"{_pc((1 - soma12 / dy_min * 100 / preco) * 100, 0)} abaixo do atual; ou o dividendo de 12 meses "
-                 f"teria de subir para {_r(preco * dy_min / 100)}.")
+                 f"Dois caminhos: o preço cair até {_r(p_ok)} ({_pc((1 - p_ok / preco) * 100, 0)} abaixo do atual) "
+                 f"ou os proventos de 12 meses subirem para {_r(preco * dy_min / 100)} "
+                 f"({_pc((preco * dy_min / 100 / soma12 - 1) * 100, 0, True)}).")
         if est[0]:
             falta = f"O yield fica acima de {_n(dy_min, 0)}% enquanto o preço não passar de {_r(soma12 / dy_min * 100)}."
         med = _medidor(dy12, dy_min, True, _pc(dy12, 1), f"mín. {_n(dy_min, 0)}%")
         dest = _pc(dy12, 1)
     else:
         leit, falta, med, dest = "Nenhum provento nos últimos 12 meses.", None, None, "0%"
-    d.append(_item(1, "Cash-yield de 12 meses", est[0], dest, f"yield ≥ {_n(dy_min, 0)}% sobre o preço atual",
-                   graham_txt, leit, falta, med))
+    it1 = _item(1, "Cash-yield de 12 meses", est[0], dest, f"yield ≥ {_n(dy_min, 0)}% sobre o preço atual",
+                graham_txt, leit, falta, med)
+    it1["meses"] = meses if ult12 else None
+    d.append(it1)
 
     # 2. Três anos acima do mínimo
     txt2 = ("A qualificação exige que os três últimos dividendos anuais tenham rendido pelo menos o mínimo. "
@@ -78,19 +99,42 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
     for a_ in anos3:
         p = precos[precos.index.year == a_] if precos is not None and len(precos) else pd.Series(dtype=float)
         precos_ano[a_] = float(p.mean()) if len(p) else np.nan
+    tab2 = []
     for a_, y, dv in zip(anos3, ys3, divs3):
-        pm = precos_ano.get(a_, np.nan)
-        linhas.append(f"{a_}: {_r(dv)} sobre preço médio de {_r(pm)} = {_pc(y, 1)}" if _ok(y) and _ok(pm)
-                      else f"{a_}: {_r(dv)} (sem preço do ano)")
-    abaixo = [str(a_) for a_, y in zip(anos3, ys3) if not (_ok(y) and y >= dy_min)]
+        tab2.append([str(a_), _r(dv), _r(precos_ano.get(a_, np.nan)) if _ok(precos_ano.get(a_, np.nan)) else "—",
+                     _pc(y, 1) if _ok(y) else "—", bool(_ok(y) and y >= dy_min)])
+    # o ano corrente, até agora
+    a_atual = hoje.year
+    if a_atual not in anos3:
+        p_at = precos[precos.index.year == a_atual] if precos is not None and len(precos) else pd.Series(dtype=float)
+        dv_at = sum(v for dd, v in datas if dd[:4] == str(a_atual) and dd <= hoje.isoformat())
+        y_at = dv_at / float(p_at.mean()) * 100 if len(p_at) and dv_at > 0 else np.nan
+        if dv_at > 0:
+            tab2.append([f"{a_atual} até agora", _r(dv_at), _r(float(p_at.mean())) if len(p_at) else "—",
+                         _pc(y_at, 1) if _ok(y_at) else "—", None])
+    else:
+        y_at = np.nan
+    abaixo = [a_ for a_, y in zip(anos3, ys3) if not (_ok(y) and y >= dy_min)]
     validos = [y for y in ys3 if _ok(y)]
-    leit = "; ".join(linhas) + "."
-    falta = None if est[1] else (f"Ficou abaixo de {_n(dy_min, 0)}% em {', '.join(abaixo)}. Só se qualifica depois de "
-                                 f"três anos seguidos acima do mínimo.")
+    n_ok3 = sum(1 for y in ys3 if _ok(y) and y >= dy_min)
+    leit = (f"Rendeu {_n(dy_min, 0)}% ou mais em {n_ok3} dos 3 anos. O yield de cada ano é o dividendo pago no ano "
+            "sobre o preço médio do ano.")
+    if abaixo:
+        ult_ab = max(abaixo)
+        limpo = ult_ab + 3
+        falta = (f"Ficou abaixo de {_n(dy_min, 0)}% em {', '.join(map(str, abaixo))}. A janela de 3 anos só fica limpa "
+                 f"em {limpo}, se {', '.join(str(a) for a in range(ult_ab + 1, limpo))} e {limpo} renderem "
+                 f"{_n(dy_min, 0)}% ou mais.")
+        if _ok(y_at) and a_atual == ult_ab + 1:
+            falta += (f" {a_atual} vai {'bem' if y_at >= dy_min else 'abaixo'} até agora ({_pc(y_at, 1)})"
+                      + ("." if y_at >= dy_min else ": por esse ritmo, a espera aumenta mais um ano."))
+    else:
+        falta = None
     med = _medidor(min(validos), dy_min, True, f"pior ano {_pc(min(validos), 1)}", f"mín. {_n(dy_min, 0)}%") if validos else None
     d.append(_item(2, f"3 últimos anos ≥ {_n(dy_min, 0)}%", est[1],
-                   f"{sum(1 for y in ys3 if _ok(y) and y >= dy_min)} de 3 anos", f"{anos3[0]} a {anos3[-1]}, todos ≥ {_n(dy_min, 0)}%",
+                   f"{n_ok3} de 3 anos", f"{anos3[0]} a {anos3[-1]}, todos ≥ {_n(dy_min, 0)}%",
                    txt2, leit, falta, med, "yield"))
+    d[-1]["tabela"] = {"cab": ["Ano", "Dividendo", "Preço médio", "Yield"], "linhas": tab2}
 
     # 3. Regularidade
     txt3 = ("Dividendos pagos com regularidade, todo ano. Interrupções mostram lucro instável ou uma empresa que "
@@ -109,10 +153,14 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
             leit += f" O dividendo anual foi de {_r(divs3[0])} em {anos3[0]} para {_r(divs3[-1])} em {anos3[-1]} ({_pc(var, 0, True)})."
     sem = [str(a_) for a_, x in zip(anos3, divs3) if x <= 0]
     falta = None if est[2] else f"Não pagou em {', '.join(sem)}."
+    anos_hist = sorted(div_ano)
+    faixa3 = {"anos": ult10, "pagos": set(pagou10), "primeiro": min(anos_hist) if anos_hist else ult10[0],
+              "rotulo": "últimos 10 anos"} if anos_hist else None
     d.append(_item(3, "Dividendos regulares", est[2], f"{len(pagou10)} de 10 anos", "dividendo em cada um dos 3 últimos anos",
                    txt3, leit, falta, _medidor(sum(1 for x in divs3 if x > 0), 3, True,
                                                f"{sum(1 for x in divs3 if x > 0)} anos", "meta 3", cheio=True),
                    "dividendos"))
+    d[-1]["faixa"] = faixa3
 
     # 4. Preço teto
     txt4 = (f"O preço justo é de no máximo {_n(fator, 2)} vezes o dividendo anual (o que dá {_n(dy_min, 0)}% de "
@@ -125,6 +173,12 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
         falta = (f"Margem de {_pc((teto / preco - 1) * 100, 0, True)} até o teto." if est[3] else
                  f"Precisaria cair {_pc((1 - teto / preco) * 100, 0)}, até {_r(teto)}"
                  + (" (já está na faixa aceitável de 5% a 6%)." if _ok(teto20) and preco <= teto20 else "."))
+        if len(divs3) == 3 and soma12 > 0 and abs(soma12 / divs3[-1] - 1) > 0.15:
+            novo_m = (divs3[1] + divs3[2] + soma12) / 3
+            leit += (f" Para onde vai: se o próximo ano pagar o mesmo que os últimos 12 meses ({_r(soma12)}), a "
+                     f"média de 3 anos {'sobe' if novo_m > div_medio else 'cai'} para {_r(novo_m)} e o teto para "
+                     f"{_r(novo_m * fator)}"
+                     + (f", {'abaixo' if novo_m * fator < preco else 'acima'} do preço de hoje." ))
         med = _medidor(preco, teto, False, _r(preco), f"teto {_r(teto)}")
         dest = f"teto {_r(teto)}"
     else:
@@ -177,6 +231,19 @@ def detalhar(f: dict, bv: dict, preco: float, precos: pd.Series, setor: str, dy_
                          ": sobra pouco para reinvestir." if payout > 80 else "."))
     elif lpa is not None and lpa <= 0:
         partes.append("Prejuízo nos últimos 12 meses.")
+    try:
+        import queda as _qd
+        lr = _qd.lucro_recente(f)
+    except Exception:
+        lr = {}
+    if lr.get("3m") is not None and lr.get("3m_ant"):
+        q, q0 = lr["3m"], lr["3m_ant"]
+        if q <= 0:
+            partes.append(f"Prejuízo no {lr['nome']}: Bazin venderia se isso ameaçar os dividendos.")
+        elif q0 > 0:
+            v_ = (q / q0 - 1) * 100
+            partes.append(f"Lucro do {lr['nome']}: {_bi(q)}, {_pc(abs(v_), 0)} {'acima' if v_ >= 0 else 'abaixo'} do "
+                          f"{lr['nome_ant']}" + (": queda forte, o dividendo pode vir menor." if v_ <= -20 else "."))
     leit = " ".join(partes) or "Sem dados de lucro."
     falta = None if est[5] is not False else "Precisaria voltar a dar lucro para o dividendo ser confiável."
     med = _medidor(payout, 100, False, f"payout {_pc(payout, 0)}", "máx. 100%") if _ok(payout) else None

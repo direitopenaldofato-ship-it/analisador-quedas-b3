@@ -115,6 +115,10 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Carteira em cotas iguais com a **renda mês a mês** e simulador da **bola de neve** (reinvestir os dividendos).
 - Selo **Graham + Bazin** para quem passa nos dois testes; a lista do Sr. Mercado deprimido mostra os dois primeiro.
 - Na análise individual: checklist de Bazin, yield ano a ano e linha do preço teto no gráfico.
+  Os cartões dos critérios mostram os proventos mês a mês dos últimos 12 meses (com a comparação com os 12
+  anteriores, o imposto dos JCP e o que já foi anunciado), a tabela ano a ano dividendo ÷ preço médio (com o ano
+  corrente até agora e quando a janela de 3 anos fica limpa), os 10 últimos anos em casas, para onde vai o preço
+  teto se o dividendo atual se repetir e o lucro do último trimestre.
 
 ## Análise de quedas
 - **Ranking de quedas**: dia, 5 dias, 1/3/6/12 meses, distância da máxima de 52 semanas e uma

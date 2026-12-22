@@ -118,6 +118,12 @@ margin:0 0 10px}.gok{border-left-color:#1f8a4c}.gno{border-left-color:#c23b3b}
 opacity:.7}.gms{display:flex;justify-content:space-between;font-size:.78rem;margin-top:3px;opacity:.9}
 .gd summary{cursor:pointer;font-size:.88rem;margin-top:6px;opacity:.85}
 .gna.gdu{border-left-color:#d07a00}
+.gmb{display:flex;align-items:flex-end;gap:3px;height:42px;margin:8px 0 2px;border-bottom:1px solid rgba(128,128,128,.3)}
+.gmb div{flex:1;height:100%;display:flex;align-items:flex-end}.gmb i{display:block;width:100%;border-radius:3px 3px 0 0}
+.gtb{width:100%;border-collapse:collapse;font-size:.84rem;margin:8px 0 2px}
+.gtb td,.gtb th{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:4px 3px;text-align:right;white-space:nowrap}
+.gtb td:first-child,.gtb th:first-child{text-align:left;white-space:normal}.gtb th{font-size:.7rem;opacity:.7;font-weight:600}
+.gtb tr.gpa td{opacity:.75;font-style:italic}
 .gfx{display:flex;gap:2px;margin:8px 0 2px}.gfx i{flex:1;height:16px;border-radius:3px}
 .gfl{display:flex;justify-content:space-between;font-size:.72rem;opacity:.75}
 .gfk{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.72rem;opacity:.8;margin-top:3px}
@@ -491,15 +497,34 @@ def _cartao_criterio(it, numerado=True, livro="📖 O que Graham diz") -> str:
                 c_, t_ = "#c23b3b", "não pagou"
             casas += f'<i title="{a_}: {t_}" style="background:{c_}"></i>'
         h += (f'<div class="gfx">{casas}</div><div class="gfl"><span>{fx["anos"][0]}</span>'
-              f'<span>os 20 anos que Graham pede</span><span>{fx["anos"][-1]}</span></div>'
+              f'<span>{e(fx.get("rotulo", "os 20 anos que Graham pede"))}</span><span>{fx["anos"][-1]}</span></div>'
               '<div class="gfk"><span><i style="background:#1f8a4c"></i>pagou</span>'
               '<span><i style="background:#c23b3b"></i>não pagou</span>'
               + ('<span><i style="background:rgba(128,128,128,.3)"></i>antes do histórico das fontes</span>'
                  if fx["anos"][0] < fx["primeiro"] else "") + '</div>')
-    h += f'<p class="gp"><b>Nesta empresa:</b> {e(it["leitura"])}</p>'
+    ms = it.get("meses")
+    if ms:
+        mx_ = max(m_["valor"] for m_ in ms) or 1
+        h += '<div class="gmb">' + "".join(
+            f'<div title="{m_["mes"]}: R$ {_br(m_["valor"])}"><i style="height:{max(m_["valor"] / mx_ * 100, 3 if m_["valor"] else 0):.0f}%;'
+            f'background:{"#1f8a4c" if m_["valor"] else "transparent"}"></i></div>' for m_ in ms) + '</div>'
+        h += (f'<div class="gfl"><span>{ms[0]["mes"]}</span><span>proventos por mês, últimos 12 meses</span>'
+              f'<span>{ms[-1]["mes"]}</span></div>')
+    tb = it.get("tabela")
+    if tb:
+        h += '<table class="gtb"><tr>' + "".join(f"<th>{e(c_)}</th>" for c_ in tb["cab"]) + "</tr>"
+        for ln in tb["linhas"]:
+            ok_ = ln[4]
+            cor_ = "#1f8a4c" if ok_ else "#c23b3b" if ok_ is False else "inherit"
+            cls_ = ' class="gpa"' if ok_ is None else ""
+            h += (f'<tr{cls_}><td>{e(ln[0])}</td><td>{e(ln[1])}</td>'
+                  f'<td>{e(ln[2])}</td><td style="color:{cor_};font-weight:700">{e(ln[3])}'
+                  f'{" ✅" if ok_ else " ❌" if ok_ is False else ""}</td></tr>')
+        h += '</table>'
+    h += f'<p class="gp"><b>Nesta empresa:</b> {e(it["leitura"]).replace("R$ ", "R$&nbsp;")}</p>'
     if it.get("falta"):
         rot_ = "🔎 Para confirmar" if duvida else "🎯 Para passar" if st_ is False else "🎯 Limite"
-        h += f'<p class="gp"><b>{rot_}:</b> {e(it["falta"])}</p>'
+        h += f'<p class="gp"><b>{rot_}:</b> {e(it["falta"]).replace("R$ ", "R$&nbsp;")}</p>'
     h += f'<details class="gd"><summary>{livro}</summary><p class="gp">{e(it["graham"])}</p></details></div>'
     return h
 
