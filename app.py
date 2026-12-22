@@ -2705,6 +2705,105 @@ def pontos_fortes_atencao(tk):
                "pela mediana das ações do mesmo grupo no app.")
 
 
+RV_CSS = """<style>
+.rvx{text-align:left}
+.rvx .rv-hd{font-weight:700;margin:14px 0 2px;font-size:.95rem}.rvx .rv-hd:first-child{margin-top:0}
+.rvx .rv-sb{font-size:.8rem;opacity:.7;margin-bottom:6px}
+.rvx .rv-lad{position:relative;padding-left:16px;border-left:3px solid rgba(128,128,128,.25);margin-left:6px}
+.rvx .rv-lv{position:relative;padding:5px 0 5px 4px;font-size:.86rem}
+.rvx .rv-lv:before{content:"";position:absolute;left:-23px;top:10px;width:11px;height:11px;border-radius:50%;
+background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px var(--c)}
+.rvx .rv-lv .rv-pr{font-weight:700}.rvx .rv-lv .rv-ds{float:right;font-size:.78rem;opacity:.75}
+.rvx .rv-lv .rv-sn{display:block;font-size:.78rem;opacity:.72}
+.rvx .rv-lv.rv-hj{background:rgba(59,111,214,.1);border-radius:8px;padding:6px 8px;margin:3px 0}
+.rvx .rv-lv.rv-hj:before{left:-27px;width:15px;height:15px;top:9px}
+.rvx .rv-kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0}
+.rvx .rv-kp div{background:rgba(128,128,128,.09);border-radius:10px;padding:6px 8px;font-size:.74rem}
+.rvx .rv-kp b{display:block;font-size:1rem}
+.rvx .rv-sg{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem}
+.rvx .rv-sg:last-child{border-bottom:none}.rvx .rv-sg .rv-st{font-size:.76rem;opacity:.75;display:block}
+.rvx table{width:100%;border-collapse:collapse;font-size:.84rem}
+.rvx td,.rvx th{padding:5px 4px;border-bottom:1px solid rgba(128,128,128,.15);text-align:right}
+.rvx td:first-child,.rvx th:first-child{text-align:left}.rvx th{font-size:.72rem;opacity:.7;font-weight:600}
+</style>"""
+
+
+def quando_reavaliar(tk, pr):
+    from html import escape as esc
+    l_ = tab.set_index("Ticker").loc[tk]
+    e_ = _queda(tk) or {}
+    rv = pc.reavaliar(l_, aval[tk], avb[tk], qd.lucro_recente(fund.get(tk, {})), e_.get("negativos", []), dy_min)
+    cor = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b", "neutro": "#8a8f98"}
+    h = RV_CSS + '<div class="rvx">'
+
+    # escada de preços
+    if rv["escada"]:
+        h += ('<div class="rv-hd">🎯 Os preços que mudam a decisão</div>'
+              '<div class="rv-sb">Do mais alto para o mais baixo; a faixa azul é o preço de hoje.</div><div class="rv-lad">')
+        hoje_ok = False
+        for n_ in rv["escada"] + [None]:
+            if not hoje_ok and (n_ is None or n_["preco"] < rv["preco"]):
+                h += (f'<div class="rv-lv rv-hj" style="--c:#3b6fd6"><span class="rv-pr">R$ {_br(rv["preco"])}</span> · '
+                      f'<b>Hoje</b></div>')
+                hoje_ok = True
+            if n_ is None:
+                break
+            d_ = n_["dist"]
+            h += (f'<div class="rv-lv" style="--c:{cor[n_["tom"]]}"><span class="rv-pr">R$ {_br(n_["preco"])}</span> · '
+                  f'{esc(n_["nome"])}<span class="rv-ds">{_br(abs(d_), 0)}% {"acima" if d_ >= 0 else "abaixo"}</span>'
+                  f'<span class="rv-sn">{esc(n_["sentido"])}</span></div>')
+        h += '</div>'
+
+    # dividendos
+    dv = rv["div"]
+    if dv:
+        h += ('<div class="rv-hd">💵 O dividendo que mantém a ação na carteira</div>'
+              f'<div class="rv-sb">Bazin vende se o yield ficar abaixo de {rv["dy_min"]:g}% por dois anos seguidos.</div>'
+              '<div class="rv-kp">'
+              f'<div>Mínimo por ano<b>R$ {_br(dv["piso"])}</b>{_br(rv["dy_min"], 0)}% do preço de hoje</div>'
+              f'<div>Média de 3 anos<b style="color:{"#1f8a4c" if dv["folga"] >= 0 else "#c23b3b"}">R$ {_br(dv["medio"])}'
+              f'</b>{"folga de" if dv["folga"] >= 0 else "falta"} {_br(abs(dv["folga"]), 0)}%</div>'
+              f'<div>Anos seguidos abaixo<b style="color:{"#c23b3b" if dv["abaixo"] >= 2 else "#d07a00" if dv["abaixo"] else "#1f8a4c"}">'
+              f'{dv["abaixo"]} de 2</b>{"vender" if dv["abaixo"] >= 2 else "atenção" if dv["abaixo"] else "tranquilo"}</div>'
+              '</div>')
+
+    # sinais de alerta
+    if rv["sinais"]:
+        n_at = sum(1 for _, v_, _ in rv["sinais"] if v_)
+        h += (f'<div class="rv-hd">🚨 Sinais de alerta <span style="font-weight:400">· {n_at} de {len(rv["sinais"])} '
+              f'acontecendo</span></div><div class="rv-sb">O que faria os livros mudarem de ideia, e como está hoje.</div>')
+        for t_, v_, s_ in rv["sinais"]:
+            h += (f'<div class="rv-sg"><span>{"🔴" if v_ else "🟢"}</span><span>{esc(t_)}'
+                  f'<span class="rv-st">Hoje: {esc(s_)}</span></span></div>')
+
+    # datas
+    h += '<div class="rv-hd">📅 Quando olhar de novo</div>'
+    for d_ in rv["datas"]:
+        h += (f'<div class="rv-sg"><span>🗓️</span><span><b>{esc(d_["o_que"])}</b>: {esc(d_["txt"])}'
+              f'<span class="rv-st">{esc(d_["por_que"])}</span></span></div>')
+
+    # e se cair mais?
+    if any(s_["yield"] is not None or s_["desconto"] is not None for s_ in rv["sim"]):
+        h += ('<div class="rv-hd">📉 E se cair mais?</div><div class="rv-sb">O que uma queda maior faria com a renda e o '
+              'desconto. Para os livros, queda com a empresa sólida é chance de comprar mais barato.</div>'
+              '<table><tr><th>Cenário</th><th>Preço</th><th>Yield</th><th>Desconto Graham</th></tr>')
+        for s_ in rv["sim"]:
+            cen = "Hoje" if s_["queda"] == 0 else f"−{abs(s_['queda'])}%"
+            yv = f'{_br(s_["yield"], 1)}%' if s_["yield"] is not None else "—"
+            dc = s_["desconto"]
+            dtx = "—" if dc is None else (f'{_br(dc, 0)}%' if dc >= 0 else f'sem ({_br(-dc, 0)}% acima)')
+            h += (f'<tr style="{"font-weight:700" if s_["queda"] == 0 else ""}"><td>{cen}'
+                  f'{" ✅" if s_["compra"] else ""}</td><td>R$ {_br(s_["preco"])}</td>'
+                  f'<td style="color:{"#1f8a4c" if s_["yield"] and s_["yield"] >= dy_min else "inherit"}">{yv}</td>'
+                  f'<td>{dtx}</td></tr>')
+        h += '</table>'
+    h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("✅ na tabela = dentro do preço de compra dos livros. Prazos de entrega à CVM: resultados trimestrais "
+               "até 45 dias após o fim do trimestre e o balanço anual até 3 meses após o fim do ano. Yield = "
+               "dividendo médio dos 3 últimos anos sobre o preço.")
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2728,9 +2827,7 @@ def analise_individual(tk: str, k: str = ""):
     with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção", expanded=True):
         pontos_fortes_atencao(tk)
     with st.expander("🔔 Quando reavaliar"):
-        st.markdown("\n".join(f"- {x}" for x in pr["gatilhos"]))
-        if pr["simulacao"]:
-            st.markdown(pr["simulacao"])
+        quando_reavaliar(tk, pr)
     st.caption("Parecer automático a partir dos critérios dos livros e dos dados da CVM, da B3 e do Yahoo. "
                "Não é recomendação: confira os balanços e as notícias da empresa.")
     st.divider()

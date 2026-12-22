@@ -480,3 +480,113 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
 
 def _maiusc(t: str) -> str:
     return t[:1].upper() + t[1:] if t else t
+
+
+_PRAZO = {"03": ("2T", "08-14", 0), "06": ("3T", "11-14", 0), "09": ("4T", "03-31", 1),
+          "12": ("1T", "05-15", 1)}
+
+
+def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_min: float, hoje=None) -> dict:
+    """O que acompanhar: preços que mudam a decisão, dividendo mínimo, próximos balanços, sinais de alerta e
+    simulação de quedas maiores."""
+    preco = float(l["Preço (R$)"])
+    hoje = pd.Timestamp(hoje or pd.Timestamp.today()).normalize()
+    ap_g, ap_b = bool(l["Aprovada Graham"]), bool(l["Bazin aprovada"])
+    ng, teto = l["Nº de Graham (R$)"], bv.get("Preço teto Bazin (R$)")
+    teto20, div_m = bv.get("Teto 20x (R$)"), bv.get("Dividendo médio 3a (R$)")
+    mx, mn = l.get("Máx. 52s (R$)"), l.get("Mín. 52s (R$)")
+
+    # ---- Escada de preços ----
+    lim = [v for ok_, v in ((ap_g, ng), (ap_b, teto)) if ok_ and _ok(v)]
+    niveis = []
+    if lim:
+        niveis.append((min(lim), "Comprar até", "bom", "abaixo daqui, os livros que aprovam a empresa veem promoção"))
+    if _ok(ng) and ng > 0:
+        niveis.append((float(ng), "Nº de Graham", "atencao", "acima, Graham não vê mais margem de segurança"))
+    if _ok(teto) and teto > 0:
+        niveis.append((float(teto), "Preço teto de Bazin", "atencao", f"acima, o dividendo médio rende menos de {dy_min:g}%"))
+    if _ok(teto20) and teto20 > 0:
+        niveis.append((float(teto20), "Limite tolerado por Bazin", "ruim", "acima, o yield fica abaixo de 5%: caro demais"))
+    if _ok(mx):
+        niveis.append((float(mx), "Máxima de 52 semanas", "neutro", "onde o Sr. Mercado estava eufórico"))
+    if _ok(mn):
+        niveis.append((float(mn), "Mínima de 52 semanas", "neutro", "onde o Sr. Mercado estava mais deprimido"))
+    vistos, esc = set(), []
+    for v, n, t, s in sorted(niveis, key=lambda x: -x[0]):
+        k = round(v, 2)
+        if k in vistos:                    # mesmo preço: junta os nomes
+            esc[-1] = (esc[-1][0], esc[-1][1] + " = " + n, esc[-1][2], esc[-1][3])
+            continue
+        vistos.add(k)
+        esc.append((v, n, t, s))
+    escada = [{"preco": v, "nome": n, "tom": t, "sentido": s, "dist": (v / preco - 1) * 100} for v, n, t, s in esc]
+
+    # ---- Dividendo mínimo (regra de venda de Bazin) ----
+    div = None
+    if _ok(div_m) and div_m > 0:
+        piso = preco * dy_min / 100
+        ys, anos = bv.get("_ys") or [], bv.get("_anos") or []
+        abaixo = 0
+        for y in reversed(ys):
+            if _ok(y) and y < dy_min:
+                abaixo += 1
+            else:
+                break
+        div = {"piso": piso, "medio": div_m, "folga": (div_m / piso - 1) * 100, "abaixo": abaixo,
+               "dy12": bv.get("DY 12m %"), "ult_ano": anos[-1] if anos else None}
+
+    # ---- Próximos balanços (prazos da CVM: ITR em 45 dias, anual em 3 meses) ----
+    datas = []
+    if lr.get("fim"):
+        fim = lr["fim"]
+        nome, md, soma = _PRAZO.get(fim[5:7], ("próximo trimestre", None, 0))
+        if md:
+            ano = int(fim[:4]) + soma
+            prazo = pd.Timestamp(f"{ano}-{md}")
+            o_que = (f"Resultado do 4T{fim[2:4]} e balanço anual de {fim[:4]}" if nome == "4T"
+                     else f"Resultado do {nome}{str(ano)[2:]}")
+            datas.append({"o_que": o_que, "prazo": prazo,
+                          "txt": ("até " + prazo.strftime("%d/%m/%Y")) if prazo >= hoje else "deve sair a qualquer momento",
+                          "por_que": "confira se o lucro confirma ou desmente o último trimestre"})
+    datas.append({"o_que": "Revisão da carteira", "prazo": None, "txt": "uma vez por ano",
+                  "por_que": "Graham pedia revisões periódicas, sem mexer a cada oscilação de preço"})
+
+    # ---- Sinais de alerta: como estão hoje ----
+    sinais = []
+    if lr.get("3m") is not None and lr.get("3m_ant"):
+        q, q0 = lr["3m"], lr["3m_ant"]
+        ruim = q <= 0 or (q0 > 0 and q < q0 * 0.8)
+        sinais.append(("Lucro do trimestre cair mais de 20% ou virar prejuízo", ruim,
+                       f"{lr['nome']}: " + ("prejuízo" if q <= 0 else
+                                            f"{'+' if q >= q0 else '−'}{abs(q / q0 - 1) * 100:.0f}% contra o {lr['nome_ant']}")))
+    if div:
+        sinais.append((f"Dividend yield abaixo de {dy_min:g}% por 2 anos seguidos", div["abaixo"] >= 2,
+                       "acontecendo: Bazin venderia" if div["abaixo"] >= 2 else
+                       (f"1 ano abaixo ({div['ult_ano']}), e os últimos 12 meses renderam só "
+                        f"{_p(div['dy12'])}: o próximo ano deve decidir" if _ok(div["dy12"]) and div["dy12"] < dy_min
+                        else "1 ano abaixo: o próximo decide") if div["abaixo"] == 1 else "nenhum ano recente abaixo"))
+    divs = bv.get("_divs") or []
+    if len(divs) >= 2 and divs[-2] > 0:
+        var = (divs[-1] / divs[-2] - 1) * 100
+        sinais.append(("Dividendo por ação cair mais de 20% no ano", var <= -20,
+                       f"{bv['_anos'][-1]}: {'+' if var >= 0 else '−'}{abs(var):.0f}% contra o ano anterior"))
+    for n, v, t in bv.get("_bazin") or []:
+        if n.startswith("Endiv") and v is not None:
+            sinais.append(("Dívida passar do patrimônio", v is False, t.replace(".", ",")))
+    sinais.append(("Notícia negativa oficial (fato relevante, processo, oferta de ações)", bool(negativos),
+                   (f"{negativos[0]['tema']} em {negativos[0]['data'][8:10]}/{negativos[0]['data'][5:7]}"
+                    if negativos else "nada no período recente")))
+    v_ = [v for n, v, t in av["_defensivo"] if n.startswith("3.")]
+    if v_ and v_[0] is not None:
+        sinais.append(("Prejuízo em algum ano", v_[0] is False, "houve prejuízo" if v_[0] is False else "nenhum ano com prejuízo"))
+
+    # ---- E se cair mais? ----
+    sim = []
+    for q in (0, -10, -20, -30):
+        p = preco * (1 + q / 100)
+        sim.append({"queda": q, "preco": p,
+                    "yield": div_m / p * 100 if _ok(div_m) and div_m > 0 else None,
+                    "desconto": (1 - p / ng) * 100 if _ok(ng) and ng > 0 else None,
+                    "compra": bool(lim) and p <= min(lim)})
+    return {"escada": escada, "preco": preco, "div": div, "datas": datas, "sinais": sinais, "sim": sim,
+            "dy_min": dy_min}

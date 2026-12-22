@@ -63,6 +63,9 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - **Pontos fortes e de atenção** por tema (lucro, solidez, dividendos, preço, mercado e notícias), cada um com o
   porquê e o peso para os livros (●●●), lucro do último trimestre, rentabilidade, P/L contra o setor e notícia
   negativa na CVM; no topo, o saldo entre forças e riscos, a maior força e o maior risco.
+- **Quando reavaliar**: escada com os preços que mudam a decisão (comprar até, nº de Graham, preço teto, limite
+  de Bazin, máxima e mínima de 52 semanas) e onde está o preço de hoje; o dividendo mínimo para manter a ação; os
+  sinais de alerta e como estão hoje; a data-limite do próximo balanço na CVM; e a tabela "E se cair mais?".
 - **O que Bazin diria**: veredito do livro, dividend yield de cada ano em barras com a marca de 6%, conta do preço
   teto, critérios com placar, quanto R$ 10.000 renderiam, quando ele venderia e a lição para o caso.
 
