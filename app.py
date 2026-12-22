@@ -8,6 +8,7 @@ import ranking as rk
 import setores as se
 import licoes as lv
 import ficha as fi
+import promocao as pm
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -26,7 +27,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -1653,6 +1654,194 @@ def aba_analise_individual():
     analise_individual(tk)
 
 
+# ---------------- Ações em promoção ----------------
+PM_CSS = """<style>
+.rg{position:relative;height:26px;margin:10px 4px 2px}
+.rg .tr{position:absolute;top:10px;left:0;right:0;height:6px;border-radius:3px;background:rgba(128,128,128,.18)}
+.rg .ok{position:absolute;top:10px;left:0;height:6px;border-radius:3px;background:rgba(31,138,76,.45)}
+.rg .lm{position:absolute;top:4px;width:2px;height:18px;background:#1f8a4c}
+.rg .mx{position:absolute;top:7px;width:2px;height:12px;background:#8a8f98}
+.rg .pt{position:absolute;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#3b6fd6;
+border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6}
+.rgl{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.74rem;opacity:.8;margin:0 2px 6px}
+.rgl i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.pmnt{margin-left:auto;border-radius:10px;padding:2px 9px;color:#fff;font-weight:800;font-size:1.05rem;line-height:1.1;
+text-align:center}.pmnt span{display:block;font-size:.6rem;font-weight:600;opacity:.9}
+.mira{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.88rem}
+.mira .tkc{width:78px;flex:none}.mira .bb{flex:1;height:8px;border-radius:4px;background:rgba(128,128,128,.15);
+position:relative}.mira .bb span{position:absolute;left:0;top:0;height:8px;border-radius:4px;background:#b7791f}
+.mira .q{width:92px;text-align:right;flex:none}
+.sl.nova{background:#7c3aed}.sl.um{background:#59b36b}.sl.promo{background:#d07a00}
+</style>"""
+
+
+def _cartao_promo(pos, r, novas_):
+    from html import escape as esc
+    tk = r["Ticker"]
+    nome_ = nome_empresa(tk)
+    selo = (f'<span class="sl">{esc(r["Selo"])}</span>' if r["Selo"] == "Graham + Bazin"
+            else f'<span class="sl um">{esc(r["Selo"])}</span>')
+    if r["Em promoção"]:
+        selo += '<span class="sl promo">Promoção</span>'
+    if tk in novas_:
+        selo += '<span class="sl nova">Nova</span>'
+    n = r.get("Nota", np.nan)
+    nt = (f'<span class="pmnt" style="background:{_cor_nota(n)}">{n:.0f}<span>nota</span></span>'
+          if pd.notna(n) else "")
+    h = (f'<div class="sm"><div class="smh"><span style="opacity:.55;font-weight:700">#{pos}</span>'
+         f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>{nt}</div>'
+         f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(r["Setor"])}</div>'
+         f'<div style="display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px">{selo}</div>')
+    rg = pm.regua(r["Preço (R$)"], r["Comprar até (R$)"], r["Mín. 52s (R$)"], r["Máx. 52s (R$)"])
+    h += ('<div class="rg"><div class="tr"></div>'
+          + (f'<div class="ok" style="width:{rg["ate"]:.1f}%"></div><div class="lm" style="left:{rg["ate"]:.1f}%"></div>'
+             if pd.notna(rg["ate"]) else "")
+          + (f'<div class="mx" style="left:{rg["max"]:.1f}%"></div>' if pd.notna(rg["max"]) else "")
+          + f'<div class="pt" style="left:{rg["preco"]:.1f}%"></div></div>'
+          f'<div class="rgl"><span><i style="background:#3b6fd6"></i>hoje R$ {_br(r["Preço (R$)"])}</span>'
+          f'<span><i style="background:#1f8a4c;border-radius:1px"></i>comprar até R$ {_br(r["Comprar até (R$)"])}</span>'
+          f'<span><i style="background:#8a8f98;border-radius:1px"></i>máx. 52s R$ {_br(r["Máx. 52s (R$)"])}</span></div>')
+    cel = [("Folga", _pct(r["Folga %"], 0)),
+           ("Yield 3a", f'{_br(r["DY médio 3a %"], 1)}%' if pd.notna(r["DY médio 3a %"]) else "—"),
+           ("P/L", _br(r["P/L"], 1) if pd.notna(r["P/L"]) and r["P/L"] > 0 else "—"),
+           ("Da máxima", _pct(r["Da máx. 52s %"], 0))]
+    h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
+                                      for a_, b_ in cel) + '</div>'
+    h += '<ul class="mt" style="margin:6px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.88">' + "".join(
+        f"<li>{esc(x)}</li>" for x in r["Motivos"]) + '</ul>'
+    try:
+        pr_ = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
+        at_ = pr_.get("atencao") or []
+    except Exception:
+        at_ = []
+    if at_:
+        h += ('<details><summary>⚠️ Pontos de atenção</summary><ul style="margin:6px 0 0;padding-left:1.1rem;'
+              'font-size:.86rem">' + "".join(f"<li>{esc(x)}</li>" for x in at_[:4]) + '</ul></details>')
+    h += f'<div style="margin-top:6px;font-size:.88rem"><a class="tk" href="{link_acao(tk)}" target="_self">Abrir análise completa ›</a></div>'
+    return h + '</div>'
+
+
+def acoes_em_promocao():
+    from html import escape as esc
+    ind0 = pl.indicadas(tab)
+    _, hist_al = carregar_alertas()
+    novas_ = pm.novas(hist_al)
+    escopo = "dos 5 setores do BESST" if so_besst else "do universo escolhido no menu"
+    st.markdown(
+        f"Ações {escopo} que **O Investidor Inteligente** e **Faça Fortuna com Ações** indicam comprar hoje. "
+        "Cada uma passa nos critérios de pelo menos um dos livros **e** ainda está abaixo do preço máximo de "
+        "compra: o número de Graham, o preço teto de Bazin ou o menor dos dois quando ambos aprovam.")
+    if ind0.empty:
+        st.info("Nenhuma ação passa hoje. Graham e Bazin concordam: quando nada está barato, fique na renda fixa "
+                "e espere o Sr. Mercado ficar deprimido.")
+    else:
+        ind0 = ind0.assign(Nota=ind0["Ticker"].map(NOTAS["Nota"]))
+        dois = ind0[ind0["Selo"] == "Graham + Bazin"]
+        cartoes([("Indicadas", f"{len(ind0)}", f"de {len(tab)} analisadas", None, list(ind0["Ticker"])),
+                 ("Os dois livros aprovam", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
+                  list(dois["Ticker"])),
+                 ("Sr. Mercado deprimido", f"{int(ind0['Em promoção'].sum())}", "caíram e têm valor", None,
+                  list(ind0.loc[ind0["Em promoção"], "Ticker"])),
+                 ("Yield médio", f"{_br(ind0['DY médio 3a %'].mean(), 1)}%",
+                  f"renda fixa {_br(taxa_rf, 1)}%", "verde" if ind0["DY médio 3a %"].mean() >= dy_min else None)])
+        top = ind0.sort_values("Nota", ascending=False).iloc[0]
+        st.success(f"**Destaque do dia: {top['Ticker']}**" + (f" ({nome_empresa(top['Ticker'])})" if nome_empresa(top['Ticker']) else "")
+                   + f": nota {top['Nota']:.0f}, {top['Selo']}, preço R$ {_br(top['Preço (R$)'])} contra limite de "
+                   f"R$ {_br(top['Comprar até (R$)'])} ({_pct(top['Folga %'], 0)} de folga)"
+                   + (f" e yield de {_br(top['DY médio 3a %'], 1)}%." if pd.notna(top["DY médio 3a %"]) else "."))
+        if novas_ & set(ind0["Ticker"]):
+            st.caption("🆕 Entraram na lista nos últimos 7 dias: " + ", ".join(sorted(novas_ & set(ind0["Ticker"]))))
+
+        c1, c2 = st.columns(2)
+        ordem = c1.selectbox("Ordenar por", pm.ORDENS, key="pm_ordem")
+        setores_ = ["Todos os setores"] + sorted(ind0["Setor"].unique())
+        setor = c2.selectbox("Setor", setores_, key="pm_setor")
+        filtros = st.pills("Filtros", pm.FILTROS, selection_mode="multi", key="pm_filtros",
+                           label_visibility="collapsed") or []
+        ind = pm.ordenar(pm.filtrar(ind0, filtros, None if setor == setores_[0] else setor, novas_), ordem,
+                         NOTAS["Nota"])
+        if ind.empty:
+            st.info("Nenhuma ação com esses filtros.")
+        else:
+            st.markdown(PM_CSS, unsafe_allow_html=True)
+            st.markdown(SM_CSS + "".join(_cartao_promo(i + 1, r, novas_)
+                                         for i, (_, r) in enumerate(ind.iterrows())), unsafe_allow_html=True)
+        st.caption("**Régua:** o ponto azul é o preço de hoje; a faixa verde vai até o preço máximo de compra "
+                   "(**comprar até**); o traço cinza é a máxima de 52 semanas. **Folga** é quanto o preço ainda pode "
+                   "subir até o limite. **Nota** é o raio-X de 0 a 100 da análise individual.")
+
+    # ---- Na mira ----
+    mira = pm.na_mira(tab)
+    st.subheader("🎯 Na mira: aprovadas, mas ainda caras")
+    if mira.empty:
+        st.caption("Nenhuma ação aprovada está acima do preço máximo de compra.")
+    else:
+        st.caption("Passam nos critérios de um dos livros, mas o preço ainda não deixa margem. Mostra quanto precisam "
+                   "cair para entrar na lista acima.")
+        mx = max(float(mira["Falta cair %"].max()), 1)
+        h = PM_CSS
+        for _, r in mira.head(12).iterrows():
+            h += (f'<div class="mira"><span class="tkc"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self">'
+                  f'<b>{esc(r["Ticker"])}</b></a><br><span class="cr" style="font-size:.72rem">{esc(r["Selo"])}</span></span>'
+                  f'<span class="bb"><span style="width:{r["Falta cair %"] / mx * 100:.0f}%"></span></span>'
+                  f'<span class="q"><b>−{_br(r["Falta cair %"], 0)}%</b><br><span class="cr" style="font-size:.72rem">'
+                  f'até R$ {_br(r["Comprar até (R$)"])}</span></span></div>')
+        st.markdown(h, unsafe_allow_html=True)
+
+    if ind0.empty:
+        return
+
+    # ---- Carteira ----
+    st.subheader("🧺 Monte a carteira")
+    st.caption("Graham (cap. 5) pede de 10 a 30 ações; Bazin divide o dinheiro em partes iguais entre as aprovadas. "
+               "A carteira usa as ações da lista, na ordem escolhida acima.")
+    base_c = ind if not ind.empty else pm.ordenar(ind0, "Melhor nota", NOTAS["Nota"])
+    c1, c2 = st.columns(2)
+    valor_c = c1.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_comprar")
+    modo = c2.segmented_control("Divisão", ["Cotas iguais (Bazin)", "Peso pela nota"],
+                                default="Cotas iguais (Bazin)", key="pm_modo") or "Cotas iguais (Bazin)"
+    qtd = st.slider("Quantas ações", 1, len(base_c), min(len(base_c), 30), key="qtd_comprar") \
+        if len(base_c) > 1 else 1
+    cc = pm.dividir(base_c.head(qtd), valor_c, modo)
+    ti, td = cc["Investido (R$)"].sum(), cc["Dividendos/ano (R$)"].sum()
+    cartoes([("Ações", f"{len(cc)}", f"{cc['Setor'].nunique()} setor{'es' if cc['Setor'].nunique() > 1 else ''}", None),
+             ("Investido", f"R$ {_br(ti, 0)}", f"sobra R$ {_br(valor_c - ti, 0)} (ações inteiras)", None),
+             ("Dividendos/ano", f"R$ {_br(td, 0)}", f"{_br(td / ti * 100, 1)}% ao ano" if ti else "", "verde"),
+             ("Por mês, em média", f"R$ {_br(td / 12, 0)}", "se a média de 3 anos se repetir", None)])
+    st.dataframe(cc[["Ticker", "Peso %", "Ações", "Investido (R$)", "Dividendos/ano (R$)"] if CELULAR else
+                    ["Ticker", "Peso %", "Preço (R$)", "Ações", "Investido (R$)", "Dividendos/ano (R$)"]],
+                 hide_index=True, width="stretch",
+                 column_config={
+                     "Peso %": st.column_config.ProgressColumn("Peso", min_value=0, max_value=float(cc["Peso %"].max()),
+                                                               format="%.0f%%"),
+                     "Preço (R$)": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
+                     "Investido (R$)": st.column_config.NumberColumn("Investido", format="R$ %.2f"),
+                     "Dividendos/ano (R$)": st.column_config.NumberColumn("Dividendos/ano", format="R$ %.2f")})
+    porset = cc.groupby("Setor")["Investido (R$)"].sum().sort_values()
+    if ti > 0 and len(porset) > 0:
+        pct_s = porset / ti * 100
+        fig = go.Figure(go.Bar(x=pct_s.values, y=pct_s.index, orientation="h",
+                               marker_color=["#c23b3b" if v > 40 else "#3b6fd6" for v in pct_s.values],
+                               text=[f"{v:.0f}%" for v in pct_s.values], textposition="auto",
+                               hovertemplate="%{y}: %{x:.0f}%<extra></extra>"))
+        fig.update_layout(title="Quanto fica em cada setor", margin=dict(l=10, r=10, t=40, b=10),
+                          xaxis_ticksuffix="%", xaxis_range=[0, 100])
+        mostrar(fig, 60 + 38 * len(pct_s) + 40, 60 + 34 * len(pct_s) + 40)
+        if pct_s.max() > 40:
+            st.warning(f"**{pct_s.idxmax()}** concentra {pct_s.max():.0f}% da carteira. Graham recomenda "
+                       "diversificar: um problema no setor afetaria quase tudo.")
+    if len(cc) < 10:
+        st.warning(f"Só {len(cc)} ações. Os dois livros pedem pelo menos 10 para diluir o risco: complete a "
+                   "carteira aos poucos, conforme novas ações entrarem nesta lista, e mantenha o resto na "
+                   "renda fixa enquanto isso." + (" Desligar a chave do BESST no menu amplia a busca."
+                                                 if so_besst else ""))
+    exp_ = ind0[["Ticker", "Setor", "Nível", "Selo", "Em promoção", "Nota", "Preço (R$)", "Comprar até (R$)",
+                 "Folga %", "Nº de Graham (R$)", "Margem de Graham %", "Preço teto Bazin (R$)", "Margem Bazin %",
+                 "DY médio 3a %", "Da máx. 52s %", "Classificação de Graham", "Classificação Bazin"]]
+    st.download_button("Baixar lista (CSV)", exp_.round(2).to_csv(index=False, sep=";", decimal=",")
+                       .encode("utf-8-sig"), "acoes_para_comprar.csv", "text/csv")
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2297,87 +2486,7 @@ CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada"
          "Dados inconsistentes no Yahoo": "#d0d4da"}
 
 with aba_comprar:
-    ind = pl.indicadas(tab)
-    escopo = "dos 5 setores do BESST" if so_besst else "do universo escolhido no menu"
-    st.markdown(
-        f"Ações {escopo} que **O Investidor Inteligente** e **Faça Fortuna com Ações** indicam comprar hoje. "
-        "Cada uma passa nos critérios de pelo menos um dos livros **e** ainda está abaixo do preço máximo de "
-        "compra: o número de Graham, o preço teto de Bazin ou o menor dos dois quando ambos aprovam.")
-    if ind.empty:
-        st.info("Nenhuma ação passa hoje. Graham e Bazin concordam: quando nada está barato, fique na renda fixa "
-                "e espere o Sr. Mercado ficar deprimido.")
-    else:
-        dois = int((ind["Nível"] == "Os dois livros aprovam").sum())
-        cartoes([("Indicadas", f"{len(ind)}", f"de {len(tab)} analisadas", None, list(ind["Ticker"])),
-                 ("Os dois livros aprovam", f"{dois}", "Graham + Bazin", "verde" if dois else None,
-                  list(ind.loc[ind["Nível"] == "Os dois livros aprovam", "Ticker"])),
-                 ("Promoção", f"{int(ind['Em promoção'].sum())}", "Sr. Mercado deprimido", None,
-                  list(ind.loc[ind["Em promoção"], "Ticker"])),
-                 ("Dividend yield médio", f"{ind['DY médio 3a %'].mean():.1f}%", "média de 3 anos", None)])
-        from html import escape as esc
-        def nf2(v, fmt_, pre="", suf=""):
-            return "—" if pd.isna(v) else f"{pre}{v:{fmt_}}{suf}"
-        def card(r):
-            nivel = ('<span class="sl">Graham + Bazin</span>' if r["Nível"] == "Os dois livros aprovam"
-                     else f'<span class="sl um">{esc(r["Selo"])}</span>')
-            promo = '<span class="sl nv">Promoção</span>' if r["Em promoção"] else ""
-            dados_ = [("Preço", nf2(r["Preço (R$)"], ".2f", "R$ ")),
-                      ("Comprar até", nf2(r["Comprar até (R$)"], ".2f", "R$ ")),
-                      ("Folga", nf2(r["Folga %"], "+.0f", suf="%")),
-                      ("Dividend yield", nf2(r["DY médio 3a %"], ".1f", suf="%"))]
-            cel = "".join(f'<div><span class="cr">{esc(k)}</span><br><b>{esc(v)}</b></div>' for k, v in dados_)
-            mot = "".join(f"<li>{esc(x)}</li>" for x in r["Motivos"])
-            return (f'<div class="cd dp"><div class="dh"><b>{esc(r["Ticker"])}</b>{nivel}{promo}'
-                    f'<span class="cr">{esc(r["Setor"])}</span></div><div class="dg2">{cel}</div>'
-                    f'<ul class="mt">{mot}</ul></div>')
-        st.markdown('<style>.dp{margin-bottom:10px}.dh{display:flex;flex-wrap:wrap;gap:4px 12px;'
-                    'align-items:baseline;margin-bottom:6px}.dh b{font-size:1.25rem;color:#1f8a4c}'
-                    '.dg2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}'
-                    '.sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}'
-                    '.um{background:#59b36b}.nv{background:#d07a00}'
-                    '.mt{margin:8px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.85}'
-                    '@media(max-width:640px){.dg2{grid-template-columns:1fr 1fr}}'
-                    '.dp{margin-bottom:4px}</style>', unsafe_allow_html=True)
-        for _, r in ind.iterrows():
-            st.markdown(card(r), unsafe_allow_html=True)
-            if st.button(f"Abrir análise de {r['Ticker']} ›", key=f"abrir_{r['Ticker']}", width="stretch"):
-                abrir_analise(r["Ticker"])
-        st.caption("**Comprar até** é o preço máximo que ainda respeita a margem de segurança. **Folga** é quanto "
-                   "o preço pode subir até lá. **Promoção** = caiu 20% ou mais desde a máxima, ou tem "
-                   "pontuação de queda ≥ 50.")
-
-        st.subheader("Carteira sugerida em cotas iguais")
-        st.caption("Graham (cap. 5) pede de 10 a 30 ações; Bazin divide o dinheiro em partes iguais entre as "
-                   "aprovadas. A carteira usa as primeiras da lista acima.")
-        valor_c = st.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_comprar")
-        qtd = st.slider("Quantas ações", 1, len(ind), min(len(ind), 30), key="qtd_comprar") if len(ind) > 1 else 1
-        cart_ = ind.head(qtd)
-        cota_ = valor_c / len(cart_)
-        cc = cart_[["Ticker", "Preço (R$)", "Comprar até (R$)", "Dividendo médio 3a (R$)"]].copy()
-        cc["Ações"] = (cota_ // cc["Preço (R$)"]).astype(int)
-        cc["Investido (R$)"] = cc["Ações"] * cc["Preço (R$)"]
-        cc["Dividendos/ano (R$)"] = cc["Ações"] * cc["Dividendo médio 3a (R$)"].fillna(0)
-        ti, td = cc["Investido (R$)"].sum(), cc["Dividendos/ano (R$)"].sum()
-        cartoes([("Ações", f"{len(cc)}", f"R$ {cota_:,.0f} em cada".replace(",", "."), None),
-                 ("Investido", f"R$ {ti:,.0f}".replace(",", "."), "ações inteiras", None),
-                 ("Dividendos esperados/ano", f"R$ {td:,.0f}".replace(",", "."),
-                  f"{td / ti * 100:.1f}% ao ano, se a média de 3 anos se repetir" if ti else "", "verde")])
-        st.dataframe(cc.drop(columns=["Dividendo médio 3a (R$)"]), hide_index=True, width="stretch",
-                     column_config={
-                         "Preço (R$)": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
-                         "Comprar até (R$)": st.column_config.NumberColumn("Comprar até", format="R$ %.2f"),
-                         "Investido (R$)": st.column_config.NumberColumn("Investido", format="R$ %.2f"),
-                         "Dividendos/ano (R$)": st.column_config.NumberColumn("Dividendos/ano", format="R$ %.2f")})
-        if len(cc) < 10:
-            st.warning(f"Só {len(cc)} ações. Os dois livros pedem pelo menos 10 para diluir o risco: complete a "
-                       "carteira aos poucos, conforme novas ações entrarem nesta lista, e mantenha o resto na "
-                       "renda fixa enquanto isso." + (" Desligar a chave do BESST no menu amplia a busca."
-                                                     if so_besst else ""))
-        exp_ = ind[["Ticker", "Setor", "Nível", "Selo", "Em promoção", "Preço (R$)", "Comprar até (R$)", "Folga %",
-                    "Nº de Graham (R$)", "Margem de Graham %", "Preço teto Bazin (R$)", "Margem Bazin %",
-                    "DY médio 3a %", "Da máx. 52s %", "Classificação de Graham", "Classificação Bazin"]]
-        st.download_button("Baixar lista (CSV)", exp_.round(2).to_csv(index=False, sep=";", decimal=",")
-                           .encode("utf-8-sig"), "acoes_para_comprar.csv", "text/csv")
+    acoes_em_promocao()
 
     with st.expander("Quando vender, segundo os livros"):
         st.markdown(

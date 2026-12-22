@@ -1,0 +1,86 @@
+"""Ações em promoção: régua de preço, ações na mira (aprovadas que ainda precisam cair), novidades da lista de
+alertas e divisão da carteira."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+import numpy as np
+import pandas as pd
+
+ORDENS = ["Melhor nota", "Maior folga", "Maior dividend yield", "Maior queda desde a máxima"]
+FILTROS = ["Os dois livros", "Graham aprova", "Bazin aprova", "Sr. Mercado deprimido", "Novas na semana"]
+
+
+def limite(r) -> float:
+    lim = []
+    if r["Aprovada Graham"] and pd.notna(r["Nº de Graham (R$)"]):
+        lim.append(r["Nº de Graham (R$)"])
+    if r["Bazin aprovada"] and pd.notna(r["Preço teto Bazin (R$)"]):
+        lim.append(r["Preço teto Bazin (R$)"])
+    return min(lim) if lim else np.nan
+
+
+def na_mira(tab: pd.DataFrame) -> pd.DataFrame:
+    """Aprovadas por algum livro, mas acima do preço máximo de compra: quanto precisam cair."""
+    t = tab[tab["Aprovada"] & ~tab["Classificação de Graham"].str.startswith("Dados")].copy()
+    if t.empty:
+        return t.assign(**{"Comprar até (R$)": [], "Falta cair %": []})
+    t["Comprar até (R$)"] = t.apply(limite, axis=1)
+    t = t[t["Comprar até (R$)"].notna() & (t["Preço (R$)"] > t["Comprar até (R$)"])].copy()
+    t["Falta cair %"] = (1 - t["Comprar até (R$)"] / t["Preço (R$)"]) * 100
+    return t.sort_values("Falta cair %")
+
+
+def novas(alertas: pd.DataFrame, dias: int = 7) -> set[str]:
+    if alertas is None or alertas.empty or "evento" not in alertas:
+        return set()
+    lim = alertas["data"].max() - timedelta(days=dias)
+    e = alertas[(alertas["data"] >= lim) & alertas["evento"].astype(str).str.startswith("entrou")]
+    return set(e["ticker"])
+
+
+def filtrar(ind: pd.DataFrame, filtros: list[str], setor: str | None, novas_: set[str]) -> pd.DataFrame:
+    t = ind
+    if "Os dois livros" in filtros:
+        t = t[t["Selo"] == "Graham + Bazin"]
+    if "Graham aprova" in filtros:
+        t = t[t["Aprovada Graham"]]
+    if "Bazin aprova" in filtros:
+        t = t[t["Bazin aprovada"]]
+    if "Sr. Mercado deprimido" in filtros:
+        t = t[t["Em promoção"]]
+    if "Novas na semana" in filtros:
+        t = t[t["Ticker"].isin(novas_)]
+    if setor:
+        t = t[t["Setor"] == setor]
+    return t
+
+
+def ordenar(t: pd.DataFrame, ordem: str, notas: pd.Series) -> pd.DataFrame:
+    t = t.assign(Nota=t["Ticker"].map(notas))
+    col, asc = {"Melhor nota": ("Nota", False), "Maior folga": ("Folga %", False),
+                "Maior dividend yield": ("DY médio 3a %", False),
+                "Maior queda desde a máxima": ("Da máx. 52s %", True)}[ordem]
+    return t.sort_values(col, ascending=asc, na_position="last")
+
+
+def regua(preco: float, ate: float, minimo: float, maximo: float) -> dict:
+    """Posições (0–100%) na régua de preço: mínima e máxima de 52 semanas, limite de compra e preço atual."""
+    vals = [v for v in (preco, ate, minimo, maximo) if pd.notna(v) and v > 0]
+    lo, hi = min(vals) * 0.95, max(vals) * 1.03
+    pos = lambda v: float(np.clip((v - lo) / (hi - lo) * 100, 0, 100)) if pd.notna(v) and hi > lo else np.nan
+    return {"preco": pos(preco), "ate": pos(ate), "min": pos(minimo), "max": pos(maximo)}
+
+
+def dividir(cart: pd.DataFrame, valor: float, modo: str) -> pd.DataFrame:
+    """Cotas iguais (Bazin) ou peso proporcional à nota."""
+    c = cart.copy()
+    if modo.startswith("Cotas") or c["Nota"].fillna(0).sum() <= 0:
+        c["Peso %"] = 100 / len(c)
+    else:
+        c["Peso %"] = c["Nota"].fillna(0) / c["Nota"].fillna(0).sum() * 100
+    c["Cota (R$)"] = valor * c["Peso %"] / 100
+    c["Ações"] = (c["Cota (R$)"] // c["Preço (R$)"]).astype(int)
+    c["Investido (R$)"] = c["Ações"] * c["Preço (R$)"]
+    c["Dividendos/ano (R$)"] = c["Ações"] * c["Dividendo médio 3a (R$)"].fillna(0)
+    return c
