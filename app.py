@@ -10,6 +10,7 @@ import licoes as lv
 import ficha as fi
 import promocao as pm
 import painel as ptl
+import carteira as ct
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -28,7 +29,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -240,6 +241,15 @@ def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS, oficiais: 
     return g.baixar_fundamentos(list(tickers))
 
 
+# ---------------- Minha carteira (cookie do navegador) ----------------
+if "cart" not in st.session_state:
+    try:
+        _ck = st.context.cookies.get(ct.COOKIE)
+    except Exception:
+        _ck = None
+    from urllib.parse import unquote
+    st.session_state["cart"] = ct.ler(unquote(_ck) if _ck else "")
+
 # ---------------- Barra lateral ----------------
 HORIZONTES = ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %",
               "Da máx. 52s %"]
@@ -303,7 +313,7 @@ with sb.expander("🧭 Universo de ações"):
     universo += _extras
     universo = tuple(dict.fromkeys(universo))
     st.caption(f"**{len(universo)}** {'ação' if len(universo) == 1 else 'ações'} no universo"
-               + (f", com {len(_extras)} extra{'s' if len(_extras) != 1 else ''}" if _extras else "") + ".")
+               + (f", com {len(_extras)} extra{'s' if len(_extras) != 1 else ''}" if _extras else "")+ ".")
 
 with sb.expander("📚 Critérios dos livros"):
     taxa_rf = st.number_input(
@@ -336,16 +346,16 @@ with sb.expander("📉 Filtros de queda"):
         queda_min = 0
     so_sobrevendidas = st.checkbox("Só sobrevendidas (RSI < 30)", key="sb_rsi")
     so_abaixo_mm200 = st.checkbox("Só abaixo da MM200", key="sb_mm")
-    st.button("Limpar filtros", on_click=_sb_limpar_filtros, use_container_width=True)
+    st.button("Limpar filtros", on_click=_sb_limpar_filtros, width="stretch")
 
 with sb.expander("⚙️ Exibição e dados"):
     CELULAR = st.toggle("Visão compacta (celular)", key="sb_cel",
                         help="Ligada automaticamente no iPhone: tabelas e gráficos mais enxutos.")
-    if st.button("🔄 Atualizar dados agora", use_container_width=True,
+    if st.button("🔄 Atualizar dados agora", width="stretch",
                  help="Cotações ficam guardadas por 15 minutos e balanços por um dia. Este botão busca tudo de novo."):
         st.cache_data.clear()
         st.toast("Buscando dados novos…")
-    st.button("↩️ Restaurar padrões", on_click=_sb_restaurar, use_container_width=True,
+    st.button("↩️ Restaurar padrões", on_click=_sb_restaurar, width="stretch",
               help="Volta ao BESST, renda fixa de 12%, yield mínimo de 6% e sem filtros.")
 
 with sb.expander("❓ Como usar"):
@@ -1922,6 +1932,234 @@ def acoes_em_promocao():
                        .encode("utf-8-sig"), "acoes_para_comprar.csv", "text/csv")
 
 
+# ---------------- Minha carteira ----------------
+CT_CSS = """<style>
+.vd{display:inline-block;border-radius:10px;padding:2px 10px;color:#fff;font-size:.74rem;font-weight:700;
+margin-left:auto;white-space:nowrap}
+.ctl{margin:6px 0 0;padding-left:1.1rem;font-size:.85rem}.ctl li{margin:2px 0}
+.ctl.ok li::marker{content:"✓  ";color:#1f8a4c}.ctl.no li::marker{content:"!  ";color:#c23b3b;font-weight:700}
+.ctres{font-size:.95rem;font-weight:700}
+.ctv{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.ctv span{border-radius:12px;padding:3px 10px;font-size:.8rem;font-weight:600;color:#fff}
+</style>"""
+
+
+def _salvar_carteira(cart):
+    st.session_state["cart"] = cart
+
+
+def _cartao_carteira(r) -> str:
+    from html import escape as esc
+    tk = r["Ticker"]
+    nome_ = nome_empresa(tk)
+    if tk in set(tab["Ticker"]):
+        lk = f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>'
+    elif any(tk in v_ for v_ in a.SETORES.values()):
+        lk = f'<a class="tk" href="?acao={tk}&todos=1" target="_self"><b>{esc(tk)} ›</b></a>'
+    else:
+        lk = f'<b class="tk">{esc(tk)}</b>'
+    h = (f'<div class="sm"><div class="smh">{lk}'
+         f'<span class="vd" style="background:{ct.COR[r["Veredito"]]}">{esc(r["Veredito"])}</span></div>'
+         f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(str(r["Setor"]))}</div>')
+    if r["Veredito"] != "Sem dados":
+        cor = "#1f8a4c" if r["Resultado (R$)"] >= 0 else "#c23b3b"
+        cel = [("Quantidade", _br(r["Quantidade"], 0)), ("Preço médio", f'R$ {_br(r["Preço médio (R$)"])}'),
+               ("Hoje", f'R$ {_br(r["Preço (R$)"])}'),
+               ("Resultado", f'<span style="color:{cor}">{_pct(r["Resultado %"], 1)}</span>'),
+               ("Peso", f'{_br(r["Peso %"], 0)}%'), ("Renda/ano", f'R$ {_br(r["Dividendos/ano (R$)"], 0)}'),
+               ("Yield s/ custo", f'{_br(r["Yield s/ custo %"], 1)}%'),
+               ("Nota", f'{r["Nota"]:.0f}' if pd.notna(r["Nota"]) else "—")]
+        h += '<div class="smd">' + "".join(f'<div><span class="cr">{a_}</span><br><b>{b_}</b></div>'
+                                          for a_, b_ in cel) + '</div>'
+        h += (f'<div class="cr" style="margin-top:4px">Valor hoje R$ {_br(r["Valor (R$)"])} · '
+              f'<span style="color:{cor};font-weight:700">{"+" if r["Resultado (R$)"] >= 0 else "−"}R$ '
+              f'{_br(abs(r["Resultado (R$)"]))}</span> desde a compra</div>')
+    if r["Sinais"]:
+        h += '<ul class="ctl no">' + "".join(f"<li>{esc(x)}</li>" for x in r["Sinais"]) + '</ul>'
+    if r["A favor"]:
+        h += '<ul class="ctl ok">' + "".join(f"<li>{esc(x)}</li>" for x in r["A favor"]) + '</ul>'
+    return h + '</div>'
+
+
+def minha_carteira():
+    cart = st.session_state.get("cart", [])
+    st.markdown("Cadastre as ações que você já tem e veja, para cada uma, o que **Graham** e **Bazin** fariam hoje: "
+                "comprar mais, manter ou avaliar a venda. A carteira fica guardada **só neste aparelho**.")
+    opcoes = sorted({t for v in a.SETORES.values() for t in v} | {t for d in a.BESST.values() for t in d["tickers"]})
+    with st.form("ct_add", clear_on_submit=True):
+        st.markdown("**➕ Adicionar compra**")
+        c1, c2, c3 = st.columns([1.2, 1, 1])
+        tk = c1.selectbox("Ação", opcoes, index=None, placeholder="Escolha ou digite", accept_new_options=True)
+        q = c2.number_input("Quantidade", min_value=0, step=1, value=None, placeholder="ex.: 100")
+        pm_ = c3.number_input("Preço pago (R$)", min_value=0.0, step=0.01, format="%.2f", value=None,
+                              placeholder="ex.: 14,50")
+        enviar = st.form_submit_button("Adicionar à carteira", type="primary", width="stretch")
+    st.caption("Comprou mais de uma vez? Adicione cada compra: o app soma as quantidades e calcula o preço médio.")
+    if enviar:
+        tk_ = ct.normalizar(tk or "")
+        if not ct.ticker_valido(tk_):
+            st.error("Escolha uma ação válida (ex.: BBAS3, TAEE11).")
+        elif not q or not pm_:
+            st.error("Informe a quantidade e o preço pago.")
+        else:
+            _salvar_carteira(ct.juntar(cart, tk_, float(q), float(pm_)))
+            st.toast(f"{tk_} adicionada à carteira.")
+            st.rerun()
+
+    if not cart:
+        st.info("Sua carteira está vazia. Adicione a primeira compra acima ou carregue um backup (CSV) abaixo.")
+        _carteira_backup(cart)
+        return
+
+    # ações da carteira fora do universo do menu: analisadas à parte, sem entrar nas outras abas
+    extra = tuple(sorted({c["t"] for c in cart} - set(tab["Ticker"])))
+    tab_c, avb_c, notas_c = tab, avb, NOTAS
+    if extra:
+        try:
+            d2, t2 = carregar(extra)
+            if not t2.empty:
+                f2 = fundamentos(tuple(sorted(d2)), VERSAO_DADOS, do.versao())
+                t2, _a2, b2 = pl.combinar(t2, d2, f2, taxa_rf, receita_min, dy_min)
+                tab_c = pd.concat([tab, t2], ignore_index=True)
+                avb_c = {**avb, **b2}
+                notas_c = pd.concat([NOTAS, fi.tabela_notas(t2, taxa_rf, dy_min)])
+        except Exception:
+            pass
+    st.session_state["_ct_fora"] = set(tab_c["Ticker"]) - set(tab["Ticker"])
+    pos = ct.posicoes(cart, tab_c, avb_c, pm.limite, notas_c, dy_min)
+    ok = pos[pos["Veredito"] != "Sem dados"]
+    custo, valor = ok["Custo (R$)"].sum(), ok["Valor (R$)"].sum()
+    res = valor - custo
+    divs = ok["Dividendos/ano (R$)"].sum()
+    hoje = (ok["Valor (R$)"] * ok["Dia %"] / (100 + ok["Dia %"])).sum()
+    st.markdown(SM_CSS, unsafe_allow_html=True)
+    cartoes([("Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", None),
+             ("Resultado", f"{'+' if res >= 0 else '−'}R$ {_br(abs(res), 0)}",
+              _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", "verde" if res >= 0 else "vermelho"),
+             ("Hoje", f"{'+' if hoje >= 0 else '−'}R$ {_br(abs(hoje), 0)}",
+              _pct(hoje / (valor - hoje) * 100 if valor - hoje else 0, 2) + " no dia", "verde" if hoje >= 0 else "vermelho"),
+             ("Dividendos/ano", f"R$ {_br(divs, 0)}", f"≈ R$ {_br(divs / 12, 0)} por mês", "verde" if divs else None),
+             ("Yield sobre o custo", f"{_br(divs / custo * 100 if custo else 0, 1)}%",
+              f"meta de Bazin: {_br(dy_min, 1)}%", "verde" if custo and divs / custo * 100 >= dy_min else "vermelho"),
+             ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
+              "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
+
+    cont = pos["Veredito"].value_counts()
+    st.markdown(CT_CSS + '<div class="ctv">' + "".join(
+        f'<span style="background:{ct.COR[v]}">{cont[v]} {v.lower()}</span>' for v in ct.ORDEM if v in cont)
+        + '</div>', unsafe_allow_html=True)
+    if "Avaliar venda" in cont:
+        st.warning("**Sinal de venda dos livros** em " + ", ".join(pos.loc[pos["Veredito"] == "Avaliar venda", "Ticker"])
+                   + ". Leia os motivos no cartão e confira os fatos relevantes antes de decidir.")
+    st.markdown("".join(_cartao_carteira(r) for _, r in pos.iterrows()), unsafe_allow_html=True)
+    st.caption("**Pode comprar mais:** aprovada e abaixo do preço máximo de compra. **Manter:** sem sinal de venda. "
+               "**Atenção:** um alerta dos livros (dívida alta ou preço bem acima do valor). **Avaliar venda:** "
+               "regra de venda de Bazin (yield abaixo da meta por 2 anos, sem dividendos) ou prejuízo. Dividendos "
+               "estimados pela média dos últimos 3 anos.")
+
+    # Diversificação
+    st.subheader("🧩 Onde está seu dinheiro")
+    if valor > 0:
+        se_ = ok.groupby("Setor")["Valor (R$)"].sum().sort_values() / valor * 100
+        fig = go.Figure(go.Bar(x=se_.values, y=se_.index, orientation="h",
+                               marker_color=["#c23b3b" if v > 40 else "#3b6fd6" for v in se_.values],
+                               text=[f"{v:.0f}%" for v in se_.values], textposition="auto",
+                               hovertemplate="%{y}: %{x:.0f}%<extra></extra>"))
+        fig.update_layout(title="Por setor", margin=dict(l=10, r=10, t=40, b=10), xaxis_ticksuffix="%",
+                          xaxis_range=[0, 100])
+        mostrar(fig, 60 + 38 * len(se_) + 40, 60 + 34 * len(se_) + 40)
+        avisos = []
+        if se_.max() > 40:
+            avisos.append(f"**{se_.idxmax()}** tem {se_.max():.0f}% da carteira: um problema no setor afetaria quase tudo.")
+        igual = 100 / len(ok) if len(ok) else 100
+        grande = ok[ok["Peso %"] > max(1.5 * igual, 10)] if len(ok) >= 3 else ok.iloc[0:0]
+        if len(grande):
+            avisos.append(", ".join(f"**{t_}** ({p_:.0f}%)" for t_, p_ in zip(grande["Ticker"], grande["Peso %"]))
+                          + f" {'pesa' if len(grande) == 1 else 'pesam'} bem mais que a cota igual de {igual:.0f}%: "
+                          "Bazin prefere o mesmo valor em cada ação.")
+        if len(pos) < 10:
+            avisos.append(f"Só {len(pos)} {'ação' if len(pos) == 1 else 'ações'}: os dois livros pedem pelo menos 10 "
+                          "para diluir o risco.")
+        if avisos:
+            st.warning("\n".join(f"- {x}" for x in avisos))
+        if not avisos:
+            st.success("Carteira bem distribuída: nenhum setor acima de 40% e nenhuma ação acima de 20%.")
+
+    # Próximo aporte
+    st.subheader("💰 Próximo aporte")
+    st.caption("Divide o dinheiro em cotas iguais (Bazin) entre as suas ações que ainda estão em promoção e, se a "
+               "carteira tiver menos de 10 ações, as melhores da lista de promoção que você ainda não tem.")
+    v_ap = st.number_input("Quanto vai investir (R$)", 0.0, 10_000_000.0, 1000.0, 100.0, key="ct_aporte")
+    ap = ct.aporte(pos, pl.indicadas(tab), v_ap, NOTAS)
+    if v_ap > 0 and ap.empty:
+        st.info("Nenhuma ação da carteira nem da lista de promoção está abaixo do preço máximo de compra agora. "
+                "Graham e Bazin esperariam: deixe o dinheiro na renda fixa até o Sr. Mercado oferecer preço.")
+    elif len(ap):
+        sobra = v_ap - ap["Comprar (R$)"].sum()
+        st.markdown("".join(
+            f'<div class="mira"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self"><b>{r["Ticker"]} ›</b></a>'
+            f'<span class="cr">{"nova" if r["Situação"] == "Nova" else "aumentar"} · {r["Setor"]}</span>'
+            f'<span style="margin-left:auto"><b>{r["Ações"]}</b> × R$ {_br(r["Preço (R$)"])} = '
+            f'<b>R$ {_br(r["Comprar (R$)"])}</b></span></div>' for _, r in ap.iterrows()), unsafe_allow_html=True)
+        st.caption(f"Total R$ {_br(ap['Comprar (R$)'].sum())} · sobra R$ {_br(sobra)} para a renda fixa. "
+                   "Sugestão mecânica dos critérios dos livros, não recomendação.")
+
+    with st.expander("✏️ Editar ou remover ações"):
+        st.caption("Mude quantidades e preços na tabela, apague linhas (selecione e use a lixeira) e toque em Salvar.")
+        ed = st.data_editor(ct.tabela_edicao(cart), num_rows="dynamic", width="stretch", hide_index=True,
+                            key="ct_ed", column_config={
+                                "Ticker": st.column_config.TextColumn(required=True),
+                                "Quantidade": st.column_config.NumberColumn(min_value=0, step=1, format="%d"),
+                                "Preço médio (R$)": st.column_config.NumberColumn(min_value=0.0, format="%.2f")})
+        if st.button("Salvar alterações", type="primary", key="ct_salvar"):
+            try:
+                _salvar_carteira(ct.de_tabela(ed))
+                st.toast("Carteira atualizada.")
+                st.rerun()
+            except ValueError as e:
+                st.error(str(e))
+    _carteira_backup(cart)
+
+
+def _carteira_backup(cart):
+    with st.expander("💾 Backup e privacidade"):
+        st.markdown(
+            "Sua carteira fica guardada **só neste navegador**, num cookie: não é salva em nenhum servidor nem "
+            "no GitHub. Por isso ela **não aparece em outro aparelho**, e o Safari pode apagá-la se você ficar "
+            "mais de 7 dias sem abrir o app. **Baixe o backup** de vez em quando e carregue-o se ela sumir.")
+        if cart:
+            st.download_button("⬇️ Baixar backup (CSV)", ct.para_csv(cart), "minha_carteira.csv", "text/csv",
+                               width="stretch")
+        arq = st.file_uploader("Carregar backup (CSV com Ticker, Quantidade e Preço médio)", type=["csv"],
+                               key="ct_up")
+        if arq is not None and st.button("Usar este arquivo como carteira", key="ct_usar"):
+            try:
+                novo = ct.de_csv(arq.getvalue())
+                if not novo:
+                    st.error("Nenhuma linha válida no arquivo.")
+                else:
+                    _salvar_carteira(novo)
+                    st.toast(f"Carteira carregada: {len(novo)} ações.")
+                    st.rerun()
+            except ValueError as e:
+                st.error(str(e))
+        if cart:
+            if st.checkbox("Quero apagar a carteira deste aparelho", key="ct_conf"):
+                if st.button("🗑️ Apagar carteira", key="ct_apagar"):
+                    _salvar_carteira([])
+                    st.rerun()
+
+
+def gravar_carteira_cookie():
+    """Grava (ou apaga) o cookie da carteira. Roda a cada visita, o que também renova o prazo do cookie."""
+    v = ct.escrever(st.session_state.get("cart", []))
+    idade = 63072000 if v else 0
+    components.html(f"""<script>
+try {{ (window.parent || window).document.cookie = "{ct.COOKIE}={v}; max-age={idade}; path=/; SameSite=Lax"; }}
+catch (e) {{ document.cookie = "{ct.COOKIE}={v}; max-age={idade}; path=/; SameSite=Lax"; }}
+</script>""", height=0)
+
+
 # ---------------- Painel do topo ----------------
 _MEMO_HUMOR: dict = {}
 
@@ -2678,9 +2916,10 @@ if _pedida:
 
 painel_topo()
 
-aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
-    ["Ações em promoção", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
+aba_comprar, aba_cart, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
+    ["Ações em promoção", "Minha carteira", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
+gravar_carteira_cookie()
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
@@ -2701,6 +2940,9 @@ with aba_comprar:
             "e é hora de comprar, não de vender.")
     st.caption("Resultado de critérios mecânicos sobre dados da CVM, da B3 e do Yahoo Finance, que podem ter erros. Não é "
                "recomendação de investimento: confira os balanços e os fatos relevantes antes de comprar.")
+
+with aba_cart:
+    minha_carteira()
 
 with aba_graham:
     _hist_humor, _ib = termometro_sr_mercado(dados, tab)

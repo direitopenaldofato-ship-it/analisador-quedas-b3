@@ -58,6 +58,14 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Histórico da ação nos alertas, links para ir além, botões ‹ › para passar de uma ação a outra e modo
   **Comparar duas** (radar sobreposto, critérios lado a lado e preço base 100).
 
+## Minha carteira
+- Cadastre cada compra (ação, quantidade, preço pago); o app soma as quantidades e calcula o preço médio (`carteira.py`).
+- Patrimônio, resultado, variação do dia, dividendos estimados por ano e por mês e yield sobre o custo.
+- Para cada ação, o que os livros fariam hoje: **pode comprar mais**, **manter**, **atenção** ou **avaliar venda**
+  (regra de venda de Bazin, prejuízo, dívida alta, preço bem acima do nº de Graham), com os motivos.
+- Distribuição por setor, avisos de concentração e sugestão do **próximo aporte** em cotas iguais.
+- A carteira fica num cookie do navegador do aparelho (nada é salvo no servidor nem no GitHub), com backup em CSV.
+
 ## Ações em promoção
 - Destaque do dia, ordenação (nota, folga, yield, queda), filtros (os dois livros, Graham, Bazin, Sr. Mercado
   deprimido, novas na semana) e setor.
