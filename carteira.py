@@ -180,6 +180,9 @@ def posicoes(cart: list[dict], tab: pd.DataFrame, avb: dict, limite, notas: pd.D
                        "Dia %": r.get("Dia %", np.nan), "Dividendos/ano (R$)": c["q"] * div,
                        "Yield s/ custo %": div / c["pm"] * 100, "Comprar até (R$)": lim,
                        "Nota": notas["Nota"].get(tk, np.nan) if notas is not None else np.nan,
+                       "Graham ok": bool(r.get("Aprovada Graham")), "Bazin ok": bool(r.get("Bazin aprovada")),
+                       "Nº de Graham (R$)": r.get("Nº de Graham (R$)", np.nan),
+                       "Teto Bazin (R$)": r.get("Preço teto Bazin (R$)", np.nan),
                        "Veredito": v, "A favor": bons, "Sinais": sinais})
     p = pd.DataFrame(linhas)
     if p.empty:
@@ -226,3 +229,110 @@ def aporte(pos: pd.DataFrame, ind: pd.DataFrame, valor: float, notas: pd.DataFra
         sobra -= cands.loc[i, "Preço (R$)"]
     cands["Comprar (R$)"] = cands["Ações"] * cands["Preço (R$)"]
     return cands[cands["Ações"] > 0].sort_values("Comprar (R$)", ascending=False).reset_index(drop=True)
+
+
+# ---------------- saúde da carteira ----------------
+def saude(pos: pd.DataFrame, dy_min: float) -> dict:
+    """Checklist da carteira pelos dois livros, com nota de 0 a 100 (fração dos itens em ordem)."""
+    ok = pos[pos["Veredito"] != "Sem dados"]
+    itens = []
+    if ok.empty:
+        return {"nota": np.nan, "itens": itens}
+    valor = ok["Valor (R$)"].sum()
+    n = len(ok)
+    # 1. número de ações
+    st_ = "ok" if 10 <= n <= 30 else "alerta" if n >= 5 else "ruim"
+    itens.append((st_, f"{n} {'ação' if n == 1 else 'ações'} na carteira",
+                  "Graham pede de 10 a 30 ações para diluir o risco de uma empresa ir mal." if n < 10 else
+                  "Dentro da faixa de Graham (10 a 30)." if n <= 30 else
+                  "Mais de 30 ações: fica difícil acompanhar todas, e o ganho de diversificação é pequeno."))
+    # 2. setor
+    se_ = ok.groupby("Setor")["Valor (R$)"].sum() / valor * 100 if valor else pd.Series(dtype=float)
+    if len(se_):
+        mx, nome = se_.max(), se_.idxmax()
+        itens.append(("ok" if mx <= 40 else "alerta", f"Maior setor: {nome} com {mx:.0f}%",
+                      "Nenhum setor passa de 40%." if mx <= 40 else
+                      "Acima de 40%: um problema no setor (regulação, preço de commodity, juros) afetaria quase "
+                      "tudo de uma vez."))
+    # 3. peso por ação
+    if valor:
+        cota = 100 / n
+        mxa = ok["Peso %"].max()
+        tka = ok.loc[ok["Peso %"].idxmax(), "Ticker"]
+        lim_ = max(2 * cota, 20)
+        itens.append(("ok" if mxa <= lim_ else "alerta", f"Maior posição: {tka} com {mxa:.0f}%",
+                      f"A cota igual seria {cota:.0f}%. " + ("Nenhuma ação pesa demais." if mxa <= lim_ else
+                       "Bazin investe o mesmo valor em cada ação: concentrar aumenta o estrago se ela cair.")))
+    # 4. qualidade
+    apr = ok[ok["Graham ok"] | ok["Bazin ok"]]["Valor (R$)"].sum() / valor * 100 if valor else 0
+    itens.append(("ok" if apr >= 60 else "alerta" if apr >= 30 else "ruim",
+                  f"{apr:.0f}% em ações aprovadas pelos livros",
+                  "A maior parte do dinheiro está em empresas que passam em Graham ou Bazin." if apr >= 60 else
+                  "Boa parte do dinheiro está em ações que hoje não passam nos critérios de nenhum dos dois."))
+    # 5. renda
+    custo = ok["Custo (R$)"].sum()
+    y = ok["Dividendos/ano (R$)"].sum() / custo * 100 if custo else 0
+    itens.append(("ok" if y >= dy_min else "alerta" if y >= dy_min * 0.6 else "ruim",
+                  f"Yield sobre o custo: {y:.1f}%".replace(".", ","),
+                  f"Bazin quer pelo menos {dy_min:g}% ao ano em dividendos sobre o que você pagou."
+                  + ("" if y >= dy_min else " A carteira rende menos que isso.")))
+    # 6. sinais de venda
+    vd = ok[ok["Veredito"] == "Avaliar venda"]
+    pv = vd["Valor (R$)"].sum() / valor * 100 if valor else 0
+    itens.append(("ok" if vd.empty else "ruim",
+                  "Nenhum sinal de venda" if vd.empty else f"Sinal de venda em {', '.join(vd['Ticker'])} ({pv:.0f}%)",
+                  "Nenhuma ação bateu na regra de venda de Bazin nem deu prejuízo." if vd.empty else
+                  "Regra de venda de Bazin (yield abaixo do mínimo por 2 anos, sem dividendos) ou prejuízo. "
+                  "Leia o cartão da ação antes de decidir."))
+    pts = {"ok": 1.0, "alerta": 0.5, "ruim": 0.0}
+    nota = sum(pts[i[0]] for i in itens) / len(itens) * 100
+    return {"nota": nota, "itens": itens}
+
+
+# ---------------- proventos da carteira ----------------
+def proventos(cart: list[dict], prov_fn, hoje) -> dict:
+    """Proventos da B3 aplicados às quantidades da carteira.
+
+    receber: data com já passou e o pagamento é futuro (se você tinha as ações na data com);
+    garantir: data com futura (quem tiver as ações no fim desse dia recebe);
+    meses: recebido por mês de pagamento nos últimos 12 meses, com a quantidade de hoje.
+    """
+    hoje_iso = hoje.isoformat()
+    ini = (pd.Timestamp(hoje) - pd.DateOffset(months=12)).date().isoformat()
+    receber, garantir, meses = [], [], {}
+    for c in cart:
+        try:
+            itens = (prov_fn(c["t"]) or {}).get("itens", [])
+        except Exception:
+            itens = []
+        for i in itens:
+            dc, v, tipo = i[0], float(i[1]), i[2]
+            pg = i[3] if len(i) > 3 and i[3] else ""
+            tot = v * c["q"]
+            if dc > hoje_iso:
+                garantir.append({"t": c["t"], "data_com": dc, "pagamento": pg, "tipo": tipo, "por_acao": v, "total": tot})
+            elif pg and pg > hoje_iso:
+                receber.append({"t": c["t"], "data_com": dc, "pagamento": pg, "tipo": tipo, "por_acao": v, "total": tot})
+            ref = pg or dc
+            if ini < ref <= hoje_iso:
+                meses[ref[:7]] = meses.get(ref[:7], 0.0) + tot
+    def agrupar(lst, chave):
+        g = {}
+        for x in lst:
+            k = (x["t"], x[chave])
+            if k in g:
+                g[k]["total"] += x["total"]
+                g[k]["por_acao"] += x["por_acao"]
+                if x["tipo"] not in g[k]["tipo"]:
+                    g[k]["tipo"] += " e " + x["tipo"]
+                g[k]["datas_com"].append(x["data_com"])
+            else:
+                g[k] = dict(x, datas_com=[x["data_com"]])
+        return list(g.values())
+    receber = sorted(agrupar(receber, "pagamento"), key=lambda x: x["pagamento"])
+    garantir = sorted(agrupar(garantir, "data_com"), key=lambda x: x["data_com"])
+    serie = []
+    for k in range(11, -1, -1):
+        m = (pd.Timestamp(hoje).to_period("M") - k).strftime("%Y-%m")
+        serie.append((m, meses.get(m, 0.0)))
+    return {"receber": receber, "garantir": garantir, "meses": serie}

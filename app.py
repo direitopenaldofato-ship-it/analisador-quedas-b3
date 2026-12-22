@@ -2502,6 +2502,53 @@ def _salvar_carteira(cart):
     st.session_state["ct_mudou"] = st.session_state.get("ct_mudou", 0) + 1
 
 
+CX_CSS = """<style>
+.cxs{display:flex;gap:12px;align-items:center;border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:12px 14px;margin:4px 0 8px}
+.cxs .cx-n{flex:0 0 auto;width:62px;height:62px;border-radius:50%;color:#fff;display:flex;flex-direction:column;
+align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;line-height:1}
+.cxs .cx-n small{font-size:.55rem;font-weight:600;opacity:.9}.cxs .cx-t{font-size:.9rem;line-height:1.4}
+.cxi{display:flex;gap:9px;padding:7px 2px;border-top:1px solid rgba(128,128,128,.15);align-items:flex-start}
+.cxi b{display:block;font-size:.92rem}.cxi small{display:block;font-size:.82rem;opacity:.8;line-height:1.38}
+.cxr{position:relative;height:6px;border-radius:3px;background:rgba(128,128,128,.18);margin:40px 6px 40px}
+.cxr .cx-z{position:absolute;top:0;height:6px;border-radius:3px;background:rgba(31,138,76,.35)}
+.cxr .cx-m{position:absolute;top:-5px;width:4px;height:16px;border-radius:2px;transform:translateX(-50%)}
+.cxr .cx-l{position:absolute;transform:translateX(-50%);font-size:.68rem;white-space:nowrap;line-height:1.1;text-align:center}
+.cxr .cx-up{bottom:13px}.cxr .cx-dn{top:13px}.cxr .cx-dn2{top:40px}
+.cxa{display:flex;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.15);font-size:.86rem;align-items:center}
+.cxa .cx-d{flex:0 0 52px;text-align:center;border-radius:8px;padding:3px 0;font-weight:700;line-height:1.1}
+.cxa .cx-d small{display:block;font-size:.62rem;font-weight:600;opacity:.8}
+.cxa .cx-v{margin-left:auto;font-weight:700;white-space:nowrap}
+</style>"""
+
+
+def _regua_carteira(r) -> str:
+    """Régua com o preço médio pago, o preço de hoje e o preço máximo de compra dos livros."""
+    pm_, hj, lim = r["Preço médio (R$)"], r["Preço (R$)"], r.get("Comprar até (R$)")
+    tem_lim = pd.notna(lim) and lim > 0
+    vs = [pm_, hj] + ([lim] if tem_lim else [])
+    lo, hi = min(vs) * 0.9, max(vs) * 1.1
+    pos = lambda v: (v - lo) / (hi - lo) * 100 if hi > lo else 50
+    # hoje em cima; pago embaixo; o máximo de compra embaixo, ou em cima, ou numa segunda linha se não couber
+    lados = {"hoje": "cx-up", "pago": "cx-dn"}
+    if tem_lim:
+        if abs(pos(lim) - pos(pm_)) >= 24:
+            lados["comprar até"] = "cx-dn"
+        elif abs(pos(lim) - pos(hj)) >= 24:
+            lados["comprar até"] = "cx-up"
+        else:
+            lados["comprar até"] = "cx-dn2"
+    pts = [("pago", pm_, "#6b7280"), ("hoje", hj, "currentColor")] + ([("comprar até", lim, "#1f8a4c")] if tem_lim else [])
+    h = f'<div class="cxr" style="{"margin-bottom:68px" if lados.get("comprar até") == "cx-dn2" else ""}">'
+    if tem_lim:
+        h += f'<div class="cx-z" style="left:0;width:{pos(lim):.1f}%"></div>'
+    for nome_, v, cor_ in pts:
+        x = pos(v)
+        h += (f'<div class="cx-m" style="left:{x:.1f}%;background:{cor_}"></div>'
+              f'<div class="cx-l {lados[nome_]}" style="left:{min(max(x, 10), 90):.1f}%;color:{cor_}">{nome_}<br><b>'
+              f'R$&nbsp;{_br(v)}</b></div>')
+    return h + '</div>'
+
+
 def _cartao_carteira(r) -> str:
     from html import escape as esc
     tk = r["Ticker"]
@@ -2514,20 +2561,28 @@ def _cartao_carteira(r) -> str:
         lk = f'<b class="tk">{esc(tk)}</b>'
     h = (f'<div class="sm"><div class="smh">{lk}'
          f'<span class="vd" style="background:{ct.COR[r["Veredito"]]}">{esc(r["Veredito"])}</span></div>'
-         f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(str(r["Setor"]))}</div>')
+         f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(str(r["Setor"]))}'
+         + (" · ✅ Graham" if r.get("Graham ok") else "") + (" · ✅ Bazin" if r.get("Bazin ok") else "") + '</div>')
     if r["Veredito"] != "Sem dados":
         cor = "#1f8a4c" if r["Resultado (R$)"] >= 0 else "#c23b3b"
-        cel = [("Quantidade", _br(r["Quantidade"], 0)), ("Preço médio", f'R$ {_br(r["Preço médio (R$)"])}'),
-               ("Hoje", f'R$ {_br(r["Preço (R$)"])}'),
-               ("Resultado", f'<span style="color:{cor}">{_pct(r["Resultado %"], 1)}</span>'),
-               ("Peso", f'{_br(r["Peso %"], 0)}%'), ("Renda/ano", f'R$ {_br(r["Dividendos/ano (R$)"], 0)}'),
+        h += (f'<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px">'
+              f'<b style="font-size:1.15rem">R$&nbsp;{_br(r["Valor (R$)"])}</b>'
+              f'<span style="color:{cor};font-weight:700">{"+" if r["Resultado (R$)"] >= 0 else "−"}R$&nbsp;'
+              f'{_br(abs(r["Resultado (R$)"]))} ({_pct(r["Resultado %"], 1)})</span>'
+              f'<span class="cr">{_br(r["Quantidade"], 0)} ações · {_br(r["Peso %"], 0)}% da carteira</span></div>')
+        h += _regua_carteira(r)
+        lim = r.get("Comprar até (R$)")
+        if pd.notna(lim) and lim > 0:
+            dif = (r["Preço (R$)"] / lim - 1) * 100
+            h += (f'<div class="cr">' + (f"Hoje está {abs(dif):.0f}% abaixo do preço máximo "
+                  "de compra: ainda em promoção." if dif <= 0 else f"Hoje está {dif:.0f}% acima do preço máximo de "
+                  "compra: não aumente a posição agora.") + '</div>')
+        cel = [("Renda/ano", f'R$ {_br(r["Dividendos/ano (R$)"], 0)}'),
+               ("Por mês", f'R$ {_br(r["Dividendos/ano (R$)"] / 12, 0)}'),
                ("Yield s/ custo", f'{_br(r["Yield s/ custo %"], 1)}%'),
                ("Nota", f'{r["Nota"]:.0f}' if pd.notna(r["Nota"]) else "—")]
         h += '<div class="smd">' + "".join(f'<div><span class="cr">{a_}</span><br><b>{b_}</b></div>'
                                           for a_, b_ in cel) + '</div>'
-        h += (f'<div class="cr" style="margin-top:4px">Valor hoje R$ {_br(r["Valor (R$)"])} · '
-              f'<span style="color:{cor};font-weight:700">{"+" if r["Resultado (R$)"] >= 0 else "−"}R$ '
-              f'{_br(abs(r["Resultado (R$)"]))}</span> desde a compra</div>')
     if r["Sinais"]:
         h += '<ul class="ctl no">' + "".join(f"<li>{esc(x)}</li>" for x in r["Sinais"]) + '</ul>'
     if r["A favor"]:
@@ -2535,21 +2590,9 @@ def _cartao_carteira(r) -> str:
     return h + '</div>'
 
 
-def minha_carteira():
-    cart = st.session_state.get("cart", [])
-    st.markdown("Cadastre as ações que você já tem e veja, para cada uma, o que **Graham** e **Bazin** fariam hoje: "
-                "comprar mais, manter ou avaliar a venda. A carteira fica guardada **só neste aparelho**.")
-    erro_ = st.session_state.get("ct_erro")
-    if erro_:
-        st.warning("⚠️ Este navegador não deixou guardar a carteira (modo privado do Safari ou armazenamento "
-                   "bloqueado). Ela vale só enquanto o app estiver aberto: copie o **código da carteira** em "
-                   "“💾 Backup e privacidade” para não perder.")
-    elif cart:
-        st.caption(f"💾 Salva automaticamente neste aparelho: {len(cart)} {'ação' if len(cart) == 1 else 'ações'}. "
-                   "Para não depender do aparelho, guarde o código da carteira em “💾 Backup e privacidade”.")
+def _ct_form(cart):
     opcoes = sorted({t for v in a.SETORES.values() for t in v} | {t for d in a.BESST.values() for t in d["tickers"]})
     with st.form("ct_add", clear_on_submit=True):
-        st.markdown("**➕ Adicionar compra**")
         c1, c2, c3 = st.columns([1.2, 1, 1])
         tk = c1.selectbox("Ação", opcoes, index=None, placeholder="Escolha ou digite", accept_new_options=True)
         q = c2.number_input("Quantidade", min_value=0, step=1, value=None, placeholder="ex.: 100")
@@ -2568,8 +2611,26 @@ def minha_carteira():
             st.toast(f"{tk_} adicionada à carteira.")
             st.rerun()
 
+
+
+def minha_carteira():
+    from html import escape as esc
+    cart = st.session_state.get("cart", [])
+    st.markdown("Cadastre as ações que você já tem e veja, para cada uma, o que **Graham** e **Bazin** fariam hoje: "
+                "comprar mais, manter ou avaliar a venda. A carteira fica guardada **só neste aparelho**.")
+    erro_ = st.session_state.get("ct_erro")
+    if erro_:
+        st.warning("⚠️ Este navegador não deixou guardar a carteira (modo privado do Safari ou armazenamento "
+                   "bloqueado). Ela vale só enquanto o app estiver aberto: copie o **código da carteira** em "
+                   "“💾 Backup e privacidade” para não perder.")
+    elif cart:
+        st.caption(f"💾 Salva automaticamente neste aparelho: {len(cart)} {'ação' if len(cart) == 1 else 'ações'}. "
+                   "Para não depender do aparelho, guarde o código da carteira em “💾 Backup e privacidade”.")
+    with st.expander("➕ Adicionar compra", expanded=not cart):
+        _ct_form(cart)
+
     if not cart:
-        st.info("Sua carteira está vazia. Adicione a primeira compra acima ou carregue um backup (CSV) abaixo.")
+        st.info("Sua carteira está vazia. Adicione a primeira compra acima ou carregue um backup abaixo.")
         _carteira_backup(cart)
         return
 
@@ -2595,6 +2656,7 @@ def minha_carteira():
     divs = ok["Dividendos/ano (R$)"].sum()
     hoje = (ok["Valor (R$)"] * ok["Dia %"] / (100 + ok["Dia %"])).sum()
     st.markdown(SM_CSS, unsafe_allow_html=True)
+    st.markdown(CX_CSS, unsafe_allow_html=True)
     cartoes([("Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", None),
              ("Resultado", f"{'+' if res >= 0 else '−'}R$ {_br(abs(res), 0)}",
               _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", "verde" if res >= 0 else "vermelho"),
@@ -2606,6 +2668,24 @@ def minha_carteira():
              ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
               "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
 
+    # Saúde da carteira
+    sd = ct.saude(pos, dy_min)
+    if sd["itens"]:
+        st.subheader("🩺 Saúde da carteira")
+        nota_ = sd["nota"]
+        n_ok = sum(1 for x in sd["itens"] if x[0] == "ok")
+        frase = ("Carteira em ordem pelos livros." if nota_ >= 80 else
+                 "Carteira razoável, com pontos a ajustar." if nota_ >= 50 else "Carteira precisa de ajustes.")
+        ic = {"ok": "✅", "alerta": "⚠️", "ruim": "❌"}
+        h = (f'<div class="cxs"><div class="cx-n" style="background:{_cor_nota(nota_)}">{nota_:.0f}<small>de 100</small>'
+             f'</div><div class="cx-t"><b>{frase}</b> {n_ok} de {len(sd["itens"])} itens em ordem. A nota mede '
+             'diversificação, qualidade, renda e sinais de venda, como Graham e Bazin olhariam a carteira.</div></div>'
+             + "".join(f'<div class="cxi"><span>{ic[k_]}</span><div><b>{esc(t_)}</b><small>{esc(x_)}</small></div></div>'
+                       for k_, t_, x_ in sd["itens"]))
+        st.markdown(h, unsafe_allow_html=True)
+
+    # Posições
+    st.subheader("📋 Suas ações")
     cont = pos["Veredito"].value_counts()
     st.markdown(CT_CSS + '<div class="ctv">' + "".join(
         f'<span style="background:{ct.COR[v]}">{cont[v]} {v.lower()}</span>' for v in ct.ORDEM if v in cont)
@@ -2613,11 +2693,61 @@ def minha_carteira():
     if "Avaliar venda" in cont:
         st.warning("**Sinal de venda dos livros** em " + ", ".join(pos.loc[pos["Veredito"] == "Avaliar venda", "Ticker"])
                    + ". Leia os motivos no cartão e confira os fatos relevantes antes de decidir.")
-    st.markdown("".join(_cartao_carteira(r) for _, r in pos.iterrows()), unsafe_allow_html=True)
-    st.caption("**Pode comprar mais:** aprovada e abaixo do preço máximo de compra. **Manter:** sem sinal de venda. "
-               "**Atenção:** um alerta dos livros (dívida alta ou preço bem acima do valor). **Avaliar venda:** "
-               "regra de venda de Bazin (yield abaixo da meta por 2 anos, sem dividendos) ou prejuízo. Dividendos "
-               "estimados pela média dos últimos 3 anos.")
+    ordem_ = st.segmented_control("Ordenar por", ["O que fazer", "Peso", "Resultado", "Renda"], default="O que fazer",
+                                  key="ct_ord")
+    col_ = {"Peso": "Peso %", "Resultado": "Resultado %", "Renda": "Dividendos/ano (R$)"}.get(ordem_ or "")
+    pos_v = pos.sort_values(col_, ascending=False, na_position="last") if col_ else pos
+    st.markdown("".join(_cartao_carteira(r) for _, r in pos_v.iterrows()), unsafe_allow_html=True)
+    st.caption("**Régua:** preço médio que você pagou (cinza), preço de hoje (preto) e o preço máximo de compra dos "
+               "livros (verde; a faixa verde é a zona de promoção). **Pode comprar mais:** aprovada e abaixo do preço "
+               "máximo. **Manter:** sem sinal de venda. **Atenção:** um alerta dos livros (dívida alta ou preço bem "
+               "acima do valor). **Avaliar venda:** regra de venda de Bazin ou prejuízo. Renda estimada pela média "
+               "de dividendos dos últimos 3 anos.")
+
+    # Proventos da carteira
+    st.subheader("📅 Proventos da sua carteira")
+    pv = ct.proventos(cart, do.proventos, pd.Timestamp.today().date())
+    ano_ = str(pd.Timestamp.today().year)
+    dt_ = lambda iso: (f"{iso[8:10]}/{iso[5:7]}" + ("" if iso[:4] == ano_ else f"/{iso[2:4]}")) if iso else "a definir"
+    tot_r, tot_g = sum(x["total"] for x in pv["receber"]), sum(x["total"] for x in pv["garantir"])
+    cartoes([("A receber", f"R$ {_br(tot_r)}", f"{len(pv['receber'])} pagamento{'s' if len(pv['receber']) != 1 else ''} "
+              "já garantido" + ("s" if len(pv["receber"]) != 1 else ""), "verde" if tot_r else None),
+             ("Data com à frente", f"R$ {_br(tot_g)}", "mantenha as ações até a data com", "verde" if tot_g else None),
+             ("Últimos 12 meses", f"R$ {_br(sum(v for _, v in pv['meses']))}", "com a quantidade de hoje", None)])
+    eventos = [("g", x) for x in pv["garantir"]] + [("r", x) for x in pv["receber"]]
+    resto_ = eventos[8:]
+    eventos = eventos[:8]
+    if eventos:
+        h = ""
+        for k_, x in eventos:
+            if k_ == "g":
+                h += (f'<div class="cxa"><div class="cx-d" style="background:rgba(31,138,76,.14);color:#1f8a4c">'
+                      f'{dt_(x["data_com"])}<small>data com</small></div><div><b>{x["t"]}</b> · {esc(x["tipo"])} de '
+                      f'R$&nbsp;{_br(x["por_acao"], 4).rstrip("0").rstrip(",")} por ação<br><span class="cr">'
+                      f'Mantenha até {dt_(x["data_com"])}; pago em {dt_(x["pagamento"])}</span></div>'
+                      f'<span class="cx-v">R$&nbsp;{_br(x["total"])}</span></div>')
+            else:
+                h += (f'<div class="cxa"><div class="cx-d" style="background:rgba(128,128,128,.13)">{dt_(x["pagamento"])}'
+                      f'<small>pagamento</small></div><div><b>{x["t"]}</b> · {esc(x["tipo"])}<br><span class="cr">'
+                      f'Data com em {" e ".join(dt_(d) for d in x["datas_com"])}: recebe se já tinha as ações</span></div>'
+                      f'<span class="cx-v">R$&nbsp;{_br(x["total"])}</span></div>')
+        if resto_:
+            h += (f'<div class="cxa"><span class="cr">E mais {len(resto_)} pagamentos, somando '
+                  f'R$&nbsp;{_br(sum(x["total"] for _, x in resto_))}, até '
+                  f'{dt_(max(x["pagamento"] or x["data_com"] for _, x in resto_))}.</span></div>')
+        st.markdown(h, unsafe_allow_html=True)
+    else:
+        st.caption("Nenhum provento anunciado e ainda não pago para as suas ações.")
+    if any(v for _, v in pv["meses"]):
+        nm_ = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+        xs = [f"{nm_[int(m[5:]) - 1]}/{m[2:4]}" for m, _ in pv["meses"]]
+        fig = go.Figure(go.Bar(x=xs, y=[v for _, v in pv["meses"]], marker_color="#1f8a4c",
+                               hovertemplate="%{x}: R$ %{y:,.2f}<extra></extra>"))
+        fig.update_layout(title="Proventos por mês (últimos 12 meses)", margin=dict(l=10, r=10, t=40, b=10),
+                          yaxis_tickprefix="R$ ", xaxis_type="category")
+        mostrar(fig, 280, 250)
+        st.caption("Valores brutos da B3, como se você tivesse a quantidade de hoje durante todo o período. JCP têm "
+                   "15% de IR retido na fonte.")
 
     # Diversificação
     st.subheader("🧩 Onde está seu dinheiro")
@@ -2625,27 +2755,26 @@ def minha_carteira():
         se_ = ok.groupby("Setor")["Valor (R$)"].sum().sort_values() / valor * 100
         fig = go.Figure(go.Bar(x=se_.values, y=se_.index, orientation="h",
                                marker_color=["#c23b3b" if v > 40 else "#3b6fd6" for v in se_.values],
-                               text=[f"{v:.0f}%" for v in se_.values], textposition="auto",
+                               text=[f"{v:.0f}%" for v in se_.values], textposition="auto", textangle=0,
                                hovertemplate="%{y}: %{x:.0f}%<extra></extra>"))
         fig.update_layout(title="Por setor", margin=dict(l=10, r=10, t=40, b=10), xaxis_ticksuffix="%",
                           xaxis_range=[0, 100])
         mostrar(fig, 60 + 38 * len(se_) + 40, 60 + 34 * len(se_) + 40)
-        avisos = []
-        if se_.max() > 40:
-            avisos.append(f"**{se_.idxmax()}** tem {se_.max():.0f}% da carteira: um problema no setor afetaria quase tudo.")
         igual = 100 / len(ok) if len(ok) else 100
-        grande = ok[ok["Peso %"] > max(1.5 * igual, 10)] if len(ok) >= 3 else ok.iloc[0:0]
-        if len(grande):
-            avisos.append(", ".join(f"**{t_}** ({p_:.0f}%)" for t_, p_ in zip(grande["Ticker"], grande["Peso %"]))
-                          + f" {'pesa' if len(grande) == 1 else 'pesam'} bem mais que a cota igual de {igual:.0f}%: "
-                          "Bazin prefere o mesmo valor em cada ação.")
-        if len(pos) < 10:
-            avisos.append(f"Só {len(pos)} {'ação' if len(pos) == 1 else 'ações'}: os dois livros pedem pelo menos 10 "
-                          "para diluir o risco.")
-        if avisos:
-            st.warning("\n".join(f"- {x}" for x in avisos))
-        if not avisos:
-            st.success("Carteira bem distribuída: nenhum setor acima de 40% e nenhuma ação acima de 20%.")
+        pa_ = ok.set_index("Ticker")["Peso %"].sort_values()
+        lim_a = max(2 * igual, 20)
+        fig = go.Figure(go.Bar(x=pa_.values, y=pa_.index, orientation="h",
+                               marker_color=["#c23b3b" if v > lim_a else "#3b6fd6" for v in pa_.values],
+                               text=[f"{v:.0f}%" for v in pa_.values], textposition="outside", textangle=0,
+                               cliponaxis=False,
+                               hovertemplate="%{y}: %{x:.1f}%<extra></extra>"))
+        fig.add_vline(x=igual, line_dash="dot", line_color="#1f8a4c",
+                      annotation_text=f"cota igual {igual:.0f}%", annotation_position="top")
+        fig.update_layout(title="Por ação", margin=dict(l=10, r=10, t=50, b=10), xaxis_ticksuffix="%",
+                          xaxis_range=[0, max(pa_.max() * 1.15, igual * 1.5)])
+        mostrar(fig, 70 + 34 * len(pa_) + 40, 70 + 30 * len(pa_) + 40)
+        st.caption("A linha verde é a cota igual de Bazin (o mesmo valor em cada ação). Barras vermelhas: setor acima "
+                   "de 40% ou ação com o dobro da cota igual (ou mais de 20%).")
 
     # Próximo aporte
     st.subheader("💰 Próximo aporte")
