@@ -2723,7 +2723,8 @@ background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px var(--c)}
 .rvx .rv-sg{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem}
 .rvx .rv-sg:last-child{border-bottom:none}.rvx .rv-sg .rv-st{font-size:.76rem;opacity:.75;display:block}
 .rvx table{width:100%;border-collapse:collapse;font-size:.84rem}
-.rvx td,.rvx th{padding:5px 4px;border-bottom:1px solid rgba(128,128,128,.15);text-align:right}
+.rvx td,.rvx th{padding:5px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.15);text-align:right;
+white-space:nowrap}.rvx td:first-child{white-space:normal}
 .rvx td:first-child,.rvx th:first-child{text-align:left}.rvx th{font-size:.72rem;opacity:.7;font-weight:600}
 </style>"""
 
@@ -2804,6 +2805,118 @@ def quando_reavaliar(tk, pr):
                "dividendo médio dos 3 últimos anos sobre o preço.")
 
 
+SC_CSS = """<style>
+.scx{text-align:left}
+.scx .sc-hd{font-weight:700;margin:14px 0 4px;font-size:.95rem}
+.scx .sc-sb{font-size:.8rem;opacity:.7;margin-bottom:6px}
+.scx .sc-kp{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0}
+.scx .sc-kp div{background:rgba(128,128,128,.09);border-radius:10px;padding:7px 9px;font-size:.76rem}
+.scx .sc-kp b{display:block;font-size:1.05rem}
+.scx .sc-vd{border-radius:12px;padding:9px 12px;margin:4px 0 8px;font-size:.88rem}
+.scx .sc-it{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem}
+.scx .sc-it:last-child{border-bottom:none}
+.scx table{width:100%;border-collapse:collapse;font-size:.83rem}
+.scx td,.scx th{padding:5px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.15);text-align:right;
+white-space:nowrap}.scx td:first-child{white-space:normal}
+.scx td:first-child,.scx th:first-child{text-align:left}.scx th{font-size:.72rem;opacity:.7;font-weight:600}
+</style>"""
+
+
+def simular_compra(tk, k=""):
+    from html import escape as esc
+    l_ = tab.set_index("Ticker").loc[tk]
+    valor = st.number_input("Quanto você investiria nesta ação (R$)", 0.0, 1e9, 1000.0, 500.0, key=f"simc_{k}{tk}")
+    cart_ = st.session_state.get("cart", [])
+    precos_ = dict(zip(tab["Ticker"], tab["Preço (R$)"]))
+    s_ = pc.simular_compra(valor, l_, avb[tk], "partes", cart_, precos_, dy_min)
+    if not s_.get("acoes"):
+        st.info(f"Com R$ {_br(valor)} não dá para comprar nem uma ação (cada uma custa R$ {_br(s_['preco'])}).")
+        return
+    h = SC_CSS + '<div class="scx">'
+    # veredito da compra
+    if s_.get("ate") is not None:
+        ok_ = s_["dentro"]
+        c = "#1f8a4c" if ok_ else "#d07a00"
+        h += (f'<div class="sc-vd" style="background:{c}14;border:1px solid {c}55">'
+              + (f'✅ <b>Compra dentro do limite dos livros</b>: R$ {_br(s_["preco"])} por ação, abaixo do “comprar até” '
+                 f'de R$ {_br(s_["ate"])}.' if ok_ else
+                 f'⏳ <b>Acima do limite dos livros</b>: o “comprar até” é R$ {_br(s_["ate"])}. Os livros '
+                 f'esperariam uma queda de {_br((1 - s_["ate"] / s_["preco"]) * 100, 0)}%.') + '</div>')
+    else:
+        h += ('<div class="sc-vd" style="background:#c23b3b14;border:1px solid #c23b3b55">🚫 <b>Nenhum dos livros '
+              'aprova esta ação hoje.</b> A simulação mostra os números, mas Graham e Bazin não comprariam.</div>')
+    # a compra
+    h += ('<div class="sc-hd">🛒 Comprando tudo hoje</div><div class="sc-kp">'
+          f'<div>Ações<b>{s_["acoes"]}</b>a R$ {_br(s_["preco"])}</div>'
+          f'<div>Investido<b>R$ {_br(s_["custo"])}</b>sobra R$ {_br(s_["sobra"])}</div>')
+    if s_.get("renda_ano"):
+        h += (f'<div>Dividendos por ano<b style="color:#1f8a4c">R$ {_br(s_["renda_ano"])}</b>'
+              f'{_br(s_["yield"], 1)}% sobre o que pagou</div>'
+              f'<div>Por mês, em média<b>R$ {_br(s_["renda_mes"])}</b>'
+              f'{_br(s_["anos_volta"], 0)} anos de dividendos pagam a compra</div>')
+    h += '</div>'
+    # pelos livros
+    itens = []
+    if s_.get("valor_graham"):
+        d_ = s_["desc_graham"]
+        itens.append(("📘", f'Pelo número de Graham, essas ações valem <b>R$ {_br(s_["valor_graham"])}</b>: '
+                            + (f'você pagaria {_br(d_, 0)}% a menos (margem de segurança).' if d_ > 0 else
+                               f'você pagaria {_br(-d_, 0)}% a mais, sem margem de segurança.')))
+    if s_.get("desc_teto") is not None:
+        d_ = s_["desc_teto"]
+        itens.append(("📗", (f'Preço {_br(d_, 0)}% abaixo do teto de Bazin: o dividendo médio rende mais de '
+                             f'{dy_min:g}% sobre a compra.' if d_ >= 0 else
+                             f'Preço {_br(-d_, 0)}% acima do teto de Bazin: o dividendo médio rende menos de '
+                             f'{dy_min:g}% sobre a compra.')))
+    if s_.get("renda_12m") and s_.get("renda_ano") and s_["renda_12m"] < s_["renda_ano"] * 0.8:
+        itens.append(("⚠️", f'Nos últimos 12 meses a empresa pagou menos: R$ {_br(s_["renda_12m"])} por esse valor. '
+                            'A média de 3 anos pode não se repetir.'))
+    if itens:
+        h += '<div class="sc-hd">📚 O que os livros diriam desta compra</div>' + "".join(
+            f'<div class="sc-it"><span>{i_}</span><span>{t_}</span></div>' for i_, t_ in itens)
+    # cenários
+    if s_.get("cenarios"):
+        h += ('<div class="sc-hd">🔮 E se o preço mudar?</div><div class="sc-sb">Quanto valeria a compra se o preço '
+              'chegasse a cada nível, somando um ano de dividendos' + (f' (R$ {_br(s_["div_ano"])})' if s_["div_ano"] else "")
+              + '. Graham lembra que o Sr. Mercado pode levar anos para reconhecer o valor.</div><table><tr><th>Se o preço…</th><th>Preço</th><th>Você teria</th><th>Resultado</th></tr>')
+        for c_ in s_["cenarios"]:
+            cor = "#1f8a4c" if c_["ganho"] >= 0 else "#c23b3b"
+            h += (f'<tr><td>{esc(c_["cenario"])}</td><td>R$ {_br(c_["preco"])}</td><td>R$ {_br(c_["final"])}</td>'
+                  f'<td style="color:{cor};font-weight:700">{"+" if c_["ganho"] >= 0 else "−"}{_br(abs(c_["pct"]), 0)}%'
+                  '</td></tr>')
+        h += '</table>'
+    # em 3 partes
+    if s_.get("partes"):
+        h += ('<div class="sc-hd">🪜 Ou em 3 partes, como Graham sugere</div><div class="sc-sb">Um terço hoje e o '
+              'resto só se o preço cair. Se não cair, você compra o restante depois, sem pressa.</div>'
+              '<table><tr><th>Quando</th><th>Preço</th><th>Ações</th><th>Custo</th></tr>')
+        for p_ in s_["partes"]:
+            h += (f'<tr><td>{p_["quando"]}</td><td>R$ {_br(p_["preco"])}</td><td>{p_["acoes"]}</td>'
+                  f'<td>R$ {_br(p_["custo"])}</td></tr>')
+        if s_.get("pm_partes"):
+            h += (f'<tr style="font-weight:700"><td>Preço médio</td><td colspan="3">R$ {_br(s_["pm_partes"])} '
+                  f'({_br((1 - s_["pm_partes"] / s_["preco"]) * 100, 0)}% menos que comprar tudo hoje)</td></tr>')
+        h += '</table>'
+    # na carteira
+    ca = s_.get("carteira")
+    if ca:
+        h += '<div class="sc-hd">🧺 Na sua carteira</div>'
+        if ca.get("tem"):
+            h += (f'<div class="sc-it"><span>📊</span><span>Você já tem {_br(ca["tem"], 0)} ações a R$ '
+                  f'{_br(ca["pm_antes"])}. Com esta compra, o preço médio iria para <b>R$ {_br(ca["pm_depois"])}</b>.'
+                  '</span></div>')
+        alto = ca["peso"] > ca["igual"] * 1.5
+        h += (f'<div class="sc-it"><span>{"⚠️" if alto else "✅"}</span><span>{tk} passaria a ser <b>'
+              f'{_br(ca["peso"], 0)}%</b> da carteira (cotas iguais seriam {_br(ca["igual"], 0)}% para '
+              f'{ca["n_acoes"]} ações).' + (" Bazin dividiria o dinheiro em partes iguais: considere investir menos "
+                                             "nesta e distribuir o resto." if alto else "") + '</span></div>')
+    h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("Dividendos pela média dos 3 últimos anos, valores brutos (os JCP têm imposto retido na fonte). Não "
+               "considera custos de corretagem nem variações futuras do lucro. Menos de 100 ações se compram no mercado "
+               f"fracionário, com o código {tk}F.")
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2828,6 +2941,8 @@ def analise_individual(tk: str, k: str = ""):
         pontos_fortes_atencao(tk)
     with st.expander("🔔 Quando reavaliar"):
         quando_reavaliar(tk, pr)
+    with st.expander("🛒 Simular compra"):
+        simular_compra(tk, k)
     st.caption("Parecer automático a partir dos critérios dos livros e dos dados da CVM, da B3 e do Yahoo. "
                "Não é recomendação: confira os balanços e as notícias da empresa.")
     st.divider()

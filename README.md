@@ -66,6 +66,9 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - **Quando reavaliar**: escada com os preços que mudam a decisão (comprar até, nº de Graham, preço teto, limite
   de Bazin, máxima e mínima de 52 semanas) e onde está o preço de hoje; o dividendo mínimo para manter a ação; os
   sinais de alerta e como estão hoje; a data-limite do próximo balanço na CVM; e a tabela "E se cair mais?".
+- **Simular compra**: para o valor que você digitar, quantas ações, dividendos por ano e por mês, se o preço
+  está dentro do limite dos livros, quanto valem pelo número de Graham, cenários de preço (máxima, nº de Graham,
+  queda de 20%), compra em 3 partes e o efeito em Minha carteira (preço médio e peso).
 - **O que Bazin diria**: veredito do livro, dividend yield de cada ano em barras com a marca de 6%, conta do preço
   teto, critérios com placar, quanto R$ 10.000 renderiam, quando ele venderia e a lição para o caso.
 

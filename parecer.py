@@ -590,3 +590,88 @@ def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_mi
                     "compra": bool(lim) and p <= min(lim)})
     return {"escada": escada, "preco": preco, "div": div, "datas": datas, "sinais": sinais, "sim": sim,
             "dy_min": dy_min}
+
+
+def simular_compra(valor: float, l: pd.Series, bv: dict, modo: str = "hoje", cart: list | None = None,
+                   precos: dict | None = None, dy_min: float = 6.0) -> dict:
+    """Simula a compra de `valor` reais da ação: quantas ações, renda, desconto pelos livros, cenários em 1 ano,
+    compra em 3 partes (Graham) e o efeito na carteira do usuário."""
+    preco = float(l["Preço (R$)"])
+    tk = l.name if isinstance(l.name, str) else ""
+    ng, teto = l["Nº de Graham (R$)"], bv.get("Preço teto Bazin (R$)")
+    div_m, dy12 = bv.get("Dividendo médio 3a (R$)"), bv.get("DY 12m %")
+    ap = [v for ok_, v in ((bool(l["Aprovada Graham"]), ng), (bool(l["Bazin aprovada"]), teto)) if ok_ and _ok(v)]
+    ate = min(ap) if ap else None
+    out = {"preco": preco, "valor": valor, "ate": ate}
+
+    # ---- a compra ----
+    if modo == "partes":
+        # Graham: comprar aos poucos. 1/3 hoje e 1/3 se cair 10% e 20% (se não cair, compra ao preço de hoje).
+        terco = valor / 3
+        partes = []
+        for q, nome in ((0, "Hoje"), (-10, "Se cair 10%"), (-20, "Se cair 20%")):
+            p = preco * (1 + q / 100)
+            n = int(terco // p)
+            partes.append({"quando": nome, "preco": p, "acoes": n, "custo": n * p})
+        n_tot = sum(p_["acoes"] for p_ in partes)
+        custo = sum(p_["custo"] for p_ in partes)
+        out["partes"] = partes
+        out["pm_partes"] = custo / n_tot if n_tot else None
+        n_hoje = int(valor // preco)                     # para os números abaixo, a compra completa hoje
+    else:
+        n_hoje = int(valor // preco)
+    n = n_hoje
+    custo = n * preco
+    out.update(acoes=n, custo=custo, sobra=valor - custo)
+    if n == 0:
+        return out
+
+    # ---- renda ----
+    if _ok(div_m) and div_m > 0:
+        out["renda_ano"] = n * div_m
+        out["renda_mes"] = n * div_m / 12
+        out["yield"] = div_m / preco * 100
+        out["anos_volta"] = custo / (n * div_m)          # anos de dividendos para devolver o valor investido
+    if _ok(dy12) and dy12 > 0:
+        out["renda_12m"] = custo * dy12 / 100
+
+    # ---- quanto vale pelos livros ----
+    if _ok(ng) and ng > 0:
+        out["valor_graham"] = n * ng
+        out["desc_graham"] = (1 - preco / ng) * 100
+    if _ok(teto) and teto > 0:
+        out["desc_teto"] = (1 - preco / teto) * 100
+    if ate:
+        out["dentro"] = preco <= ate
+
+    # ---- cenários em 1 ano (preço + dividendos de 1 ano) ----
+    cen = []
+    alvos = []
+    if _ok(l.get("Máx. 52s (R$)")):
+        alvos.append(("Volta à máxima de 52 semanas", float(l["Máx. 52s (R$)"])))
+    if _ok(ng) and ng > preco:
+        alvos.append(("Chega ao nº de Graham", float(ng)))
+    alvos.append(("Fica no mesmo preço", preco))
+    alvos.append(("Cai mais 20%", preco * 0.8))
+    if _ok(l.get("Mín. 52s (R$)")) and l["Mín. 52s (R$)"] < preco * 0.8:
+        alvos.append(("Volta à mínima de 52 semanas", float(l["Mín. 52s (R$)"])))
+    div_ano = n * div_m if _ok(div_m) and div_m > 0 else 0.0
+    for nome, p in sorted(alvos, key=lambda x: -x[1]):
+        fim = n * p + div_ano
+        cen.append({"cenario": nome, "preco": p, "final": fim, "ganho": fim - custo, "pct": (fim / custo - 1) * 100})
+    out["cenarios"] = cen
+    out["div_ano"] = div_ano
+
+    # ---- na sua carteira ----
+    if cart:
+        precos = precos or {}
+        tot = sum(c["q"] * precos.get(c["t"], c["pm"]) for c in cart)
+        atual = next((c for c in cart if c["t"] == tk), None)
+        pos = (atual["q"] * preco if atual else 0) + custo
+        cart_out = {"total_antes": tot, "peso": pos / (tot + custo) * 100, "n_acoes": len(cart) + (0 if atual else 1)}
+        if atual:
+            q2 = atual["q"] + n
+            cart_out.update(tem=atual["q"], pm_antes=atual["pm"], pm_depois=(atual["q"] * atual["pm"] + custo) / q2)
+        cart_out["igual"] = 100 / cart_out["n_acoes"]
+        out["carteira"] = cart_out
+    return out
