@@ -151,6 +151,15 @@ def anos_seguidos_dividendos(anos: list[int]) -> int:
     return n
 
 
+def historico_truncado(anos: list[int], seguidos: int) -> bool:
+    """True se a sequência de dividendos começa no primeiro ano das fontes e tem de 15 a 19 anos: a sequência
+    real provavelmente é maior, mas as fontes (Yahoo e B3) só guardam o histórico desde cerca de 2008."""
+    if not anos or not 15 <= seguidos < 20:
+        return False
+    ano_fim = date.today().year if date.today().year in set(anos) else date.today().year - 1
+    return ano_fim - seguidos + 1 == min(anos)
+
+
 def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: float) -> dict:
     """Devolve indicadores, checklist defensivo/empreendedor e classificação de Graham."""
     lpa, vpa = f.get("lpa"), f.get("vpa")
@@ -218,7 +227,11 @@ def avaliar(f: dict, preco: float, setor: str, taxa_rf: float, receita_min: floa
         ("3. Estabilidade de lucros", ok(sem_prejuizo) if lucros else None,
          f"lucro em todos os {len(lucros)} anos disponíveis (Graham: 10)" if sem_prejuizo
          else f"houve prejuízo nos {len(lucros)} anos disponíveis" if lucros else "sem dados"),
-        ("4. Histórico de dividendos", ok(anos_div >= 20), f"{anos_div} anos seguidos (mín. 20)"),
+        ("4. Histórico de dividendos",
+         None if historico_truncado(f.get("anos_div", []), anos_div) else ok(anos_div >= 20),
+         f"{anos_div} anos seguidos, em todo o histórico das fontes (desde {min(f.get('anos_div'))}): "
+         "não dá para confirmar os 20" if historico_truncado(f.get("anos_div", []), anos_div)
+         else f"{anos_div} anos seguidos (mín. 20)"),
         ("5. Crescimento dos lucros", ok(pd.notna(cresc) and cresc >= 100 / 3) if pd.notna(cresc) else None,
          f"{cresc:+.0f}% em {len(lucros)} anos, {cresc_txt} (Graham: +33% em 10)" if pd.notna(cresc) else "sem dados"),
         ("6. P/L moderado", ok(pd.notna(pl3) and pl3 <= 15),

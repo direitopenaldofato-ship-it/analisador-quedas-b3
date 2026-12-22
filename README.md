@@ -17,6 +17,9 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   (preço abaixo do capital de giro líquido).
 - Aviso de **diversificação** (10 a 30 ações) e aba **Lições de Graham**.
 - Limitação: o Yahoo Finance traz só ~4 anos de balanços (Graham pedia 10); o app diz isso em cada critério.
+- **Histórico de dividendos** (critério 4): as fontes só guardam proventos desde cerca de 2008. Quando a empresa
+  pagou em todos os anos disponíveis (15 a 19), o critério fica neutro (❔ "para confirmar") em vez de reprovar por
+  falta de dados; o cartão mostra os 20 anos em casas (pagou, não pagou, sem dados) e o ano a conferir no site de RI.
 
 ## Menu lateral
 - Quadro com o estado dos dados (ações com dados, última cotação, hora do download, fontes) e resumo dos filtros

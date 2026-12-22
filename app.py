@@ -117,6 +117,11 @@ margin:0 0 10px}.gok{border-left-color:#1f8a4c}.gno{border-left-color:#c23b3b}
 .gmf{height:8px;border-radius:4px}.gml{position:absolute;top:-4px;width:2px;height:16px;background:currentColor;
 opacity:.7}.gms{display:flex;justify-content:space-between;font-size:.78rem;margin-top:3px;opacity:.9}
 .gd summary{cursor:pointer;font-size:.88rem;margin-top:6px;opacity:.85}
+.gna.gdu{border-left-color:#d07a00}
+.gfx{display:flex;gap:2px;margin:8px 0 2px}.gfx i{flex:1;height:16px;border-radius:3px}
+.gfl{display:flex;justify-content:space-between;font-size:.72rem;opacity:.75}
+.gfk{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.72rem;opacity:.8;margin-top:3px}
+.gfk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:middle}
 .rc{background:rgba(128,128,128,.09);border-radius:14px;padding:14px 16px;margin:0 0 12px}
 .rc h4{margin:0 0 2px!important;padding:0!important;font-size:1.08rem!important}
 .rc .rs{font-size:.82rem;opacity:.75;margin-bottom:6px}
@@ -454,7 +459,7 @@ def _medidor_html(m, status=None) -> str:
     v, lim = max(m["valor"], 0.0), m["limite"]
     escala = lim if m.get("cheio") else max(lim * 2, v * 1.15)
     passa = (v >= lim if m["maior_melhor"] else v <= lim) if status is None or m.get("cor_propria") else status
-    cor = "#1f8a4c" if passa else "#c23b3b"
+    cor = "#d07a00" if m.get("duvida") else "#1f8a4c" if passa else "#c23b3b"
     return (f'<div class="gm"><div class="gmt"><div class="gmf" style="width:{min(v / escala, 1) * 100:.1f}%;'
             f'background:{cor}"></div><div class="gml" style="left:{lim / escala * 100:.1f}%"></div></div>'
             f'<div class="gms"><span style="color:{cor}">{m["txt_valor"]}</span><span>{m["txt_limite"]}</span></div></div>')
@@ -463,17 +468,38 @@ def _medidor_html(m, status=None) -> str:
 def _cartao_criterio(it, numerado=True, livro="📖 O que Graham diz") -> str:
     from html import escape as e
     st_ = it["status"]
-    cls = {True: "gok", False: "gno", None: "gna"}[st_]
-    ic = {True: "✅", False: "❌", None: "➖"}[st_]
+    fx = it.get("faixa")
+    duvida = st_ is None and bool(fx) and bool(it.get("falta"))
+    cls = {True: "gok", False: "gno", None: "gna"}[st_] + (" gdu" if duvida else "")
+    ic = "❔" if duvida else {True: "✅", False: "❌", None: "➖"}[st_]
     titulo = (f"{it['n']}. " if numerado else "") + it["titulo"]
     h = (f'<div class="gc {cls}"><div class="gh"><span>{ic}</span><span class="gt">{e(titulo)}</span>'
          f'<span class="gb">{e(str(it["destaque"]))}</span></div>')
     if it.get("regra"):
         h += f'<div class="gr">Regra: {e(it["regra"])}</div>'
-    h += _medidor_html(it.get("medidor"), st_)
+    med_ = dict(it["medidor"], duvida=True) if duvida and it.get("medidor") else it.get("medidor")
+    h += _medidor_html(med_, st_)
+    if fx:
+        # uma casa por ano nos últimos 20: verde pagou, vermelho não pagou, cinza antes do histórico das fontes
+        casas = ""
+        for a_ in fx["anos"]:
+            if a_ < fx["primeiro"]:
+                c_, t_ = "rgba(128,128,128,.22)", "sem dados"
+            elif a_ in fx["pagos"]:
+                c_, t_ = "#1f8a4c", "pagou"
+            else:
+                c_, t_ = "#c23b3b", "não pagou"
+            casas += f'<i title="{a_}: {t_}" style="background:{c_}"></i>'
+        h += (f'<div class="gfx">{casas}</div><div class="gfl"><span>{fx["anos"][0]}</span>'
+              f'<span>os 20 anos que Graham pede</span><span>{fx["anos"][-1]}</span></div>'
+              '<div class="gfk"><span><i style="background:#1f8a4c"></i>pagou</span>'
+              '<span><i style="background:#c23b3b"></i>não pagou</span>'
+              + ('<span><i style="background:rgba(128,128,128,.3)"></i>antes do histórico das fontes</span>'
+                 if fx["anos"][0] < fx["primeiro"] else "") + '</div>')
     h += f'<p class="gp"><b>Nesta empresa:</b> {e(it["leitura"])}</p>'
     if it.get("falta"):
-        h += f'<p class="gp"><b>{"🎯 Para passar" if st_ is False else "🎯 Limite"}:</b> {e(it["falta"])}</p>'
+        rot_ = "🔎 Para confirmar" if duvida else "🎯 Para passar" if st_ is False else "🎯 Limite"
+        h += f'<p class="gp"><b>{rot_}:</b> {e(it["falta"])}</p>'
     h += f'<details class="gd"><summary>{livro}</summary><p class="gp">{e(it["graham"])}</p></details></div>'
     return h
 

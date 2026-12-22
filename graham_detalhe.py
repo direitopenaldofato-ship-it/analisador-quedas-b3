@@ -187,27 +187,53 @@ def detalhar(f: dict, av: dict, preco: float, setor: str, taxa_rf: float, receit
                "mostra lucros reais (em dinheiro) e uma administração que respeita o acionista.")
     anos_div = sorted(set(f.get("anos_div") or []))
     seguidos = g.anos_seguidos_dividendos(anos_div)
+    div_ano = f.get("div_ano") or {}
+    faixa = None
     if anos_div:
         ano_fim = date.today().year if date.today().year in anos_div else date.today().year - 1
         inicio = ano_fim - seguidos + 1 if seguidos else None
-        leit = (f"{seguidos} anos seguidos com dividendos" + (f", de {inicio} a {ano_fim}." if seguidos else ".")
-                if seguidos else "Não pagou dividendos no último ano completo.")
-        truncado = bool(seguidos) and inicio == anos_div[0]
-        if truncado:
-            leit += (f" O histórico das fontes começa em {anos_div[0]}: a sequência real pode ser maior, "
-                     "vale conferir no site de RI da empresa.")
+        truncado = g.historico_truncado(anos_div, seguidos)
         sem = [a for a in range(anos_div[0], ano_fim + 1) if a not in anos_div]
-        if sem:
-            leit += f" Anos sem dividendos desde {anos_div[0]}: {', '.join(map(str, sem[-5:]))}."
-        falta = None if est_d[3] else (
-            f"Faltam {20 - seguidos} {'ano' if 20 - seguidos == 1 else 'anos'} de pagamentos seguidos "
-            f"(chegaria a 20 em {ano_fim + 20 - seguidos}, se continuar pagando)"
-            + (", ou menos, se o histórico anterior a " + str(anos_div[0]) + " confirmar pagamentos." if truncado else "."))
+        if not seguidos:
+            leit = "Não pagou dividendos no último ano completo: a sequência está zerada."
+        elif truncado:
+            leit = (f"Pagou dividendos em todos os {seguidos} anos que as fontes guardam ({inicio} a {ano_fim}), sem "
+                    f"nenhuma interrupção. As fontes (Yahoo e B3) só têm o histórico desde {anos_div[0]}: por isso não "
+                    "dá para confirmar os 20 anos, e o critério fica neutro em vez de reprovar a empresa por falta "
+                    "de dados.")
+        else:
+            leit = f"{seguidos} anos seguidos com dividendos, de {inicio} a {ano_fim}."
+            if sem:
+                leit += (f" A sequência foi interrompida em {sem[-1]}"
+                         + (f" (outros anos sem pagamento: {', '.join(map(str, sem[-4:-1]))})" if len(sem) > 1 else "")
+                         + ": Graham quer pagamentos sem interrupção.")
+        # quanto pagou: tendência dos últimos anos
+        vals = [(a, div_ano.get(a, 0.0)) for a in range(max(anos_div[0], ano_fim - 9), ano_fim + 1)]
+        if len(vals) >= 6 and all(v > 0 for _, v in vals[:3]) and all(v > 0 for _, v in vals[-3:]):
+            m0, m1 = sum(v for _, v in vals[:3]) / 3, sum(v for _, v in vals[-3:]) / 3
+            leit += (f" Nos últimos {len(vals)} anos, o dividendo por ação "
+                     + (f"cresceu {_pc((m1 / m0 - 1) * 100)}" if m1 >= m0 else f"caiu {_pc((1 - m1 / m0) * 100)}")
+                     + " (média dos 3 primeiros contra a dos 3 últimos).")
+        faixa = {"anos": list(range(min(anos_div[0], ano_fim - 19), ano_fim + 1)), "pagos": set(anos_div),
+                 "primeiro": anos_div[0], "inicio_seq": inicio}
+        if est_d[3]:
+            falta = None
+        elif truncado:
+            falta = (f"Confirme no site de relações com investidores se a empresa pagou dividendos "
+                     + (f"de {inicio - (20 - seguidos)} a {inicio - 1}" if 20 - seguidos > 1 else f"em {inicio - 1}")
+                     + f". Se pagou, passa no critério; se não, chegaria a 20 anos em {ano_fim + 20 - seguidos}.")
+        else:
+            n_ = 20 - seguidos
+            falta = (f"{'Falta' if n_ == 1 else 'Faltam'} {n_} {'ano' if n_ == 1 else 'anos'} de pagamentos seguidos: "
+                     f"chegaria a 20 em {ano_fim + n_}, se pagar todos os anos até lá.")
+        dest = (f"{seguidos} anos (desde {anos_div[0]})" if truncado else f"{seguidos} anos seguidos")
     else:
-        leit, falta = "Sem histórico de dividendos nas fontes.", None
-    d.append(_item(4, "Histórico de dividendos", est_d[3], f"{seguidos} anos seguidos", "20 anos seguidos",
-                   graham4, leit, falta, _medidor(seguidos, 20, True, f"{seguidos} anos", "mín. 20", cheio=True),
-                   "dividendos" if anos_div else None))
+        leit, falta, dest, truncado = "Sem histórico de dividendos nas fontes.", None, "sem dados", False
+    it4 = _item(4, "Histórico de dividendos", est_d[3], dest, "20 anos seguidos, sem interrupção",
+                graham4, leit, falta, _medidor(seguidos, 20, True, f"{seguidos} anos", "mín. 20", cheio=True),
+                "dividendos" if anos_div else None)
+    it4["faixa"] = faixa
+    d.append(it4)
 
     # 5. Crescimento
     graham5 = ("Aumento de pelo menos um terço no lucro por ação em 10 anos, comparando a média dos 3 primeiros "

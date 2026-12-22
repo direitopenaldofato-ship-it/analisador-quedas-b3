@@ -403,6 +403,10 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
     if v is True:
         add(True, "Dividendos", "Paga dividendos há mais de 20 anos seguidos",
             "Graham pede 20 anos sem interrupção: é a prova de que a empresa divide o lucro em qualquer cenário.", 2)
+    elif v is None and "histórico das fontes" in t:
+        add(True, "Dividendos", f"Pagou dividendos em todos os anos do histórico ({t.split(' anos')[0]} anos)",
+            "As fontes só guardam dados desde cerca de 2008; não dá para confirmar os 20 anos de Graham, mas não "
+            "há nenhuma interrupção.", 1)
     elif v is False and t:
         add(False, "Dividendos", f"Histórico de dividendos curto: {t.split(' (')[0]}",
             "Graham pede 20 anos seguidos de dividendos para o investidor defensivo.", 1)
