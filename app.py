@@ -4450,9 +4450,29 @@ def analise_individual(tk: str, k: str = ""):
     links_acao(tk)
 
 
-@st.dialog("Análise individual", width="large")
-def abrir_analise(tk: str):
+def _fechou_analise():
+    """O usuário fechou a análise (X, fora da janela ou Esc): não reabrir nas próximas execuções."""
+    st.session_state.pop("dlg_tk", None)
+
+
+@st.dialog("Análise individual", width="large", on_dismiss=_fechou_analise)
+def _janela_analise(tk: str):
     analise_individual(tk, "_dlg")
+
+
+_DLG_NESTA_EXECUCAO = []
+
+
+def abrir_analise(tk: str):
+    """Abre a análise individual e a mantém aberta enquanto o usuário não fechar.
+
+    Sem isso a janela some sozinha: depois do toque num ticker a página recarrega, o app recebe a carteira guardada
+    no aparelho e roda de novo, e uma janela que não é chamada de novo nessa execução é fechada pelo Streamlit."""
+    st.session_state["dlg_tk"] = tk
+    if _DLG_NESTA_EXECUCAO:                          # uma janela por execução
+        return
+    _DLG_NESTA_EXECUCAO.append(tk)
+    _janela_analise(tk)
 
 
 # ---------------- Ranking de quedas ----------------
@@ -5008,7 +5028,10 @@ if _pedida:
     if _pedida in dados and _pedida in set(tab["Ticker"]):
         abrir_analise(_pedida)
     else:
+        st.session_state.pop("dlg_tk", None)
         st.toast(f"{_pedida} não está no universo analisado agora.")
+elif st.session_state.get("dlg_tk") in dados:
+    abrir_analise(st.session_state["dlg_tk"])           # continua aberta numa nova execução (ex.: carteira carregou)
 
 
 painel_topo()
