@@ -56,8 +56,10 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 
 ## Análise individual
 - Ficha no topo com preço, variações, **nota de 0 a 100**, situação em cada livro e posição no setor.
-- **Raio-X em 6 notas** (margem de Graham, qualidade, lucro × renda fixa, yield, preço × teto e desconto) em radar,
-  comparado com a mediana do setor, e tabela **entre os pares** (`ficha.py`).
+- **Raio-X em 6 notas** (margem de Graham, qualidade, lucro × renda fixa, yield, preço × teto e desconto): cada nota
+  vira uma pergunta simples ("Está barata pela conta de Graham?") com barra de 0 a 100, a régua do que significam 0,
+  50 e 100, o número real por trás e a comparação com a ação típica do setor; o radar fica opcional. Tabela
+  **entre os pares** (`ficha.py`).
 - Histórico da ação nos alertas, links para ir além, botões ‹ › para passar de uma ação a outra e modo
   **Comparar duas** (radar sobreposto, critérios lado a lado e preço base 100).
 - **O que Graham diria**: veredito do livro, a empresa é sólida? (7 critérios do cap. 14, com placar, e o perfil

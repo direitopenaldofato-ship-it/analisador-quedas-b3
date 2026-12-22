@@ -1773,25 +1773,133 @@ def _radar(series, altura_pc=400, altura_cel=370):
     mostrar(fig, altura_pc, altura_cel)
 
 
+RX_CSS = """<style>
+.rxi{font-size:.9rem;line-height:1.45;margin:0 0 10px}
+.rxg{display:flex;align-items:center;gap:12px;border-radius:12px;padding:10px 12px;margin:0 0 12px;
+background:rgba(128,128,128,.08)}
+.rxg .rx-n{flex:0 0 auto;width:58px;height:58px;border-radius:50%;color:#fff;display:flex;flex-direction:column;
+align-items:center;justify-content:center;font-weight:800;font-size:1.35rem;line-height:1}
+.rxg .rx-n small{font-size:.55rem;font-weight:600;opacity:.9}.rxg .rx-t{font-size:.88rem;line-height:1.4}
+.rxc{border:1px solid rgba(128,128,128,.22);border-radius:12px;padding:9px 12px;margin:0 0 9px}
+.rxc .rx-h{display:flex;align-items:baseline;gap:8px}.rxc .rx-q{font-weight:700;flex:1 1 auto;font-size:.95rem}
+.rxc .rx-v{font-weight:800;font-size:1.05rem}.rxc .rx-e{font-size:.74rem;opacity:.65;margin-top:-1px}
+.rx-b{position:relative;height:10px;border-radius:5px;background:rgba(128,128,128,.17);margin:8px 0 3px}
+.rx-b i{position:absolute;left:0;top:0;height:10px;border-radius:5px}
+.rx-b b{position:absolute;top:-4px;width:3px;height:18px;border-radius:2px;background:#7a7a7a}
+.rx-b em{position:absolute;top:-3px;width:1px;height:16px;background:rgba(128,128,128,.55)}
+.rx-l{display:flex;justify-content:space-between;font-size:.68rem;opacity:.6}
+.rxc .rx-d{font-size:.86rem;line-height:1.42;margin-top:5px}.rxc .rx-s{font-size:.8rem;opacity:.78;margin-top:3px}
+.rx-k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.75rem;opacity:.8;margin:2px 0 10px}
+.rx-k span{display:inline-flex;align-items:center;gap:4px}
+</style>"""
+
+
 def raio_x(tk):
+    """Raio-X da ação em 6 notas de 0 a 100, cada uma explicada como uma pergunta simples."""
+    from html import escape as esc
     st.subheader("🧭 Raio-X em 6 notas")
     pp = fi.pares(tab, GRUPO, tk, NOTAS)
     n = NOTAS.loc[tk].drop("Nota").to_dict()
     med = NOTAS.loc[pp["Ticker"]].drop(columns="Nota").median().to_dict()
-    _radar([(tk, n, "rgb(59,111,214)", False), ("Mediana do setor", med, "rgb(150,150,150)", True)])
-    melhor, pior = fi.leitura_notas(n, med)
-    frase = []
-    if melhor:
-        frase.append("**Melhor que o setor em:** " + ", ".join(m.lower() for m in melhor) + ".")
-    if pior:
-        frase.append("**Pior que o setor em:** " + ", ".join(m.lower() for m in pior) + ".")
-    if frase:
-        st.markdown(" ".join(frase))
-    with st.expander("Como as notas são calculadas"):
-        st.markdown("\n".join(f"- **{k}** ({v:.0f}): {fi.EIXOS[k]}." for k, v in n.items()))
-        st.caption("Cada eixo vai de 0 a 100; quanto mais longe do centro, melhor pelos livros. A nota geral é a média, "
-                   "com o desconto valendo metade: queda sem valor por trás não é virtude. É um resumo visual, não "
-                   "substitui a aprovação pelos critérios completos.")
+    l = tab.set_index("Ticker").loc[tk]
+    nota = NOTAS.loc[tk, "Nota"]
+    setor_ = GRUPO[tab["Ticker"] == tk].iloc[0]
+    nm = lambda v: "ótimo" if v >= 75 else "bom" if v >= 60 else "regular" if v >= 40 else "fraco"
+    R = lambda v: "R$&nbsp;" + _br(v)
+
+    def ok(v):
+        return pd.notna(v)
+
+    mg, ng = l.get("Margem de Graham %"), l.get("Nº de Graham (R$)")
+    pl_ = l.get("P/L")
+    lp = 100 / pl_ if ok(pl_) and pl_ > 0 else np.nan
+    dy3, mb = l.get("DY médio 3a %"), l.get("Margem Bazin %")
+    teto_ = l.get("Preço teto Bazin (R$)")
+    qd_ = l.get("Da máx. 52s %")
+    crit = l.get("Critérios defensivos", 0)
+    preco_ = l["Preço (R$)"]
+    # pergunta, o número por trás, régua (0 / 50 / 100)
+    info = {
+        "Margem de Graham": (
+            "Está barata pela conta de Graham?",
+            (f"O valor de Graham (√22,5 × LPA × VPA) é {R(ng)}: {_br(abs(mg), 0)}% "
+             f"{'acima' if mg >= 0 else 'abaixo'} do preço de {R(preco_)}."
+             + (" Quanto mais o valor supera o preço, maior a margem de segurança." if mg >= 0 else
+                " O preço já está acima do valor: sem margem de segurança."))
+            if ok(mg) and ok(ng) else "Sem número de Graham: a empresa não tem lucro ou patrimônio positivo.",
+            ("50% acima do valor", "no valor", "50% abaixo")),
+        "Qualidade": (
+            "A empresa é sólida?",
+            f"Cumpre {int(crit)} dos 7 critérios do investidor defensivo de Graham (tamanho, finanças, lucros, "
+            "dividendos, crescimento, P/L e P/VPA).",
+            ("0 de 7", "3,5 de 7", "7 de 7")),
+        "Lucro × renda fixa": (
+            "O lucro rende mais que a renda fixa?",
+            (f"Lucro de {_br(lp, 1)}% sobre o preço por ano (o inverso do P/L de {_br(pl_, 1)}), contra "
+             f"{_br(taxa_rf, 1)}% da renda fixa. "
+             + ("Ganha da renda fixa." if lp >= taxa_rf else "Perde para a renda fixa: o risco da ação não compensa."))
+            if ok(lp) else "Sem lucro nos últimos 12 meses: a nota é zero.",
+            ("lucro zero", "igual à renda fixa", "o dobro")),
+        "Yield": (
+            "Paga bons dividendos?",
+            (f"Dividend yield médio de {_br(dy3, 1)}% nos últimos 3 anos; Bazin pede no mínimo {dy_min:g}%."
+             if ok(dy3) and dy3 > 0 else "Não pagou dividendos nos últimos 3 anos."),
+            ("0%", f"{dy_min:g}% (mínimo)", f"{2 * dy_min:g}% ou mais")),
+        "Preço × teto": (
+            "Está abaixo do preço teto de Bazin?",
+            (f"O teto (dividendo médio × 16,67) é {R(teto_)}: {_br(abs(mb), 0)}% "
+             f"{'acima' if mb >= 0 else 'abaixo'} do preço de hoje."
+             + (" Dá para comprar pelo critério de Bazin." if mb >= 0 else " Está cara para Bazin."))
+            if ok(mb) and ok(teto_) else "Sem dividendos, não há preço teto: a nota é zero.",
+            ("50% acima do teto", "no teto", "50% abaixo")),
+        "Desconto": (
+            "Quanto caiu da máxima do ano?",
+            (f"Está {_br(abs(qd_), 0)}% abaixo da máxima de 52 semanas. Vale metade na nota geral: queda sem "
+             "valor por trás não é virtude, só oportunidade se as outras notas forem boas.") if ok(qd_) else "Sem dados.",
+            ("na máxima", "−25%", "−50% ou mais")),
+    }
+    curto = {"Margem de Graham": "preço pela conta de Graham", "Qualidade": "solidez da empresa",
+             "Lucro × renda fixa": "lucro contra a renda fixa", "Yield": "dividendos",
+             "Preço × teto": "preço contra o teto de Bazin", "Desconto": "queda desde a máxima"}
+    ordem = sorted(n, key=lambda k: -n[k])
+    fortes = [k for k in ordem if n[k] >= 60][:2]
+    fracas = [k for k in ordem[::-1] if n[k] < 40][:2]
+    resumo = (f"Nota geral <b>{nota:.0f}</b> ({nm(nota)}), a média das 6 notas abaixo. "
+              + (f"✅ Vai bem em: {' e '.join(curto[k] for k in fortes)}. " if fortes else "")
+              + (f"⚠️ Vai mal em: {' e '.join(curto[k] for k in fracas)}." if fracas else ""))
+    h = (RX_CSS + '<div class="rxi">Cada nota responde a uma pergunta dos livros e vai de <b>0</b> (ruim) a '
+         '<b>100</b> (ótimo). <b>50</b> é o limite do livro: na conta de Graham, no teto de Bazin, no yield mínimo '
+         'ou empatado com a renda fixa.</div>'
+         f'<div class="rxg"><div class="rx-n" style="background:{_cor_nota(nota)}">{nota:.0f}<small>de 100</small></div>'
+         f'<div class="rx-t">{resumo}</div></div>'
+         f'<div class="rx-k"><span><i style="display:inline-block;width:14px;height:8px;border-radius:3px;'
+         f'background:linear-gradient(90deg,#c23b3b,#b7791f,#1f8a4c)"></i>nota de {esc(tk)}</span><span><i style="display:inline-block;width:3px;height:12px;'
+         f'background:#7a7a7a"></i>ação típica do setor ({esc(setor_)})</span><span><i style="display:inline-block;'
+         'width:1px;height:12px;background:rgba(128,128,128,.7)"></i>50 = limite do livro</span></div>')
+    for k in fi.EIXOS:
+        v, m_ = n[k], med.get(k, 0)
+        q, det_, (r0, r5, r1) = info[k]
+        dif = v - m_
+        comp = ("bem acima" if dif >= 15 else "um pouco acima" if dif >= 5 else "bem abaixo" if dif <= -15 else
+                "um pouco abaixo" if dif <= -5 else "parecida com")
+        h += (f'<div class="rxc"><div class="rx-h"><span class="rx-q">{esc(q)}</span>'
+              f'<span class="rx-v" style="color:{_cor_nota(v)}">{v:.0f}</span></div>'
+              f'<div class="rx-e">{esc(k)} · '
+              f'{("queda grande" if v >= 60 else "queda média" if v >= 30 else "queda pequena") if k == "Desconto" else nm(v)}</div>'
+              f'<div class="rx-b"><i style="width:{max(v, 1.5):.0f}%;background:{_cor_nota(v)}"></i>'
+              f'<em style="left:50%"></em><b style="left:calc({m_:.0f}% - 1px)"></b></div>'
+              f'<div class="rx-l"><span>0 · {esc(r0)}</span><span>50 · {esc(r5)}</span><span>100 · {esc(r1)}</span></div>'
+              f'<div class="rx-d">{det_}</div>'
+              f'<div class="rx-s">No setor, a nota típica é {m_:.0f}: {esc(tk)} está '
+              f'{"na média" if comp == "parecida com" else comp}.</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    with st.expander("📊 Ver as 6 notas num gráfico só (teia)"):
+        st.markdown("**Como ler:** cada ponta da teia é uma das notas acima. O centro é 0 e a borda é 100: quanto "
+                    f"**maior a área azul**, melhor a ação pelos livros. A linha **cinza tracejada** é a ação típica "
+                    f"do setor; onde o azul passa do cinza, {tk} é melhor que o setor.")
+        _radar([(tk, n, "rgb(59,111,214)", False), ("Típica do setor", med, "rgb(150,150,150)", True)])
+        st.caption("A nota geral é a média das 6, com o desconto valendo metade. É um resumo visual: não substitui "
+                   "a aprovação pelos critérios completos de Graham e Bazin.")
 
 
 def comparar_setor(tk):
