@@ -5,6 +5,7 @@ import recomendacao as rc
 import sr_mercado as sm
 import dividendos as dv
 import ranking as rk
+import rentabilidade as rb
 import setores as se
 import licoes as lv
 import ficha as fi
@@ -829,6 +830,50 @@ def bazin_detalhado(tk, bv, setor, preco, precos, lpa):
     st.caption("Bazin vende quando o yield fica abaixo do mínimo em dois períodos seguidos ou quando notícias "
                "negativas ameaçam o lucro e os dividendos, nunca só porque o preço caiu.")
 
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def cdi_diario(inicio_iso: str):
+    """Taxa diária do CDI: Banco Central; se não responder, a cópia diária do repositório. (série, fonte)"""
+    from datetime import date
+    ini = date.fromisoformat(inicio_iso)
+    try:
+        s_ = rb.cdi_bcb(ini, date.today())
+        if s_ is not None and len(s_) > 5:
+            return s_, "CDI do Banco Central"
+    except Exception:
+        pass
+    try:
+        import json
+        import urllib.request
+        loc = Path(__file__).parent / "data" / "cdi.json"
+        if loc.exists():
+            js = json.loads(loc.read_text(encoding="utf-8"))
+        else:
+            with urllib.request.urlopen(REPO_RAW + "data/cdi.json", timeout=10) as r:
+                js = json.loads(r.read().decode("utf-8"))
+        s_ = rb.serie_de_lista(js.get("serie") or [])
+        if s_ is not None and s_.index[0] <= pd.Timestamp(ini):
+            return s_[s_.index >= pd.Timestamp(ini) - pd.Timedelta(days=10)], "CDI do Banco Central (cópia diária)"
+    except Exception:
+        pass
+    return None, ""
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def ibov_longo():
+    """Ibovespa de 10 anos (ou o de 5, se o longo falhar), para comparar com a carteira."""
+    try:
+        import yfinance as yf
+        s = yf.Ticker("^BVSP").history(period="10y")["Close"].dropna()
+        if getattr(s.index, "tz", None) is not None:
+            s.index = s.index.tz_localize(None)
+        s.index = s.index.normalize()
+        if len(s) > 20:
+            return s
+    except Exception:
+        pass
+    return ibov_hist()
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -2906,6 +2951,130 @@ def _cartao_carteira(r) -> str:
     return h + '</div>'
 
 
+RT_CSS = """<style>
+.rtb{width:100%;border-collapse:collapse;font-size:.84rem}
+.rtb th{font-size:.66rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px}
+.rtb th:first-child,.rtb td:first-child{text-align:left}
+.rtb td{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:7px 3px;text-align:right;white-space:nowrap}
+.rtb td small{display:block;font-size:.68rem;opacity:.65;color:#6b7280;font-weight:400}
+.rtb td.v{font-weight:800}
+.rtv{border-radius:12px;padding:10px 13px;margin:4px 0 10px;font-size:.9rem;line-height:1.45;text-align:left}
+</style>"""
+
+
+def _ct_datas(cart, aberto):
+    """Editor só das datas de compra."""
+    with st.expander("📆 Datas das compras", expanded=aberto):
+        st.caption("Para quem comprou em várias vezes, use uma data no meio do caminho (o app guarda a data média, "
+                   "pesada pelo valor de cada compra). Quem importa da B3 com o extrato de Negociação já recebe as "
+                   "datas certas.")
+        df_ = pd.DataFrame({"Ticker": [c["t"] for c in cart],
+                            "Comprou em": [pd.Timestamp(c["d"]).date() if c.get("d") else None for c in cart]})
+        ed = st.data_editor(df_, hide_index=True, width="stretch", key="ct_datas_ed", disabled=["Ticker"],
+                            column_config={"Comprou em": st.column_config.DateColumn(
+                                "Comprou em", format="DD/MM/YYYY", max_value=pd.Timestamp.today().date())})
+        if st.button("Salvar datas", type="primary", key="ct_datas_ok"):
+            dd = {r["Ticker"]: ct.data_iso(r["Comprou em"]) for _, r in ed.iterrows()}
+            _salvar_carteira([{**c, "d": dd.get(c["t"], c.get("d"))} for c in cart])
+            st.toast("Datas salvas.")
+            st.rerun()
+
+
+def _ct_rentab(cart, tab_c, dados_c, fund_c):
+    """Rentabilidade da carteira contra o CDI e o Ibovespa, com o mesmo dinheiro nas mesmas datas."""
+    from html import escape as esc
+    st.subheader("📈 Rentabilidade × CDI × Ibovespa")
+    com_data = [c for c in cart if c.get("d")]
+    if not com_data:
+        st.info("Informe **quando comprou** cada ação para ver quanto a carteira rendeu contra o CDI e o Ibovespa, "
+                "com o mesmo dinheiro aplicado nas mesmas datas.")
+        _ct_datas(cart, True)
+        return
+    hoje_ = pd.Timestamp.today().normalize()
+    inicio = min(pd.Timestamp(c["d"]) for c in com_data)
+    cdi_, fonte = cdi_diario((inicio - pd.Timedelta(days=10)).date().isoformat())
+    if cdi_ is None:
+        cdi_, fonte = rb.cdi_fixo(taxa_rf, (inicio - pd.Timedelta(days=10)).date(), hoje_.date()), \
+            f"taxa fixa de {_br(taxa_rf, 2)}% ao ano (o Banco Central não respondeu)"
+    idx_ = rb.indice(cdi_)
+    precos_ = tab_c.set_index("Ticker")["Preço (R$)"].to_dict()
+    closes = {}
+    for c in com_data:
+        df_ = dados_c.get(c["t"])
+        if df_ is not None and "Close" in df_:
+            s_ = df_["Close"].dropna()
+            if getattr(s_.index, "tz", None) is not None:
+                s_.index = s_.index.tz_localize(None)
+            s_.index = pd.DatetimeIndex(s_.index).normalize()
+            closes[c["t"]] = s_
+    divs_ = {c["t"]: (fund_c.get(c["t"], {}) or {}).get("div_datas") or [] for c in com_data}
+    r = rb.calcular(cart, precos_, closes, divs_, idx_, ibov_longo(), hoje_)
+    t_ = r["tot"]
+    if r["pos"].empty:
+        st.info("Sem cotação de hoje para as ações com data de compra.")
+        _ct_datas(cart, True)
+        return
+    venceu = t_["ganho"] >= t_["cdi_r"] - t_["investido"]
+    dif = t_["total"] - t_["cdi_r"]
+    cor = "31,138,76" if venceu else "194,59,59"
+    per = (f"desde {t_['inicio']:%d/%m/%Y}" if len(r["pos"]) == 1 else
+           f"desde as datas de compra (a primeira em {t_['inicio']:%d/%m/%Y})")
+    st.markdown(RT_CSS + f'<div class="rtv" style="background:rgba({cor},.08);border:1px solid rgba({cor},.35)">'
+                + (f'✅ <b>Sua carteira está vencendo o CDI</b>: rendeu R$&nbsp;{_br(abs(dif), 0)} a mais do que o mesmo '
+                   f'dinheiro teria rendido no CDI, {per}.' if venceu else
+                   f'🔻 <b>Sua carteira está perdendo para o CDI</b>: rendeu R$&nbsp;{_br(abs(dif), 0)} a menos do que o '
+                   f'mesmo dinheiro teria rendido no CDI, {per}.')
+                + (" Em menos de um ano isso diz pouco: Graham julgava uma carteira em vários anos, nunca em meses."
+                   if t_["idade_dias"] < 365 else "") + '</div>', unsafe_allow_html=True)
+    pct_cdi = t_["pct_cdi"]
+    cartoes([("Sua carteira", _pct(t_["pct"], 1), f"R$ {_br(t_['ganho'], 0)}, com R$ {_br(t_['proventos'], 0)} "
+                                                 "de proventos", "verde" if t_["ganho"] >= 0 else "vermelho"),
+             ("CDI no mesmo período", _pct(t_["cdi_pct"], 1), f"R$ {_br(t_['cdi_r'] - t_['investido'], 0)}", None),
+             ("Ibovespa no mesmo período", _pct(t_["ib_pct"], 1) if pd.notna(t_["ib_pct"]) else "—",
+              f"R$ {_br(t_['ib_r'] - t_['investido'], 0)}" if pd.notna(t_["ib_r"]) else "sem histórico", None),
+             ("% do CDI", f"{_br(pct_cdi, 0)}%" if pd.notna(pct_cdi) else "—",
+              "acima de 100% = venceu o CDI", "verde" if pd.notna(pct_cdi) and pct_cdi >= 100 else "vermelho"),
+             ("Ao ano", _pct(t_["tir"], 1) if pd.notna(t_["tir"]) else "—",
+              f"CDI {_pct(t_['tir_cdi'], 1)} ao ano" if pd.notna(t_["tir_cdi"]) else "aparece com 1 ano de carteira",
+              None)])
+    se = r["serie"]
+    if len(se) > 5 and se["Sua carteira"].notna().any():
+        fig = go.Figure()
+        cores = {"Sua carteira": "#1f8a4c", "CDI": "#8a8f98", "Ibovespa": "#3b6fd6", "Investido": "#c9ced6"}
+        for col in se.columns:
+            fig.add_trace(go.Scatter(
+                x=se.index, y=se[col], name=col, mode="lines",
+                line=dict(color=cores[col], width=3 if col == "Sua carteira" else 1.8,
+                          dash="dot" if col == "Investido" else None, shape="hv" if col == "Investido" else None),
+                hovertemplate=f"{col}: R$ %{{y:,.0f}}<extra></extra>"))
+        fig.update_layout(title="Quanto o seu dinheiro valeria em cada opção", margin=dict(l=10, r=10, t=40, b=10),
+                          yaxis_tickprefix="R$ ", legend=dict(orientation="h", y=-0.15), hovermode="x unified",
+                          separators=",.")
+        fig.update_xaxes(tickformat="%m/%y")
+        mostrar(fig, 380, 330)
+        st.caption("Cada compra entra na sua data nas três opções. **Sua carteira** soma o preço e os proventos "
+                   "(sem reinvestir); **CDI** e **Ibovespa** mostram o que o mesmo valor teria virado.")
+    h = '<table class="rtb"><tr><th>Ação</th><th>Sua ação</th><th>CDI</th><th>Ibov.</th></tr>'
+    for _, p_ in r["pos"].sort_values("Ação %", ascending=False).iterrows():
+        cor_ = "#1f8a4c" if p_["Ação %"] >= p_["CDI %"] else "#c23b3b"
+        h += (f'<tr><td><a class="tk" href="{link_acao(p_["Ticker"])}" target="_self"><b>{esc(p_["Ticker"])} ›</b></a>'
+              f'<small>desde {p_["Desde"]:%m/%Y}</small></td>'
+              f'<td class="v" style="color:{cor_}">{_pct(p_["Ação %"], 1)}<small>proventos R$ {_br(p_["Proventos"], 0)}'
+              f'</small></td><td>{_pct(p_["CDI %"], 1)}</td>'
+              f'<td>{_pct(p_["Ibovespa %"], 1) if pd.notna(p_["Ibovespa %"]) else "—"}</td></tr>')
+    st.markdown(RT_CSS + h + '</table>', unsafe_allow_html=True)
+    notas_ = [f"Fonte do CDI: {fonte}.", "Valores brutos: sem imposto de renda, taxas nem reinvestimento dos "
+              "proventos (o JCP tem 15% retido na fonte).", "Considera só as ações que você tem hoje, com a data média "
+              "das compras; vendas antigas não entram."]
+    if r["sem_data"]:
+        notas_.append(f"Sem data de compra (fora da conta): {', '.join(r['sem_data'])}.")
+    if r.get("sem_hist"):
+        notas_.append(f"Sem histórico de preço desde a compra (fora do gráfico): {', '.join(r['sem_hist'])}.")
+    st.caption(" ".join(notas_))
+    _ct_datas(cart, bool(r["sem_data"]))
+
+
+
 def _ct_form(cart):
     opcoes = sorted({t for v in a.SETORES.values() for t in v} | {t for d in a.BESST.values() for t in d["tickers"]})
     with st.form("ct_add", clear_on_submit=True):
@@ -2914,6 +3083,8 @@ def _ct_form(cart):
         q = c2.number_input("Quantidade", min_value=0, step=1, value=None, placeholder="ex.: 100")
         pm_ = c3.number_input("Preço pago (R$)", min_value=0.0, step=0.01, format="%.2f", value=None,
                               placeholder="ex.: 14,50")
+        dt_ = st.date_input("Data da compra", value="today", max_value="today", format="DD/MM/YYYY",
+                            help="Usada para comparar o seu resultado com o CDI e o Ibovespa no mesmo período.")
         enviar = st.form_submit_button("Adicionar à carteira", type="primary", width="stretch")
     st.caption("Comprou mais de uma vez? Adicione cada compra: o app soma as quantidades e calcula o preço médio.")
     if enviar:
@@ -2923,7 +3094,7 @@ def _ct_form(cart):
         elif not q or not pm_:
             st.error("Informe a quantidade e o preço pago.")
         else:
-            _salvar_carteira(ct.juntar(cart, tk_, float(q), float(pm_)))
+            _salvar_carteira(ct.juntar(cart, tk_, float(q), float(pm_), ct.data_iso(dt_)))
             st.toast(f"{tk_} adicionada à carteira.")
             st.rerun()
 
@@ -2966,9 +3137,11 @@ def _ct_importar_b3(cart):
                             "Quantidade": st.column_config.NumberColumn("Qtd.", min_value=0, format="%g", width=60),
                             "Preço médio (R$)": st.column_config.NumberColumn("Preço médio (R$)", min_value=0.0,
                                                                               format="localized", width=95),
+                            "Comprou em": st.column_config.DateColumn("Data média", format="DD/MM/YYYY", width=90),
                             "De onde veio o preço": st.column_config.TextColumn("Origem do preço")})
     st.caption("Confira as quantidades e preencha os preços médios que faltarem. O preço médio do app não desconta "
-               "taxas; o da sua corretora ou do informe de rendimentos pode ser um pouco diferente.")
+               "taxas; o da sua corretora ou do informe de rendimentos pode ser um pouco diferente. **Data média** é a "
+               "data das compras pesada pelo valor de cada uma, usada para comparar com o CDI.")
     c1, c2 = st.columns(2)
     subst = c1.button("Substituir minha carteira", type="primary", width="stretch", key="ct_b3_sub")
     atual = c2.button("Atualizar só estas ações", width="stretch", key="ct_b3_at")
@@ -3011,11 +3184,14 @@ def minha_carteira():
     # ações da carteira fora do universo do menu: analisadas à parte, sem entrar nas outras abas
     extra = tuple(sorted({c["t"] for c in cart} - set(tab["Ticker"])))
     tab_c, avb_c, notas_c = tab, avb, NOTAS
+    dados_c, fund_c = dados, fund
     if extra:
         try:
             d2, t2 = carregar(extra)
+            dados_c = {**dados, **d2}
             if not t2.empty:
                 f2 = fundamentos(tuple(sorted(d2)), VERSAO_DADOS, do.versao())
+                fund_c = {**fund, **f2}
                 t2, _a2, b2 = pl.combinar(t2, d2, f2, taxa_rf, receita_min, dy_min)
                 tab_c = pd.concat([tab, t2], ignore_index=True)
                 avb_c = {**avb, **b2}
@@ -3079,6 +3255,8 @@ def minha_carteira():
                "de dividendos dos últimos 3 anos.")
 
     # Proventos da carteira
+    _ct_rentab(cart, tab_c, dados_c, fund_c)
+
     st.subheader("📅 Proventos da sua carteira")
     pv = ct.proventos(cart, do.proventos, pd.Timestamp.today().date())
     ano_ = str(pd.Timestamp.today().year)
@@ -3175,7 +3353,8 @@ def minha_carteira():
                             key="ct_ed", column_config={
                                 "Ticker": st.column_config.TextColumn(required=True),
                                 "Quantidade": st.column_config.NumberColumn(min_value=0, step=1, format="%d"),
-                                "Preço médio (R$)": st.column_config.NumberColumn(min_value=0.0, format="%.2f")})
+                                "Preço médio (R$)": st.column_config.NumberColumn(min_value=0.0, format="%.2f"),
+                                "Comprou em": st.column_config.DateColumn("Comprou em", format="DD/MM/YYYY")})
         if st.button("Salvar alterações", type="primary", key="ct_salvar"):
             try:
                 _salvar_carteira(ct.de_tabela(ed))
@@ -3268,13 +3447,18 @@ def sincronizar_carteira():
   let LS = null; try {{ LS = W.localStorage; LS.setItem(K + "_t", "1"); LS.removeItem(K + "_t"); }} catch (e) {{ LS = null; }}
   const ler = () => (LS && LS.getItem(K)) || ckLer() || "";
   const gravar = (x) => {{ try {{ if (LS) {{ if (x) LS.setItem(K, x); else LS.removeItem(K); }} }} catch (e) {{}} ck(x); }};
+  const dia = (x) => /^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$/.test(x || "") ? Date.parse(x + "T12:00:00Z") : NaN;
   const parse = (t) => {{ const o = {{}}, ord = [];
-    (t || "").split("|").forEach(p => {{ const a = p.split(":"); if (a.length !== 3) return;
-      const tk = a[0], q = parseFloat(a[1]), pm = parseFloat(a[2]); if (!tk || !(q > 0) || !(pm > 0)) return;
-      if (o[tk]) {{ const tot = o[tk].q + q; o[tk].pm = (o[tk].q * o[tk].pm + q * pm) / tot; o[tk].q = tot; }}
-      else {{ o[tk] = {{ q: q, pm: pm }}; ord.push(tk); }} }}); return [o, ord]; }};
+    (t || "").split("|").forEach(p => {{ const a = p.split(":"); if (a.length !== 3 && a.length !== 4) return;
+      const tk = a[0], q = parseFloat(a[1]), pm = parseFloat(a[2]), d = dia(a[3]);
+      if (!tk || !(q > 0) || !(pm > 0)) return;
+      if (o[tk]) {{ const v1 = o[tk].q * o[tk].pm, v2 = q * pm, tot = o[tk].q + q;
+        o[tk].d = (isNaN(o[tk].d) || isNaN(d)) ? NaN : (o[tk].d * v1 + d * v2) / (v1 + v2);
+        o[tk].pm = (v1 + v2) / tot; o[tk].q = tot; }}
+      else {{ o[tk] = {{ q: q, pm: pm, d: d }}; ord.push(tk); }} }}); return [o, ord]; }};
   const juntar = (a, b) => {{ const [o, ord] = parse(a + "|" + b);
-    return ord.map(tk => tk + ":" + (+o[tk].q.toFixed(4)) + ":" + (+o[tk].pm.toFixed(4))).join("|"); }};
+    return ord.map(tk => tk + ":" + (+o[tk].q.toFixed(4)) + ":" + (+o[tk].pm.toFixed(4))
+      + (isNaN(o[tk].d) ? "" : ":" + new Date(o[tk].d).toISOString().slice(0, 10))).join("|"); }};
   let n = 0;
   const entregar = (s) => {{
     const el = D.querySelector('.st-key-ctsync input');

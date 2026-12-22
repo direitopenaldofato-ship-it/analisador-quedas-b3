@@ -105,6 +105,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - A carteira é salva sozinha a cada mudança no armazenamento local (localStorage) do aparelho, com cópia num cookie
   (nada é salvo no servidor nem no GitHub). Se a carteira guardada ainda não carregou quando você adiciona uma compra,
   o app junta as duas em vez de apagar a antiga. Backup por **código da carteira** (copiar e colar) ou CSV.
+- **Rentabilidade × CDI × Ibovespa**: com a data de cada compra (data média, pesada pelo valor), o app compara o
+  resultado da carteira (preço + proventos) com o que o mesmo dinheiro teria rendido no CDI (série diária do Banco
+  Central, com cópia diária em `data/cdi.json`) e no Ibovespa, nas mesmas datas: % do CDI, taxa ao ano (TIR),
+  gráfico da evolução e tabela por ação (`rentabilidade.py`). A data entra no formulário de compra, na importação da
+  B3 (extrato de Negociação) ou em “Datas das compras”.
 - **Importar da B3**: a API da Área do Investidor só é liberada para instituições credenciadas, então o app lê os
   extratos em Excel que você baixa lá (Posição, Negociação ou Movimentação). A quantidade vem da posição e o preço
   médio das compras e vendas (vendas saem pelo preço médio; desdobramentos e bonificações entram com custo zero).

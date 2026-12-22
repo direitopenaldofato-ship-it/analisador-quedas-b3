@@ -4,6 +4,7 @@ A carteira fica no localStorage do próprio navegador ("BBAS3:100:14.53|ITSA4:20
 """
 from __future__ import annotations
 
+from datetime import date
 import io
 import math
 import re
@@ -22,35 +23,59 @@ def ticker_valido(t: str) -> bool:
     return bool(re.match(r"^[A-Z]{4}[0-9]{1,2}$", normalizar(t)))
 
 
+def data_iso(v) -> str | None:
+    """Data em AAAA-MM-DD (ou None se vazia ou inválida)."""
+    if v is None or (isinstance(v, float) and math.isnan(v)) or str(v).strip() in ("", "NaT", "None", "nan"):
+        return None
+    try:
+        d = pd.Timestamp(v) if not isinstance(v, str) or "-" in v else pd.to_datetime(v, dayfirst=True)
+        return None if pd.isna(d) else d.date().isoformat()
+    except (ValueError, TypeError):
+        return None
+
+
+def data_media(d1: str | None, v1: float, d2: str | None, v2: float) -> str | None:
+    """Data média ponderada pelo dinheiro investido (None se faltar alguma)."""
+    if not d1 or not d2 or v1 + v2 <= 0:
+        return None
+    o1, o2 = date.fromisoformat(d1).toordinal(), date.fromisoformat(d2).toordinal()
+    return date.fromordinal(round((o1 * v1 + o2 * v2) / (v1 + v2))).isoformat()
+
+
 def ler(txt: str | None) -> list[dict]:
-    """Texto guardado no navegador -> lista de posições."""
+    """Texto guardado no navegador -> lista de posições. Formato: TICKER:qtd:preço médio[:data média da compra]."""
     out = []
     for parte in (txt or "").split("|"):
         try:
-            t, q, p = parte.split(":")
-            t, q, p = normalizar(t), float(q), float(p)
+            a_ = parte.split(":")
+            if len(a_) not in (3, 4):
+                continue
+            t, q, p = normalizar(a_[0]), float(a_[1]), float(a_[2])
+            d = data_iso(a_[3]) if len(a_) == 4 else None
             if ticker_valido(t) and q > 0 and p > 0:
-                out.append({"t": t, "q": q, "pm": p})
+                out.append({"t": t, "q": q, "pm": p, "d": d})
         except ValueError:
             continue
     return out
 
 
 def escrever(cart: list[dict]) -> str:
-    return "|".join(f'{c["t"]}:{c["q"]:g}:{c["pm"]:.4f}'.rstrip("0").rstrip(".") for c in cart)
+    return "|".join(f'{c["t"]}:{c["q"]:g}:' + f'{c["pm"]:.4f}'.rstrip("0").rstrip(".")
+                    + (f':{c["d"]}' if c.get("d") else "") for c in cart)
 
 
-def juntar(cart: list[dict], t: str, q: float, pm: float) -> list[dict]:
-    """Nova compra: soma a quantidade e recalcula o preço médio."""
+def juntar(cart: list[dict], t: str, q: float, pm: float, d: str | None = None) -> list[dict]:
+    """Nova compra: soma a quantidade, recalcula o preço médio e a data média (pesada pelo dinheiro)."""
     t = normalizar(t)
     novo = [dict(c) for c in cart]
     for c in novo:
         if c["t"] == t:
             tot = c["q"] + q
+            c["d"] = data_media(c.get("d"), c["q"] * c["pm"], d, q * pm)
             c["pm"] = (c["q"] * c["pm"] + q * pm) / tot
             c["q"] = tot
             return novo
-    return novo + [{"t": t, "q": q, "pm": pm}]
+    return novo + [{"t": t, "q": q, "pm": pm, "d": d}]
 
 
 def _num(v) -> float:
@@ -69,6 +94,7 @@ def de_tabela(df: pd.DataFrame) -> list[dict]:
     cq = next((cols[k] for k in cols if k.startswith("quant")), None)
     cp = next((cols[k] for k in cols if "médio" in k or "medio" in k or k.startswith("preço") or k.startswith("preco")),
               None)
+    cd = next((cols[k] for k in cols if k.startswith("comprou") or k.startswith("data")), None)
     if not (ct and cq and cp):
         raise ValueError("A tabela precisa das colunas Ticker, Quantidade e Preço médio.")
     cart: list[dict] = []
@@ -78,7 +104,7 @@ def de_tabela(df: pd.DataFrame) -> list[dict]:
         except (ValueError, TypeError):
             continue
         if ticker_valido(t) and q > 0 and p > 0 and not (math.isnan(q) or math.isnan(p)):
-            cart = juntar(cart, t, q, p)
+            cart = juntar(cart, t, q, p, data_iso(r[cd]) if cd else None)
     return cart
 
 
@@ -89,13 +115,15 @@ def de_csv(dados: bytes) -> list[dict]:
 
 
 def para_csv(cart: list[dict]) -> bytes:
-    df = pd.DataFrame([{"Ticker": c["t"], "Quantidade": c["q"], "Preço médio (R$)": round(c["pm"], 4)} for c in cart])
+    df = pd.DataFrame([{"Ticker": c["t"], "Quantidade": c["q"], "Preço médio (R$)": round(c["pm"], 4),
+                        "Comprou em": c.get("d") or ""} for c in cart])
     return df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
 
 
 def tabela_edicao(cart: list[dict]) -> pd.DataFrame:
     return pd.DataFrame({"Ticker": [c["t"] for c in cart], "Quantidade": [c["q"] for c in cart],
-                         "Preço médio (R$)": [round(c["pm"], 2) for c in cart]})
+                         "Preço médio (R$)": [round(c["pm"], 2) for c in cart],
+                         "Comprou em": [pd.Timestamp(c["d"]).date() if c.get("d") else None for c in cart]})
 
 
 # ---------------- leitura dos livros ----------------
@@ -477,18 +505,21 @@ def importar_b3(arquivos: list[tuple[str, bytes]]) -> dict:
     res: dict[str, dict] = {}
     sem_preco = set()
     for dt, tk, q, p in sorted(ops, key=lambda x: x[0]):
-        c = res.setdefault(tk, {"q": 0.0, "custo": 0.0})
+        c = res.setdefault(tk, {"q": 0.0, "custo": 0.0, "d": None})
         if q > 0:
             if p is None or not np.isfinite(p):
                 sem_preco.add(tk)
                 p = c["custo"] / c["q"] if c["q"] > 0 else 0.0
+            if dt is not None and dt > pd.Timestamp("1990-01-01") and q * p > 0:
+                d_ = dt.date().isoformat()
+                c["d"] = data_media(c["d"], c["custo"], d_, q * p) if c["d"] and c["custo"] > 0 else d_
             c["custo"] += q * p
             c["q"] += q
         else:
             pm_ = c["custo"] / c["q"] if c["q"] > 0 else 0.0
             c["q"] = max(c["q"] + q, 0.0)
             c["custo"] = pm_ * c["q"]
-    ops_out = {tk: {"q": c["q"], "pm": c["custo"] / c["q"] if c["q"] > 0 else np.nan}
+    ops_out = {tk: {"q": c["q"], "pm": c["custo"] / c["q"] if c["q"] > 0 else np.nan, "d": c["d"]}
                for tk, c in res.items() if c["q"] > 1e-9}
     if sem_preco:
         avisos.append("Sem preço em algumas entradas de " + ", ".join(sorted(sem_preco))
@@ -512,8 +543,9 @@ def montar_importacao(imp: dict, cart: list[dict]) -> pd.DataFrame:
             pm, fonte = np.nan, "preencha"
         if tk in imp.get("fundos", set()):
             fonte = "fundo/ETF: fora dos livros"
+        d = imp["ops"].get(tk, {}).get("d") or (atual[tk].get("d") if tk in atual else None)
         linhas.append({"Importar": tk not in imp.get("fundos", set()), "Ticker": tk, "Quantidade": round(q, 4), "Preço médio (R$)": pm,
-                       "De onde veio o preço": fonte})
+                       "Comprou em": pd.Timestamp(d).date() if d else None, "De onde veio o preço": fonte})
     return pd.DataFrame(linhas)
 
 
@@ -524,7 +556,8 @@ def aplicar_importacao(df: pd.DataFrame, cart: list[dict], substituir: bool) -> 
     faltam = [r["Ticker"] for _, r in sel.iterrows() if not (pd.notna(r["Preço médio (R$)"]) and float(r["Preço médio (R$)"]) > 0)]
     if faltam:
         return cart, faltam
-    novas = [{"t": normalizar(r["Ticker"]), "q": float(r["Quantidade"]), "pm": float(r["Preço médio (R$)"])}
+    novas = [{"t": normalizar(r["Ticker"]), "q": float(r["Quantidade"]), "pm": float(r["Preço médio (R$)"]),
+              "d": data_iso(r.get("Comprou em"))}
              for _, r in sel.iterrows() if ticker_valido(r["Ticker"]) and float(r["Quantidade"]) > 0]
     if substituir:
         return novas, []

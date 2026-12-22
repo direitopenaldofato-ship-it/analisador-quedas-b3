@@ -420,6 +420,16 @@ def main() -> None:
     ap.add_argument("--so-documentos", action="store_true")
     args = ap.parse_args()
     tickers = list(a.TICKERS_PADRAO)
+    if not (args.so_b3 or args.so_cvm or args.so_consenso or args.so_documentos):
+        try:                                               # CDI diário (Banco Central), reserva para o app
+            import rentabilidade as rb
+            hoje_ = datetime.now(timezone.utc).date()
+            cdi = rb.cdi_bcb(hoje_.replace(year=hoje_.year - 12), hoje_)
+            if cdi is not None and len(cdi) > 2000:
+                _gravar("cdi.json", {"atualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                     "serie": [[d.date().isoformat(), round(float(v), 8)] for d, v in cdi.items()]})
+        except Exception as e:
+            print("CDI: não baixou", e, file=sys.stderr)
     if args.so_documentos or not (args.so_b3 or args.so_cvm or args.so_consenso):
         docs = documentos(tickers)
         if len(docs.get("acoes") or {}) >= len(tickers) // 2:
