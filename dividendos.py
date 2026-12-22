@@ -204,3 +204,24 @@ def barras_svg(serie: list[tuple[int, float]], ano_atual: int, w: int = 300, h: 
                    f'fill="currentColor" opacity=".7">{str(a)[2:]}</text>')
     out.append("</svg>")
     return "".join(out)
+
+
+# ---------------------------------------------------------------- calendário de pagamentos
+def calendario(tickers: list[str], fund: dict, provs: dict) -> dict[str, dict[int, float]]:
+    """Peso de cada mês (1–12) na renda de cada ação."""
+    return {t: meses_pagamento(fund.get(t, {}), provs.get(t, {})) for t in tickers}
+
+
+def renda_todo_mes(cands: list[str], cal: dict, max_n: int = 10) -> tuple[list[str], set[int]]:
+    """Escolha gulosa para cobrir o máximo de meses: na ordem de preferência de `cands`, entra a ação que
+    acrescenta mais meses ainda sem pagamento."""
+    esc, cob = [], set()
+    rest = [t for t in cands if cal.get(t)]
+    while rest and len(esc) < max_n and len(cob) < 12:
+        melhor = max(rest, key=lambda t: (len(set(cal[t]) - cob), -rest.index(t)))
+        if not set(cal[melhor]) - cob:
+            break
+        esc.append(melhor)
+        cob |= set(cal[melhor])
+        rest.remove(melhor)
+    return esc, cob

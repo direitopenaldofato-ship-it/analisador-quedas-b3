@@ -1646,6 +1646,7 @@ def listas_bazin(tab, info, ag):
 
 def agenda_bazin(ag, tab):
     from html import escape as esc
+    cart_q = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
     st.subheader("📅 Agenda de proventos")
     st.caption("Anúncios na B3 com data com ainda por vir (quem tiver a ação no fim desse dia recebe) ou pagamento "
                "futuro. Atualizado todo dia.")
@@ -1675,9 +1676,231 @@ def agenda_bazin(ag, tab):
               f'<div class="smsub">data com {r["Data com"]:%d/%m/%Y}'
               + (f' · paga {dp:%d/%m/%Y}' if pd.notna(dp) and dp else "") + f'{tag}</div></div>'
               f'<div style="text-align:right;white-space:nowrap"><b>R$ {_br(r["Valor (R$)"], 4).rstrip("0").rstrip(",")}</b>'
-              f'<div class="smsub">{_br(yld, 2)}% do preço</div></div></div>')
+              f'<div class="smsub">{_br(yld, 2)}% do preço</div>'
+              + (f'<div class="smsub" style="color:#1f8a4c;font-weight:700">você: R$ {_br(r["Valor (R$)"] * cart_q[r["Ticker"]])}'
+                 '</div>' if r["Ticker"] in cart_q else "") + '</div></div>')
     st.markdown(h, unsafe_allow_html=True)
     st.caption("JCP tem 15% de imposto retido na fonte; o valor mostrado é o bruto anunciado.")
+
+
+# ---------------- Aba Bazin: resumo, sua carteira, preço teto e calendário ----------------
+BZT_CSS = """<style>
+.bzh{border:1px solid rgba(31,138,76,.35);background:rgba(31,138,76,.06);border-radius:14px;padding:12px 14px;margin:6px 0 10px}
+.bzh.neg{border-color:rgba(194,59,59,.35);background:rgba(194,59,59,.05)}
+.bzh .t{font-weight:800;font-size:1.02rem;margin-bottom:4px}
+.bzh .l{font-size:.88rem;margin:5px 0;line-height:1.45;text-align:left}
+.bzh .ch{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.bzh .ch a{display:inline-block;border:1px solid rgba(31,138,76,.45);border-radius:12px;padding:3px 10px;font-size:.84rem;
+text-decoration:none!important}
+.bzh .ch a small{opacity:.7;margin-left:4px}
+.bzt{padding:8px 0 10px;border-bottom:1px solid rgba(128,128,128,.15)}
+.bzt .bzt-h{display:flex;align-items:baseline;gap:8px;font-size:.88rem}
+.bzt .bzt-h .bzt-v{margin-left:auto;font-weight:800;white-space:nowrap}
+.bzt .bzt-s{font-size:.76rem;opacity:.75}
+.bzt .bzt-tr{position:relative;height:10px;border-radius:5px;background:rgba(128,128,128,.16);margin:7px 2px 0}
+.bzt .bzt-ok{position:absolute;left:0;top:0;height:10px;border-radius:5px;background:rgba(31,138,76,.45)}
+.bzt .bzt-pt{box-sizing:border-box;position:absolute;top:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;
+background:#3b6fd6;border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6;padding:0}
+.bzcal{width:100%;border-collapse:collapse;font-size:.8rem;table-layout:fixed}
+.bzcal th{font-size:.66rem;font-weight:600;opacity:.65;padding:2px 0;text-align:center}
+.bzcal td{border:none;border-bottom:1px solid rgba(128,128,128,.12);padding:5px 0;text-align:center}
+.bzcal td:first-child,.bzcal th:first-child{text-align:left;width:4.6rem}
+.bzcal td a{text-decoration:none;font-weight:700}
+.bzcal i{display:inline-block;width:11px;height:11px;border-radius:50%}
+.bzcal tr.tot td{font-weight:800;border-bottom:none;padding-top:7px}
+.bzcal tr.tot td.vz{color:#c23b3b}
+.bzme{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
+.bzme .bzme-v{margin-left:auto;text-align:right;white-space:nowrap}
+.bzme .bzme-st{display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;color:#fff;margin-top:3px}
+</style>"""
+
+
+def _bz_falha(tk):
+    """Critérios de Bazin em que a ação não passa, em poucas palavras."""
+    curto = {"Cash-yield": f"últimos 12 meses abaixo de {dy_min:g}%",
+             "3 últimos": f"algum dos 3 anos abaixo de {dy_min:g}%", "Dividendos regulares": "ano sem dividendo",
+             "Preço abaixo": "preço acima do teto", "Endividamento": "dívida alta", "Empresa com lucro": "sem lucro"}
+    out = []
+    for nome, ok, _ in avb.get(tk, {}).get("_bazin") or []:
+        if ok is False:
+            out.append(next((v for k, v in curto.items() if nome.startswith(k)), nome.lower()))
+    return "; ".join(out)
+
+
+def _bz_hoje(tab, ab, info, ag):
+    """Resumo no topo: o que Bazin faria hoje."""
+    from html import escape as esc
+    dy_ab = ab["DY médio 3a %"].mean() if len(ab) else np.nan
+    vd_ = dv.venderia(tab)
+    if ab.empty:
+        h = (f'<div class="bzh neg"><div class="t">🧭 Bazin hoje: nada passa</div><div class="l">Nenhuma ação paga '
+             f'{dy_min:g}% ao ano há 3 anos pelo preço de hoje. Para Bazin, então, o dinheiro fica na renda fixa '
+             f'({_br(taxa_rf, 1)}% ao ano) até o Sr. Mercado baixar os preços.</div></div>')
+        return BZT_CSS + h
+    top = ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False).head(3)
+    comp_ = (f'{_br(dy_ab - taxa_rf, 1)} p.p. acima da renda fixa ({_br(taxa_rf, 1)}%).' if dy_ab >= taxa_rf else
+             f'abaixo da renda fixa ({_br(taxa_rf, 1)}%). Bazin comparava sempre os dois: a ação só compensa porque o '
+             f'dividendo de uma boa empresa cresce com o lucro, e o juro da renda fixa não.')
+    h = (f'<div class="bzh"><div class="t">🧭 Bazin hoje: {len(ab)} '
+         f'{"ação aprovada" if len(ab) == 1 else "ações aprovadas"}</div>'
+         f'<div class="l">Passam em todos os critérios do livro e rendem em média <b>{_br(dy_ab, 1)}% ao ano</b> em '
+         f'dividendos (média de 3 anos sobre o preço de hoje), {comp_}</div>'
+         '<div class="l"><b>Melhores notas:</b></div><div class="ch">'
+         + "".join(f'<a class="tk" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
+                   f'<small>nota {r["_n"]} · {_br(r["DY médio 3a %"], 1)}%</small></a>' for _, r in top.iterrows())
+         + '</div>')
+    prox = ag[ag["Ainda dá tempo"] & ag["Ticker"].isin(tab["Ticker"])].sort_values("Data com")
+    if len(prox):
+        u = prox.iloc[0]
+        pr_ = tab.set_index("Ticker")["Preço (R$)"].get(u["Ticker"], np.nan)
+        h += (f'<div class="l">💰 <b>Próxima data com:</b> {esc(u["Ticker"])} em {u["Data com"]:%d/%m}, '
+              f'R$ {_br(u["Valor (R$)"], 4).rstrip("0").rstrip(",")} por ação'
+              + (f' ({_br(u["Valor (R$)"] / pr_ * 100, 2)}% do preço)' if pd.notna(pr_) and pr_ else "")
+              + '. Quem tiver a ação no fim desse dia recebe.</div>')
+    if len(vd_):
+        h += (f'<div class="l">🔴 <b>{len(vd_)} {"ação está" if len(vd_) == 1 else "ações estão"} na regra de venda</b> '
+              f'(yield abaixo de {dy_min:g}% por 2 anos): ' + ", ".join(esc(t) for t in vd_["Ticker"].head(6))
+              + ("…" if len(vd_) > 6 else "") + '.</div>')
+    return BZT_CSS + h + '</div>'
+
+
+def _bz_minha(tab, info, ag):
+    """Ações da carteira do usuário pela ótica de Bazin."""
+    from html import escape as esc
+    cart = st.session_state.get("cart", [])
+    if not cart:
+        return
+    st.subheader("📂 Sua carteira pela ótica de Bazin")
+    t_ = tab.set_index("Ticker")
+    vd_ = set(dv.venderia(tab)["Ticker"])
+    linhas, renda, custo, venda, fora = [], 0.0, 0.0, [], []
+    for c in sorted(cart, key=lambda x: -x["q"] * x["pm"]):
+        tk = c["t"]
+        if tk not in t_.index:
+            fora.append(tk)
+            continue
+        l = t_.loc[tk]
+        dm = l["Dividendo médio 3a (R$)"]
+        r_ano = c["q"] * dm if pd.notna(dm) else 0.0
+        renda += r_ano
+        custo += c["q"] * c["pm"]
+        yoc = dm / c["pm"] * 100 if pd.notna(dm) and c["pm"] else np.nan
+        if tk in vd_:
+            st_, cor_ = "Bazin venderia", "#c23b3b"
+            venda.append(tk)
+        elif l["Bazin aprovada"]:
+            st_, cor_ = "manter e pode comprar mais", "#1f8a4c"
+        elif pd.notna(l["Margem Bazin %"]) and l["Margem Bazin %"] < 0:
+            st_, cor_ = "manter, mas acima do teto", "#b7791f"
+        elif pd.notna(l["DY médio 3a %"]) and l["DY médio 3a %"] > 0:
+            st_, cor_ = f"manter; não passa: {_bz_falha(tk) or 'algum critério'}", "#b7791f"
+        else:
+            st_, cor_ = "não paga dividendos", "#6b7280"
+        prox = ag[(ag["Ticker"] == tk) & ag["Ainda dá tempo"]].sort_values("Data com")
+        pr_txt = (f' · 💰 data com {prox.iloc[0]["Data com"]:%d/%m}: você recebe '
+                  f'R$ {_br(prox.iloc[0]["Valor (R$)"] * c["q"])}' if len(prox) else "")
+        linhas.append(
+            f'<div class="bzme"><div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
+            f'<span class="cr">{_br(c["q"], 0)} ações</span><br><span class="bzme-st" style="background:{cor_}">'
+            f'{esc(st_)}</span><div class="cr" style="font-size:.76rem;margin-top:2px">yield: 12 meses '
+            f'{_br(l["DY 12m %"], 1) + "%" if pd.notna(l["DY 12m %"]) else "—"} · média 3 anos '
+            f'{_br(l["DY médio 3a %"], 1) + "%" if pd.notna(l["DY médio 3a %"]) else "—"}'
+            f'{esc(pr_txt)}</div></div><div class="bzme-v"><b>R$ {_br(r_ano, 0)}/ano</b><br><span class="cr">'
+            f'{_br(yoc, 1) + "% sobre o que pagou" if pd.notna(yoc) else ""}</span></div></div>')
+    if not linhas:
+        st.caption("As ações da sua carteira não estão no universo analisado (mude o filtro do menu).")
+        return
+    cartoes([("Renda estimada", f"R$ {_br(renda, 0)}/ano", f"R$ {_br(renda / 12, 0)} por mês, em média", "verde"),
+             ("Yield sobre o custo", f"{_br(renda / custo * 100, 1)}%" if custo else "—",
+              "dividendo médio de 3 anos ÷ o que você pagou", None),
+             ("Bazin venderia", f"{len(venda)}", ", ".join(venda) if venda else "nenhuma",
+              "vermelho" if venda else None)])
+    st.markdown(BZT_CSS + "".join(linhas), unsafe_allow_html=True)
+    st.caption("**Yield sobre o custo** é o que a ação rende sobre o preço que você pagou: quem comprou barato "
+               "recebe mais. Bazin não vende porque a ação subiu acima do teto; só quando o yield, sobre o preço de "
+               "hoje, fica abaixo do mínimo por 2 anos ou a empresa piora."
+               + (f" Fora da análise: {', '.join(fora)}." if fora else ""))
+
+
+def _bz_teto(tab):
+    """Uma régua por ação: faixa verde até o preço teto, ponto azul no preço de hoje."""
+    from html import escape as esc
+    bz_ = tab[tab["Preço teto Bazin (R$)"].notna() & (tab["Preço teto Bazin (R$)"] > 0)]
+    bz_ = bz_[bz_["Bazin aprovada"] | (bz_["Margem Bazin %"] > -40)].sort_values("Margem Bazin %", ascending=False)
+    if bz_.empty:
+        st.info("Nenhuma ação com dividendos suficientes para calcular o preço teto.")
+        return
+    n_ = st.segmented_control("Quantas", ["Top 10", "Todas"], default="Top 10", key="bz_teto_n",
+                              label_visibility="collapsed") or "Top 10"
+    if n_ == "Top 10":
+        bz_ = bz_.head(10)
+    h = BZT_CSS
+    for _, r in bz_.iterrows():
+        p_, t_ = r["Preço (R$)"], r["Preço teto Bazin (R$)"]
+        esc_ = max(p_, t_) * 1.08
+        m_ = r["Margem Bazin %"]
+        if m_ >= 0:
+            v_, cor_ = f"sobra {_br(m_, 0)}%", "#1f8a4c"
+        else:
+            v_, cor_ = f"falta cair {_br((1 - t_ / p_) * 100, 0)}%", "#b7791f"
+        h += (f'<div class="bzt"><div class="bzt-h"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self">'
+              f'<b>{esc(r["Ticker"])} ›</b></a><span class="bzt-s">hoje R$&nbsp;{_br(p_)} · teto R$&nbsp;{_br(t_)}</span>'
+              f'<span class="bzt-v" style="color:{cor_}">{v_}</span></div>'
+              + ("" if r["Bazin aprovada"] or m_ < 0 else
+                 f'<div class="bzt-s">⚠️ não aprovada: {esc(_bz_falha(r["Ticker"]) or "algum critério")}</div>')
+              + f'<div class="bzt-tr"><span class="bzt-ok" style="width:{t_ / esc_ * 100:.1f}%"></span>'
+              f'<span class="bzt-pt" style="left:{p_ / esc_ * 100:.1f}%"></span></div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption(f"**Faixa verde:** de zero até o preço teto (dividendo médio de 3 anos ÷ {dy_min:g}%). **Ponto azul:** "
+               "o preço de hoje. Ponto dentro do verde = preço bom para Bazin, se a empresa passar nos outros critérios. Margens muito altas costumam vir de um "
+               "dividendo extraordinário que pode não se repetir: confira os 3 anos na análise individual.")
+
+
+def _bz_calendario(tab, info, provs):
+    """Em que meses cada aprovada costuma pagar, e uma combinação para receber todo mês."""
+    from html import escape as esc
+    ab = tab[tab["Bazin aprovada"]]
+    ql = dv.quase_la(tab, dy_min)
+    base = st.segmented_control("Calendário com", ["Aprovadas", "Aprovadas + quase lá"], default="Aprovadas",
+                                key="bz_cal_base", label_visibility="collapsed") or "Aprovadas"
+    tks = list(ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False)["Ticker"])
+    if base != "Aprovadas":
+        tks += [t for t in ql["Ticker"] if t not in tks]
+    cal = dv.calendario(tks, fund, provs)
+    tks = [t for t in tks if cal.get(t)]
+    if not tks:
+        st.info("Sem histórico de pagamentos suficiente para montar o calendário.")
+        return
+    letras = [m[0].upper() for m in dv.MESES]
+    h = BZT_CSS + '<table class="bzcal"><tr><th></th>' + "".join(f"<th>{l_}</th>" for l_ in letras) + '</tr>'
+    cont = [0] * 12
+    for t in tks:
+        h += f'<tr><td><a class="tk" href="{link_acao(t)}" target="_self">{esc(t)}</a></td>'
+        for m in range(1, 13):
+            w = cal[t].get(m, 0)
+            if w > 0:
+                cont[m - 1] += 1
+                a_ = .35 + min(w / .3, 1) * .65
+                h += f'<td><i style="background:rgba(31,138,76,{a_:.2f})" title="{dv.MESES[m - 1]}: {w * 100:.0f}%"></i></td>'
+            else:
+                h += '<td></td>'
+        h += '</tr>'
+    h += '<tr class="tot"><td>Pagam</td>' + "".join(
+        f'<td class="{"vz" if c_ == 0 else ""}">{c_ if c_ else "0"}</td>' for c_ in cont) + '</tr></table>'
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("Cada bolinha é um mês em que a empresa pagou no último ano (datas de pagamento dos proventos "
+               "anunciados na B3; sem elas, os últimos 2 anos). Empresas mudam o calendário às vezes. Quanto mais escura, maior a parte da renda anual que cai naquele mês.")
+    esc_, cob = dv.renda_todo_mes(tks, cal)
+    vazios = [dv.MESES[m - 1] for m in range(1, 13) if m not in cob]
+    if esc_:
+        txt = (f"**Renda todo mês:** com **{', '.join(esc_)}** você recebe em **{len(cob)} dos 12 meses**"
+               + (f"; nenhuma {'aprovada' if base == 'Aprovadas' else 'delas'} costuma pagar em {', '.join(vazios)}."
+                  if vazios else ", sem nenhum mês vazio."))
+        (st.success if not vazios else st.info)(txt)
+        st.caption("Escolha que cobre o máximo de meses começando pelas melhores notas. Bazin não escolhia pela data "
+                   "de pagamento: primeiro a ação precisa passar nos critérios; o calendário só ajuda a escolher entre "
+                   "as aprovadas.")
+
 
 
 def simulador_bola_de_neve(dy_padrao):
@@ -4401,54 +4624,27 @@ with aba_bazin:
         "**três últimos anos**, com regularidade e sem endividamento excessivo, e vendia quando o yield ficava abaixo "
         "do mínimo por dois períodos seguidos.")
 
+    st.markdown(_bz_hoje(tab, ab, info_bz, ag), unsafe_allow_html=True)
+
     st.subheader("Ações pela ótica de Bazin")
     listas_bazin(tab, info_bz, ag)
+    _bz_minha(tab, info_bz, ag)
     st.divider()
     agenda_bazin(ag, tab)
     st.divider()
 
-    st.subheader("Preço teto × preço atual")
-    bz_ = tab[tab["Preço teto Bazin (R$)"].notna()].sort_values("Margem Bazin %", ascending=False).head(15)
-    fig = go.Figure()
-    fig.add_trace(go.Bar(y=bz_["Ticker"], x=bz_["Preço teto Bazin (R$)"] / bz_["Preço (R$)"] * 100, orientation="h",
-                         marker_color=["#1f8a4c" if b_ else "#9aa4b2" for b_ in bz_["Bazin aprovada"]],
-                         text=[f"{m_:+.0f}%" for m_ in bz_["Margem Bazin %"]], textposition="auto",
-                         hovertext=bz_["Classificação Bazin"]))
-    fig.add_vline(x=100, line_dash="dot", annotation_text="preço = preço teto")
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=30, b=10),
-                      title="Preço teto em % do preço" if CELULAR else
-                      "Preço teto de Bazin em % do preço atual (verde = aprovada)", xaxis_ticksuffix="%")
-    mostrar(fig, 520, 440)
-    st.caption("Margens muito altas costumam vir de um dividendo extraordinário que pode não se repetir. "
-               "Bazin pedia regularidade: confira os 3 anos na Análise individual.")
+    st.subheader("💲 Preço teto × preço de hoje")
+    _bz_teto(tab)
 
-    st.subheader("Tabela de dividendos")
-    tb_ = tab.assign(**{"Nota Bazin": tab["Ticker"].map(lambda t_: info_bz[t_]["nota"]),
-                        "Anos seguidos": tab["Ticker"].map(lambda t_: info_bz[t_]["c"]["seguidos"]),
-                        "Dividendos": tab["Ticker"].map(lambda t_: info_bz[t_]["c"]["tendencia"].replace("Dividendos ", "")),
-                        "Payout %": tab["Ticker"].map(lambda t_: info_bz[t_]["payout"])})
-    bc = (["Ticker", "Nota Bazin", "DY médio 3a %", "Margem Bazin %"] if CELULAR else
-          ["Ticker", "Setor", "Nota Bazin", "Preço (R$)", "DY 12m %", "DY médio 3a %", "Dividendo médio 3a (R$)",
-           "Preço teto Bazin (R$)", "Margem Bazin %", "Anos seguidos", "Dividendos", "Payout %",
-           "Classificação Bazin", "Graham", "Da máx. 52s %"])
-    st.dataframe(tb_.sort_values("Nota Bazin", ascending=False)[bc], hide_index=True, width="stretch",
-                 height=480, column_config={
-                     "Nota Bazin": st.column_config.ProgressColumn("Nota", min_value=0, max_value=100, format="%d"),
-                     "Payout %": st.column_config.NumberColumn("Payout", format="%.0f%%"),
-                     "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
-                     "DY 12m %": st.column_config.NumberColumn("Yield 12 meses", format="%.1f%%"),
-                     "DY médio 3a %": st.column_config.NumberColumn("Yield 3 anos" if not CELULAR else "Yield",
-                                                                    format="%.1f%%"),
-                     "Dividendo médio 3a (R$)": st.column_config.NumberColumn("Dividendo médio", format="R$ %.2f"),
-                     "Preço teto Bazin (R$)": st.column_config.NumberColumn("Preço teto", format="R$ %.2f"),
-                     "Margem Bazin %": st.column_config.NumberColumn("Margem", format="%+.0f%%"),
-                     "Da máx. 52s %": st.column_config.NumberColumn("Da máx. 52s", format="%.0f%%"),
-                 })
+    st.subheader("🗓️ Calendário de pagamentos")
+    _bz_calendario(tab, info_bz, provs)
+    st.divider()
 
-    st.subheader("Carteira em cotas iguais")
+    st.subheader("⚖️ Carteira em cotas iguais")
     st.caption("Bazin: “Se houver dez empresas que lhe deem dividendos satisfatórios, ele aplica um décimo em cada "
                "uma delas. Se uma falir, o Investidor perde 10% do seu capital, jamais 100%.”")
-    base = st.radio("Montar com", ["Aprovadas por Bazin", "Aprovadas por Graham ou Bazin"], horizontal=True)
+    base = st.segmented_control("Montar com", ["Aprovadas por Bazin", "Aprovadas por Graham ou Bazin"],
+                                default="Aprovadas por Bazin", key="bz_cot_base") or "Aprovadas por Bazin"
     valor = st.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_cotas")
     cart = ab if base == "Aprovadas por Bazin" else tab[tab["Aprovada"]]
     if cart.empty:
@@ -4461,10 +4657,12 @@ with aba_bazin:
         c_["Investido (R$)"] = c_["Ações"] * c_["Preço (R$)"]
         c_["Dividendos/ano (R$)"] = c_["Ações"] * c_["Dividendo médio 3a (R$)"]
         tot_inv, tot_div = c_["Investido (R$)"].sum(), c_["Dividendos/ano (R$)"].sum()
-        cartoes([("Empresas", f"{len(c_)}", f"R$ {cota:,.0f} em cada".replace(",", "."), None),
-                 ("Investido", f"R$ {tot_inv:,.0f}".replace(",", "."), "ações inteiras", None),
-                 ("Dividendos esperados/ano", f"R$ {tot_div:,.0f}".replace(",", "."),
-                  f"{tot_div / tot_inv * 100:.1f}% ao ano, se a média de 3 anos se repetir" if tot_inv else "", "verde")])
+        cartoes([("Empresas", f"{len(c_)}", f"R$ {_br(cota, 0)} em cada", None),
+                 ("Investido", f"R$ {_br(tot_inv, 0)}", f"sobra R$ {_br(valor - tot_inv, 0)} (ações inteiras)", None),
+                 ("Dividendos esperados/ano", f"R$ {_br(tot_div, 0)}",
+                  f"{_br(tot_div / tot_inv * 100, 1)}% ao ano, se a média de 3 anos se repetir" if tot_inv else "",
+                  "verde"),
+                 ("Por mês, em média", f"R$ {_br(tot_div / 12, 0)}", "a renda cai em meses diferentes", None)])
         st.dataframe(c_.drop(columns=["Cota (R$)"]), hide_index=True, width="stretch", column_config={
             "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
             "DY médio 3a %": st.column_config.NumberColumn("Yield", format="%.1f%%"),
@@ -4491,6 +4689,29 @@ with aba_bazin:
                        "dos últimos 2 anos), com o valor médio de 3 anos de cada empresa.")
 
     simulador_bola_de_neve(dy_ab if pd.notna(dy_ab) else dy_min)
+
+    with st.expander("📋 Tabela completa de dividendos"):
+        tb_ = tab.assign(**{"Nota Bazin": tab["Ticker"].map(lambda t_: info_bz[t_]["nota"]),
+                            "Anos seguidos": tab["Ticker"].map(lambda t_: info_bz[t_]["c"]["seguidos"]),
+                            "Dividendos": tab["Ticker"].map(lambda t_: info_bz[t_]["c"]["tendencia"].replace("Dividendos ", "")),
+                            "Payout %": tab["Ticker"].map(lambda t_: info_bz[t_]["payout"])})
+        bc = (["Ticker", "Nota Bazin", "DY médio 3a %", "Margem Bazin %"] if CELULAR else
+              ["Ticker", "Setor", "Nota Bazin", "Preço (R$)", "DY 12m %", "DY médio 3a %", "Dividendo médio 3a (R$)",
+               "Preço teto Bazin (R$)", "Margem Bazin %", "Anos seguidos", "Dividendos", "Payout %",
+               "Classificação Bazin", "Graham", "Da máx. 52s %"])
+        st.dataframe(tb_.sort_values("Nota Bazin", ascending=False)[bc], hide_index=True, width="stretch",
+                     height=480, column_config={
+                         "Nota Bazin": st.column_config.ProgressColumn("Nota", min_value=0, max_value=100, format="%d"),
+                         "Payout %": st.column_config.NumberColumn("Payout", format="%.0f%%"),
+                         "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+                         "DY 12m %": st.column_config.NumberColumn("Yield 12 meses", format="%.1f%%"),
+                         "DY médio 3a %": st.column_config.NumberColumn("Yield 3 anos" if not CELULAR else "Yield",
+                                                                        format="%.1f%%"),
+                         "Dividendo médio 3a (R$)": st.column_config.NumberColumn("Dividendo médio", format="R$ %.2f"),
+                         "Preço teto Bazin (R$)": st.column_config.NumberColumn("Preço teto", format="R$ %.2f"),
+                         "Margem Bazin %": st.column_config.NumberColumn("Margem", format="%+.0f%%"),
+                         "Da máx. 52s %": st.column_config.NumberColumn("Da máx. 52s", format="%.0f%%"),
+                     })
 
 with aba_rank:
     ranking_quedas()

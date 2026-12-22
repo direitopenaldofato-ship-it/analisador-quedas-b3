@@ -128,7 +128,14 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - **Nota Bazin** (0 a 100: renda, constância, preço e solidez) e cartões com dividendos ano a ano, anos seguidos
   pagando, crescimento, payout, tendência e próximos proventos; listas **Aprovadas**, **Quase lá** (boas pagadoras
   acima do teto) e **Bazin venderia** (yield abaixo do mínimo há 2 anos) (`dividendos.py`).
-- **Agenda de proventos** da B3: data com e pagamento, com destaque para o que ainda dá tempo de garantir.
+- **Bazin hoje**: resumo no topo com quantas passam, yield médio contra a renda fixa, as melhores notas, a próxima
+  data com e quem está na regra de venda.
+- **Sua carteira pela ótica de Bazin**: renda estimada, yield sobre o custo e, para cada ação, se Bazin manteria,
+  compraria mais ou venderia (com o critério que falha).
+- **Agenda de proventos** da B3: data com e pagamento, com destaque para o que ainda dá tempo de garantir e quanto
+  você recebe pelas ações da sua carteira.
+- **Preço teto × preço de hoje** em réguas (faixa verde até o teto, ponto no preço) e **calendário de pagamentos**
+  (meses em que cada aprovada pagou no último ano), com uma combinação que cobre o máximo de meses.
 - Carteira em cotas iguais com a **renda mês a mês** e simulador da **bola de neve** (reinvestir os dividendos).
 - Selo **Graham + Bazin** para quem passa nos dois testes; a lista do Sr. Mercado deprimido mostra os dois primeiro.
 - Na análise individual: checklist de Bazin, yield ano a ano e linha do preço teto no gráfico.
