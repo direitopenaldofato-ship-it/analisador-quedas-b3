@@ -113,3 +113,39 @@ def novidades(resumos: dict[str, dict], hoje: date, dias: int = 15) -> list[dict
                                 + (f', paga {u["pagamento"][8:10]}/{u["pagamento"][5:7]}' if u.get("pagamento") else ""),
                        "link": None, "categoria": "Proventos"})
     return sorted(ev, key=lambda x: (x["data"], x["ticker"]), reverse=True)
+
+
+def da_carteira(itens: list[dict], ofi: dict[str, dict]) -> dict:
+    """Balanços da carteira pela ótica de dono (Graham): o lucro das empresas que cabe a você.
+
+    itens: [{"t", "q", "custo", "divs", "lpa"}] com divs = dividendos/ano estimados da posição e lpa = lucro por ação
+    de 12 meses. Devolve linhas por ação e o resumo da temporada de balanços.
+    """
+    linhas, seu, seu_div, custo_c = [], 0.0, 0.0, 0.0
+    subiu = caiu = prej = 0
+    tri = None
+    for it in itens:
+        r = ofi.get(it["t"]) or {}
+        b, d, p = r.get("balanco") or {}, r.get("docs") or {}, r.get("b3") or {}
+        lpa = it.get("lpa")
+        lucro = it["q"] * lpa if lpa is not None and np.isfinite(lpa) else np.nan
+        if np.isfinite(lucro):
+            seu += lucro
+            seu_div += it.get("divs") or 0.0
+            custo_c += it["custo"]
+        if b:
+            tri = max(tri or b["trimestre"], b["trimestre"], key=lambda x: (x[-2:], x[0]))
+            if b["prejuizo"]:
+                prej += 1
+            elif np.isfinite(b["var_3m"]):
+                subiu += b["var_3m"] >= 0
+                caiu += b["var_3m"] < 0
+        prox = p.get("proxima")
+        linhas.append({"t": it["t"], "balanco": b, "lucro_seu": lucro,
+                       "lucro_custo": lucro / it["custo"] * 100 if it["custo"] and np.isfinite(lucro) else np.nan,
+                       "docs": d, "proxima": prox,
+                       "voce_recebe": prox["valor"] * it["q"] if prox else None})
+    return {"linhas": linhas, "lucro_seu": seu, "dividendos": seu_div, "reinvestido": seu - seu_div,
+            "lucro_custo": seu / custo_c * 100 if custo_c else np.nan, "trimestre": tri,
+            "subiu": subiu, "caiu": caiu, "prejuizo": prej, "com_balanco": subiu + caiu + prej,
+            "alertas": [l["t"] for l in linhas if (l["docs"] or {}).get("alerta")]}

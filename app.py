@@ -2436,7 +2436,7 @@ def _info_promo(tk, r, desde, cart_q):
 _DM = lambda iso: f"{iso[8:10]}/{iso[5:7]}"
 
 
-def _quadro_oficial(o, preco):
+def _quadro_oficial(o, preco, qtd=None):
     """Quadro do cartão com o que a CVM e a B3 dizem da empresa: balanço, documentos e proventos."""
     from html import escape as esc
     if not o:
@@ -2472,7 +2472,8 @@ def _quadro_oficial(o, preco):
         x = p_["proxima"]
         lin.append(f'💵 <span class="ofs">B3</span> <b>Data com {_DM(x["data_com"])}:</b> {esc(x["tipo"])} de '
                    f'R$ {_br(x["valor"], 4).rstrip("0").rstrip(",")} por ação ({_br(x["yield"], 2)}% do preço)'
-                   + (f', paga {_DM(x["pagamento"])}' if x.get("pagamento") else "") + ' · ainda dá tempo')
+                   + (f', paga {_DM(x["pagamento"])}' if x.get("pagamento") else "")
+                   + (f' · <b>você recebe R$&nbsp;{_br(x["valor"] * qtd)}</b>' if qtd else ' · ainda dá tempo'))
     elif p_.get("ultimo"):
         x = p_["ultimo"]
         lin.append(f'💵 <span class="ofs">B3</span> <b>Último provento:</b> {esc(x["tipo"])} de '
@@ -2540,16 +2541,18 @@ def _cartao_promo(pos, r, novas_, desde=None, cart_q=None, ofi=None):
     return h + '</div>'
 
 
-def _novidades_oficiais(ofi, hoje_d):
-    """Feed dos últimos 15 dias: documentos entregues à CVM e proventos anunciados na B3 pelas ações da lista."""
+def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)", de_quem="da lista", dias=15,
+                        key="of_so_imp"):
+    """Feed dos últimos dias: documentos entregues à CVM e proventos anunciados na B3 pelas ações dadas."""
     from html import escape as esc
-    ev = of.novidades(ofi, hoje_d)
-    st.subheader("📰 Novidades oficiais (CVM e B3)")
+    ev = of.novidades(ofi, hoje_d, dias)
+    if titulo:
+        st.subheader(titulo)
     if not ev:
-        st.caption("Nenhum documento relevante na CVM nem anúncio de provento na B3 nos últimos 15 dias para as ações "
-                   "da lista.")
+        st.caption(f"Nenhum documento relevante na CVM nem anúncio de provento na B3 nos últimos {dias} dias para as "
+                   f"ações {de_quem}.")
         return
-    so_imp = st.toggle("Só o que pede atenção", value=False, key="of_so_imp")
+    so_imp = st.toggle("Só o que pede atenção", value=False, key=key)
     if so_imp:
         ev = [e for e in ev if e["tom"] in ("ruim", "atencao")]
     n_max = 12
@@ -2564,9 +2567,9 @@ def _novidades_oficiais(ofi, hoje_d):
               f'{esc(e["tema"])}</span><br>{txt}</span></div>')
     st.markdown(PM_CSS + h, unsafe_allow_html=True)
     if not ev:
-        st.caption("Nada que peça atenção nos últimos 15 dias.")
+        st.caption(f"Nada que peça atenção nos últimos {dias} dias.")
     elif len(ev) > n_max:
-        st.caption(f"E mais {len(ev) - n_max} nos últimos 15 dias (veja na análise de cada ação).")
+        st.caption(f"E mais {len(ev) - n_max} nos últimos {dias} dias (veja na análise de cada ação).")
     ult_ = do.documentos(next(iter(ofi)))[1]
     st.caption("Documentos entregues à CVM (fatos relevantes, comunicados e avisos; os rotineiros ficam de fora), "
                "com a cor pelo assunto: vermelho costuma pesar no preço, laranja pede leitura, verde costuma ser bom. "
@@ -3072,7 +3075,7 @@ def _regua_carteira(r) -> str:
     return h + '</div>'
 
 
-def _cartao_carteira(r) -> str:
+def _cartao_carteira(r, ofi=None) -> str:
     from html import escape as esc
     tk = r["Ticker"]
     nome_ = nome_empresa(tk)
@@ -3110,18 +3113,110 @@ def _cartao_carteira(r) -> str:
         h += '<ul class="ctl no">' + "".join(f"<li>{esc(x)}</li>" for x in r["Sinais"]) + '</ul>'
     if r["A favor"]:
         h += '<ul class="ctl ok">' + "".join(f"<li>{esc(x)}</li>" for x in r["A favor"]) + '</ul>'
+    if ofi and r["Veredito"] != "Sem dados":
+        h += _quadro_oficial(ofi.get(tk), r["Preço (R$)"], r["Quantidade"])
     return h + '</div>'
 
 
 RT_CSS = """<style>
 .rtb{width:100%;border-collapse:collapse;font-size:.84rem}
-.rtb th{font-size:.66rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px}
+.rtb th{font-size:.66rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px;border:none;
+border-bottom:1px solid rgba(128,128,128,.25)}
 .rtb th:first-child,.rtb td:first-child{text-align:left}
 .rtb td{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:7px 3px;text-align:right;white-space:nowrap}
 .rtb td small{display:block;font-size:.68rem;opacity:.65;color:#6b7280;font-weight:400}
 .rtb td.v{font-weight:800}
 .rtv{border-radius:12px;padding:10px 13px;margin:4px 0 10px;font-size:.9rem;line-height:1.45;text-align:left}
 </style>"""
+
+
+def _ct_oficial(pos, fund_c, ofi_c, hoje_d):
+    """Balanços (CVM), comunicados (CVM) e proventos anunciados (B3) das ações da carteira, pela ótica de dono."""
+    from html import escape as esc
+    ok = pos[pos["Veredito"] != "Sem dados"]
+    if ok.empty or not ofi_c:
+        return
+    def _lpa(r_):
+        v_ = (fund_c.get(r_["Ticker"]) or {}).get("lpa")
+        try:
+            v_ = float(v_)
+        except (TypeError, ValueError):
+            return np.nan
+        # mesma checagem de Graham: P/L abaixo de 1 é quase sempre erro de unidade do Yahoo
+        return v_ if np.isfinite(v_) and not (v_ > 0 and r_["Preço (R$)"] / v_ < 1) else np.nan
+    lpa = pd.Series({r_["Ticker"]: _lpa(r_) for _, r_ in ok.iterrows()}, dtype=float)
+    itens = [{"t": r["Ticker"], "q": float(r["Quantidade"]), "custo": float(r["Custo (R$)"]),
+              "divs": float(r["Dividendos/ano (R$)"] or 0),
+              "lpa": float(lpa.get(r["Ticker"])) if pd.notna(lpa.get(r["Ticker"])) else None}
+             for _, r in ok.iterrows()]
+    cv = of.da_carteira(itens, ofi_c)
+    st.subheader("🏛️ Balanços e comunicados (CVM e B3)")
+    st.caption("Graham lembra que você é **sócio** das empresas: o que importa é o lucro delas, não o vaivém da "
+               "cotação. Aqui estão o último balanço entregue à CVM, os comunicados oficiais e os proventos já "
+               "anunciados na B3 de cada ação sua.")
+    # veredito da temporada
+    if cv["com_balanco"]:
+        n = cv["com_balanco"]
+        bom_ = cv["subiu"] >= n / 2 and not cv["prejuizo"]
+        cor = "#1f8a4c" if bom_ else "#d07a00"
+        txt = (f'<b>Balanços {esc(cv["trimestre"] or "")}:</b> {cv["subiu"]} de {n} '
+               f'empresa{"s" if n > 1 else ""} lucraram mais que no mesmo trimestre do ano anterior'
+               + (f', {cv["caiu"]} lucraram menos' if cv["caiu"] else "")
+               + (f' e <b style="color:#c23b3b">{cv["prejuizo"]} teve{"" if cv["prejuizo"] == 1 else "ram"} '
+                  'prejuízo</b>' if cv["prejuizo"] else "") + '. ')
+        if cv["alertas"]:
+            txt += (f'<b style="color:#c23b3b">Documento negativo na CVM</b> nos últimos 30 dias em '
+                    f'{esc(", ".join(cv["alertas"]))}: leia antes de decidir.')
+        else:
+            txt += 'Nenhum documento negativo na CVM nos últimos 30 dias.'
+        st.markdown(RT_CSS + f'<div class="rtv" style="background:{cor}14;border-left:4px solid {cor}">{txt}</div>',
+                    unsafe_allow_html=True)
+    # o lucro que é seu
+    if cv["lucro_seu"]:
+        ls, rv = cv["lucro_seu"], cv["reinvestido"]
+        cartoes([("Lucro que é seu", f"{'−' if ls < 0 else ''}R$ {_br(abs(ls), 0)}", "por ano, pelo LPA de 12 meses",
+                  "verde" if ls > 0 else "vermelho"),
+                 ("Vira dividendo", f"R$ {_br(cv['dividendos'], 0)}",
+                  f"{_br(cv['dividendos'] / ls * 100, 0)}% do lucro" if ls > 0 else "do lucro", None),
+                 ("Fica na empresa", f"{'−' if rv < 0 else ''}R$ {_br(abs(rv), 0)}", "reinvestido para crescer",
+                  None),
+                 ("Lucro sobre o custo", f"{_br(cv['lucro_custo'], 1)}%",
+                  "Graham: acima de 6,7% (P/L 15)", "verde" if cv["lucro_custo"] >= 100 / 15 else None)])
+    # tabela por ação
+    lin = sorted(cv["linhas"], key=lambda l: -(l["lucro_seu"] if pd.notna(l["lucro_seu"]) else -1e18))
+    h = ('<table class="rtb"><tr><th>Ação</th><th>Balanço<br>(tri × ano ant.)</th><th>Lucro seu<br>/ano</th>'
+         '<th>CVM<br>30 dias</th><th>B3: próx.<br>data com</th></tr>')
+    for l_ in lin:
+        b, d, px = l_["balanco"], l_["docs"] or {}, l_["proxima"]
+        if b and b["prejuizo"]:
+            bal = f'<b style="color:#c23b3b">prejuízo</b><small>{esc(b["trimestre"])}</small>'
+        elif b and pd.notna(b["var_3m"]):
+            bal = (f'<b style="color:{qd.COR_TOM[b["tom"]]}">{_pct(b["var_3m"], 0)}</b>'
+                   f'<small>{esc(b["trimestre"])}</small>')
+        else:
+            bal = "—"
+        ls_ = l_["lucro_seu"]
+        lucro_ = (f'R$&nbsp;{_br(ls_, 0)}<small>{_br(l_["lucro_custo"], 1)}% do custo</small>' if pd.notna(ls_)
+                  else "—")
+        if d.get("n"):
+            cor = qd.COR_TOM["ruim"] if d["ruins"] else qd.COR_TOM["atencao"] if d["atencao"] else qd.COR_TOM["neutro"]
+            doc_ = (f'<b style="color:{cor}">{d["n"]}</b><small>'
+                    + (f'{d["ruins"]} negativo{"s" if d["ruins"] > 1 else ""}' if d["ruins"] else
+                       f'{d["atencao"]} p/ ler' if d["atencao"] else "rotina") + '</small>')
+        else:
+            doc_ = '<span style="opacity:.5">0</span>'
+        b3_ = (f'{_DM(px["data_com"])}<small>R$&nbsp;{_br(l_["voce_recebe"])}</small>' if px
+               else '<span style="opacity:.5">—</span>')
+        h += (f'<tr><td><a class="tk" href="{link_acao(l_["t"])}" target="_self"><b>{esc(l_["t"])} ›</b></a></td>'
+              f'<td>{bal}</td><td>{lucro_}</td><td>{doc_}</td><td>{b3_}</td></tr>')
+    st.markdown(h + '</table>', unsafe_allow_html=True)
+    st.caption("**Balanço:** lucro do último trimestre entregue à CVM contra o mesmo trimestre do ano anterior. "
+               "**Lucro seu:** sua quantidade × lucro por ação dos últimos 12 meses, ou seja, a parte do lucro da "
+               "empresa que pertence a você como sócio, e quanto isso rende sobre o que você "
+               "pagou. **CVM 30 dias:** fatos relevantes, comunicados e avisos, sem os rotineiros. **B3:** próxima "
+               "data com anunciada e quanto você recebe com a quantidade de hoje.")
+    _novidades_oficiais(ofi_c, hoje_d, titulo="📰 Novidades oficiais das suas ações", de_quem="da sua carteira",
+                        dias=30, key="ct_of_so_imp")
 
 
 def _ct_datas(cart, aberto):
@@ -3471,6 +3566,15 @@ def minha_carteira():
 
     tab_c, avb_c, notas_c, dados_c, fund_c = _carteira_base(cart)
     pos = ct.posicoes(cart, tab_c, avb_c, pm.limite, notas_c, dy_min)
+    hoje_d = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    pr_c = tab_c.set_index("Ticker")["Preço (R$)"]
+    ofi_c = {}
+    for t_ in pos["Ticker"]:
+        try:
+            ofi_c[t_] = of.resumo(t_, do.cvm(t_), do.documentos(t_)[0], do.proventos(t_),
+                                  float(pr_c.get(t_, np.nan)), hoje_d)
+        except Exception:
+            pass
     ok = pos[pos["Veredito"] != "Sem dados"]
     custo, valor = ok["Custo (R$)"].sum(), ok["Valor (R$)"].sum()
     res = valor - custo
@@ -3518,15 +3622,17 @@ def minha_carteira():
                                   key="ct_ord")
     col_ = {"Peso": "Peso %", "Resultado": "Resultado %", "Renda": "Dividendos/ano (R$)"}.get(ordem_ or "")
     pos_v = pos.sort_values(col_, ascending=False, na_position="last") if col_ else pos
-    st.markdown("".join(_cartao_carteira(r) for _, r in pos_v.iterrows()), unsafe_allow_html=True)
+    st.markdown(PM_CSS + "".join(_cartao_carteira(r, ofi_c) for _, r in pos_v.iterrows()), unsafe_allow_html=True)
     st.caption("**Régua:** preço médio que você pagou (cinza), preço de hoje (preto) e o preço máximo de compra dos "
                "livros (verde; a faixa verde é a zona de promoção). **Pode comprar mais:** aprovada e abaixo do preço "
                "máximo. **Manter:** sem sinal de venda. **Atenção:** um alerta dos livros (dívida alta ou preço bem "
                "acima do valor). **Avaliar venda:** regra de venda de Bazin ou prejuízo. Renda estimada pela média "
-               "de dividendos dos últimos 3 anos.")
+               "de dividendos dos últimos 3 anos. **Dados oficiais:** último balanço entregue à CVM, documentos da "
+               "CVM dos últimos 30 dias e proventos anunciados na B3, com o valor para a sua quantidade.")
 
     # Proventos da carteira
     _ct_rentab(cart, tab_c, dados_c, fund_c)
+    _ct_oficial(pos, fund_c, ofi_c, hoje_d)
 
     st.subheader("📅 Proventos da sua carteira")
     pv = ct.proventos(cart, do.proventos, pd.Timestamp.today().date())

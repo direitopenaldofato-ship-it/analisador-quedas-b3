@@ -105,6 +105,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - A carteira é salva sozinha a cada mudança no armazenamento local (localStorage) do aparelho, com cópia num cookie
   (nada é salvo no servidor nem no GitHub). Se a carteira guardada ainda não carregou quando você adiciona uma compra,
   o app junta as duas em vez de apagar a antiga. Backup por **código da carteira** (copiar e colar) ou CSV.
+- **Balanços e comunicados (CVM e B3)**: em cada cartão, o último balanço entregue à CVM, os documentos da CVM dos
+  últimos 30 dias e o provento anunciado na B3 com o valor para a sua quantidade. Uma seção resume a temporada de
+  balanços da carteira (quantas empresas lucraram mais que no ano anterior e alertas da CVM), o **lucro que é seu**
+  (quantidade × lucro por ação de 12 meses), quanto vira dividendo e quanto fica na empresa, o lucro sobre o custo,
+  uma tabela por ação e o feed de novidades oficiais das suas ações nos últimos 30 dias.
 - **Rentabilidade × CDI × Ibovespa**: com a data de cada compra (data média, pesada pelo valor), o app compara o
   resultado da carteira (preço + proventos) com o que o mesmo dinheiro teria rendido no CDI (série diária do Banco
   Central, com cópia diária em `data/cdi.json`) e no Ibovespa, nas mesmas datas: % do CDI, taxa ao ano (TIR),
