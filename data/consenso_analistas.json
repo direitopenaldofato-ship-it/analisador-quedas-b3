@@ -464,7 +464,7 @@
 "BRAV3": {
 "alvo_maior": 26.0,
 "alvo_mediano": 21.5,
-"alvo_medio": 21.12,
+"alvo_medio": 20.88,
 "alvo_menor": 16.0,
 "indicacoes": {
 "-1m": [
@@ -658,8 +658,8 @@
 },
 "CPFE3": {
 "alvo_maior": 58.0,
-"alvo_mediano": 49.5,
-"alvo_medio": 50.03,
+"alvo_mediano": 49.0,
+"alvo_medio": 49.87,
 "alvo_menor": 43.4,
 "indicacoes": {
 "-1m": [
@@ -688,11 +688,11 @@
 0,
 9,
 2,
-0
+1
 ]
 },
-"n_analistas": 12,
-"nota_media": 3.25,
+"n_analistas": 13,
+"nota_media": 3.30769,
 "recomendacao": "hold"
 },
 "CSAN3": {
@@ -1893,7 +1893,7 @@
 "PETR4": {
 "alvo_maior": 74.0,
 "alvo_mediano": 56.0,
-"alvo_medio": 57.5,
+"alvo_medio": 57.33,
 "alvo_menor": 44.0,
 "indicacoes": {
 "-1m": [
@@ -1971,8 +1971,8 @@
 "PRIO3": {
 "alvo_maior": 80.0,
 "alvo_mediano": 72.5,
-"alvo_medio": 72.58,
-"alvo_menor": 60.0,
+"alvo_medio": 72.86,
+"alvo_menor": 64.0,
 "indicacoes": {
 "-1m": [
 4,
@@ -2205,7 +2205,7 @@
 "RECV3": {
 "alvo_maior": 14.0,
 "alvo_mediano": 12.0,
-"alvo_medio": 11.88,
+"alvo_medio": 11.81,
 "alvo_menor": 9.5,
 "indicacoes": {
 "-1m": [
@@ -2316,8 +2316,8 @@
 ]
 },
 "n_analistas": 9,
-"nota_media": 2.81818,
-"recomendacao": "hold"
+"nota_media": null,
+"recomendacao": "none"
 },
 "SAPR11": {
 "alvo_maior": 50.88,
@@ -2437,9 +2437,9 @@
 "recomendacao": "buy"
 },
 "SMFT3": {
-"alvo_maior": 36.0,
+"alvo_maior": 40.0,
 "alvo_mediano": 30.0,
-"alvo_medio": 30.28,
+"alvo_medio": 30.71,
 "alvo_menor": 23.0,
 "indicacoes": {
 "-1m": [
@@ -2633,8 +2633,8 @@
 },
 "TOTS3": {
 "alvo_maior": 56.0,
-"alvo_mediano": 46.0,
-"alvo_medio": 46.21,
+"alvo_mediano": 44.0,
+"alvo_medio": 45.9,
 "alvo_menor": 37.0,
 "indicacoes": {
 "-1m": [
@@ -2671,9 +2671,9 @@
 "recomendacao": "buy"
 },
 "UGPA3": {
-"alvo_maior": 45.0,
-"alvo_mediano": 39.75,
-"alvo_medio": 38.73,
+"alvo_maior": 46.0,
+"alvo_mediano": 38.5,
+"alvo_medio": 38.7,
 "alvo_menor": 29.5,
 "indicacoes": {
 "-1m": [
@@ -2749,10 +2749,10 @@
 "recomendacao": "hold"
 },
 "VALE3": {
-"alvo_maior": 115.6,
-"alvo_mediano": 79.48,
-"alvo_medio": 80.79,
-"alvo_menor": 57.74,
+"alvo_maior": 115.79,
+"alvo_mediano": 79.61,
+"alvo_medio": 80.92,
+"alvo_menor": 57.83,
 "indicacoes": {
 "-1m": [
 2,
@@ -2827,9 +2827,9 @@
 "recomendacao": "buy"
 },
 "VBBR3": {
-"alvo_maior": 47.0,
+"alvo_maior": 48.0,
 "alvo_mediano": 44.0,
-"alvo_medio": 41.86,
+"alvo_medio": 41.98,
 "alvo_menor": 31.2,
 "indicacoes": {
 "-1m": [
@@ -3022,6 +3022,6 @@
 "recomendacao": "buy"
 }
 },
-"atualizado": "2026-12-21",
+"atualizado": "2026-12-22",
 "fonte": "Yahoo Finance · consenso de analistas"
 }
