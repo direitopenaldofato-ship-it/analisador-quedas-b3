@@ -131,6 +131,12 @@ Primeira aba: junta numa tela só o que pede ação ou atenção (`hoje.py`).
 - Três formas de ver: **cartões** com régua de preço (hoje × comprar até × máxima de 52 semanas), nota, critérios
   cumpridos em cada livro, desde quando está na lista e quanto variou, se já está na sua carteira, próxima data com,
   motivos e pontos de atenção; **lista rápida** (uma linha por ação); e **mapa** (folga × yield, tamanho pela nota).
+- **Dados oficiais em cada cartão** (`oficiais.py`): último balanço trimestral entregue à CVM (lucro do trimestre contra
+  o mesmo do ano anterior e de 12 meses), documentos da CVM dos últimos 30 dias (o mais importante primeiro, com link) e
+  proventos anunciados na B3 (próxima data com ou último anúncio). Filtros **Lucro em alta (CVM)**, **Sem alerta na
+  CVM** e **Provento anunciado (B3)**, ordem **Lucro crescendo mais (CVM)**, e o lucro do trimestre na lista rápida.
+- **Novidades oficiais (CVM e B3)**: feed dos últimos 15 dias com os documentos entregues à CVM e os proventos
+  anunciados na B3 pelas ações da lista, com o assunto em cores e a opção de ver só o que pede atenção.
 - **Na mira**: aprovadas que ainda precisam cair para entrar na lista; **Saíram da lista** nos últimos 30 dias, com o
   motivo (preço passou do máximo ou deixou de passar nos critérios) (`promocao.py`).
 - Carteira em cotas iguais (Bazin) ou com peso pela nota, renda mensal estimada e concentração por setor.

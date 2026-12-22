@@ -7,8 +7,10 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
-ORDENS = ["Melhor nota", "Maior folga", "Maior dividend yield", "Maior queda desde a máxima"]
-FILTROS = ["Os dois livros", "Graham aprova", "Bazin aprova", "Sr. Mercado deprimido", "Novas na semana"]
+ORDENS = ["Melhor nota", "Maior folga", "Maior dividend yield", "Maior queda desde a máxima",
+          "Lucro crescendo mais (CVM)"]
+FILTROS = ["Os dois livros", "Graham aprova", "Bazin aprova", "Sr. Mercado deprimido", "Novas na semana",
+           "Lucro em alta (CVM)", "Sem alerta na CVM", "Provento anunciado (B3)"]
 
 
 def limite(r) -> float:
@@ -39,8 +41,17 @@ def novas(alertas: pd.DataFrame, dias: int = 7) -> set[str]:
     return set(e["ticker"])
 
 
-def filtrar(ind: pd.DataFrame, filtros: list[str], setor: str | None, novas_: set[str]) -> pd.DataFrame:
+def filtrar(ind: pd.DataFrame, filtros: list[str], setor: str | None, novas_: set[str],
+            ofi: dict | None = None) -> pd.DataFrame:
+    """ofi: {ticker: resumo de oficiais.resumo} para os filtros da CVM e da B3."""
     t = ind
+    ofi = ofi or {}
+    if "Lucro em alta (CVM)" in filtros:
+        t = t[t["Ticker"].map(lambda x: bool((ofi.get(x) or {}).get("balanco", {}).get("alta")))]
+    if "Sem alerta na CVM" in filtros:
+        t = t[t["Ticker"].map(lambda x: not (ofi.get(x) or {}).get("docs", {}).get("alerta", False))]
+    if "Provento anunciado (B3)" in filtros:
+        t = t[t["Ticker"].map(lambda x: bool((ofi.get(x) or {}).get("b3", {}).get("proxima")))]
     if "Os dois livros" in filtros:
         t = t[t["Selo"] == "Graham + Bazin"]
     if "Graham aprova" in filtros:
@@ -60,7 +71,10 @@ def ordenar(t: pd.DataFrame, ordem: str, notas: pd.Series) -> pd.DataFrame:
     t = t.assign(Nota=t["Ticker"].map(notas))
     col, asc = {"Melhor nota": ("Nota", False), "Maior folga": ("Folga %", False),
                 "Maior dividend yield": ("DY médio 3a %", False),
-                "Maior queda desde a máxima": ("Da máx. 52s %", True)}[ordem]
+                "Maior queda desde a máxima": ("Da máx. 52s %", True),
+                "Lucro crescendo mais (CVM)": ("Lucro tri %", False)}[ordem]
+    if col not in t:
+        return t
     return t.sort_values(col, ascending=asc, na_position="last")
 
 
