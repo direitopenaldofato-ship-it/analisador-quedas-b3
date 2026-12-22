@@ -18,6 +18,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Aviso de **diversificação** (10 a 30 ações) e aba **Lições de Graham**.
 - Limitação: o Yahoo Finance traz só ~4 anos de balanços (Graham pedia 10); o app diz isso em cada critério.
 
+## Menu lateral
+- Quadro com o estado dos dados (ações com dados, última cotação, hora do download, fontes) e resumo dos filtros
+  ativos com quantas ações passam neles.
+- Seções recolhíveis: universo de ações, critérios dos livros (com a conta do preço teto ao vivo), filtros de
+  queda, exibição e dados, e um guia rápido de uso.
+- Botões "Limpar filtros", "Atualizar dados agora" e "Restaurar padrões".
+
 ## Painel do topo
 - Ibovespa com variação do dia, do mês e de 12 meses, minigráfico de 3 meses e situação do pregão (`painel.py`).
 - Quantas ações sobem e caem hoje, humor do Sr. Mercado, resumo do dia em uma frase e as maiores altas e quedas.

@@ -205,6 +205,14 @@ def carregar(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
     return dados, a.tabela(dados)
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def hora_carga(tickers: tuple[str, ...], versao: int = VERSAO_DADOS):
+    """Hora em que as cotações guardadas foram baixadas (mesmo prazo do cache de carregar)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/Sao_Paulo"))
+
+
 REPO_RAW = "https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
 NTFY_TOPICO = "quedas-b3-fb2ecbbaba94"
 
@@ -233,46 +241,123 @@ def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS, oficiais: 
 
 
 # ---------------- Barra lateral ----------------
-st.sidebar.header("Universo de ações")
-CELULAR = st.sidebar.toggle("Visão compacta (celular)", value=CELULAR)
-st.sidebar.markdown("**Os 5 setores do BESST**\n\n" + "\n".join(
-    f"- **{nome}:** {d['desc']}" for nome, d in a.BESST.items()))
-so_besst = st.sidebar.toggle("Analisar só os setores do BESST", value="todos" not in st.query_params,
-                             help="Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações, "
-                                  "os setores perenes preferidos por quem investe para receber dividendos.")
-if so_besst:
-    besst_sel = st.sidebar.multiselect("Setores do BESST", list(a.BESST), default=list(a.BESST))
-    universo = [t for s in besst_sel for t in a.BESST[s]["tickers"]]
-else:
-    setores = st.sidebar.multiselect("Setores", list(a.SETORES), default=list(a.SETORES))
-    universo = [t for s in setores for t in a.SETORES[s]]
-extras = st.sidebar.text_input("Tickers extras (separados por vírgula)", placeholder="ex.: CASH3, LWSA3")
-universo += [t.strip().upper() for t in extras.split(",") if t.strip()]
-universo = tuple(dict.fromkeys(universo))
+HORIZONTES = ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %",
+              "Da máx. 52s %"]
+SB_PADRAO = {"sb_cel": CELULAR, "sb_besst": "todos" not in st.query_params, "sb_besst_sel": list(a.BESST),
+             "sb_setores": list(a.SETORES), "sb_extras": "", "sb_rf": 12.0, "sb_rec": 4.0, "sb_dy": 6.0,
+             "sb_aprov": False, "sb_hor": "Pontuação de queda", "sb_qmin": 0, "sb_rsi": False, "sb_mm": False}
+for _k, _v in SB_PADRAO.items():
+    st.session_state.setdefault(_k, _v)
 
-st.sidebar.header("Critérios de Graham e Bazin")
-taxa_rf = st.sidebar.number_input(
-    "Taxa da renda fixa de referência (% a.a.)", 0.0, 30.0, 12.0, 0.25,
-    help="Graham compara o rendimento dos lucros (L/P) com os juros de títulos de boa qualidade (cap. 14 e 20). "
-         "Use a taxa atual de um título prefixado do Tesouro.")
-receita_min = st.sidebar.number_input(
-    "Receita mínima para 'tamanho adequado' (R$ bi)", 0.0, 100.0, 4.0, 0.5,
-    help="Graham pedia US$ 100 milhões de vendas em 1972, cerca de R$ 4 bilhões hoje.") * 1e9
-dy_min = st.sidebar.number_input(
-    "Dividend yield mínimo de Bazin (% a.a.)", 1.0, 20.0, 6.0, 0.5,
-    help="Bazin: 'qualquer ativo financeiro deve render no mínimo 6% anuais para ser considerado "
-         "investimento remunerativo'. O preço teto é o dividendo × 100 ÷ esta taxa (16,67× a 6%).")
-so_graham = st.sidebar.checkbox("Só aprovadas por Graham ou Bazin")
 
-st.sidebar.header("Filtros de queda")
-horizonte = st.sidebar.selectbox("Ordenar por", ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %",
-                                                 "3 meses %", "6 meses %", "12 meses %", "Da máx. 52s %"])
-queda_min = st.sidebar.slider("Queda mínima no horizonte escolhido (%)", 0, 60, 0,
-                              help="Ignorado quando a ordenação é pela pontuação.")
-so_sobrevendidas = st.sidebar.checkbox("Só sobrevendidas (RSI < 30)")
-so_abaixo_mm200 = st.sidebar.checkbox("Só abaixo da MM200")
-if st.sidebar.button("Atualizar dados agora"):
-    st.cache_data.clear()
+def _sb_restaurar():
+    for k_, v_ in SB_PADRAO.items():
+        st.session_state[k_] = list(v_) if isinstance(v_, list) else v_
+
+
+def _sb_limpar_filtros():
+    for k_ in ("sb_aprov", "sb_hor", "sb_qmin", "sb_rsi", "sb_mm"):
+        st.session_state[k_] = SB_PADRAO[k_]
+
+
+SB_CSS = """<style>
+.sbb{display:flex;align-items:center;gap:10px;margin:-6px 0 4px}
+.sbb .lg{font-size:1.9rem;line-height:1}.sbb b{font-size:1.15rem;display:block}
+.sbb span{font-size:.75rem;opacity:.7}
+.sbs{border:1px solid rgba(128,128,128,.25);border-radius:12px;padding:9px 11px;margin:6px 0 8px;font-size:.8rem}
+.sbs .ln{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
+.sbs .ok{color:#1f8a4c;font-weight:700}.sbs .av{color:#c23b3b;font-weight:700}
+.sbc{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.sbc span{border-radius:10px;padding:1px 8px;font-size:.72rem;background:rgba(59,111,214,.12);color:#3b6fd6}
+.sbc span.n{background:rgba(128,128,128,.14);color:inherit;opacity:.8}
+.sbt{font-size:.78rem;line-height:1.35;margin:2px 0 6px}.sbt div{margin:3px 0}
+</style>"""
+
+def _sbn(v, d=1):
+    return f"{v:,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+sb = st.sidebar
+sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">📉</div><div><b>Quedas na B3</b>'
+            '<span>Graham + Bazin, ações que caíram e valem a pena</span></div></div>', unsafe_allow_html=True)
+_sb_status = sb.container()          # preenchido depois que os dados chegam
+_sb_resumo = sb.container()          # filtros ativos e quantas ações passam
+
+with sb.expander("🧭 Universo de ações"):
+    so_besst = st.toggle("Analisar só os setores do BESST", key="sb_besst",
+                         help="Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações, "
+                              "os setores perenes preferidos por quem investe para receber dividendos.")
+    if so_besst:
+        besst_sel = st.multiselect("Setores do BESST", list(a.BESST), key="sb_besst_sel",
+                                   help="\n\n".join(f"**{n_}:** {d_['desc']}" for n_, d_ in a.BESST.items()))
+        universo = [t for s in besst_sel for t in a.BESST[s]["tickers"]]
+        st.markdown('<div class="sbc">' + "".join(
+            f'<span class="n">{nome} · {len(d["tickers"])}</span>' for nome, d in a.BESST.items()
+            if nome in besst_sel) + '</div>', unsafe_allow_html=True)
+    else:
+        setores = st.multiselect("Setores", list(a.SETORES), key="sb_setores")
+        universo = [t for s in setores for t in a.SETORES[s]]
+    extras = st.text_input("Tickers extras (separados por vírgula)", placeholder="ex.: CASH3, LWSA3",
+                           key="sb_extras")
+    _extras = [t.strip().upper().replace(".SA", "") for t in extras.replace(";", ",").split(",") if t.strip()]
+    universo += _extras
+    universo = tuple(dict.fromkeys(universo))
+    st.caption(f"**{len(universo)}** {'ação' if len(universo) == 1 else 'ações'} no universo"
+               + (f", com {len(_extras)} extra{'s' if len(_extras) != 1 else ''}" if _extras else "") + ".")
+
+with sb.expander("📚 Critérios dos livros"):
+    taxa_rf = st.number_input(
+        "Taxa da renda fixa de referência (% a.a.)", 0.0, 30.0, step=0.25, key="sb_rf",
+        help="Graham compara o rendimento dos lucros (L/P) com os juros de títulos de boa qualidade (cap. 14 e 20). "
+             "Use a taxa atual de um título prefixado do Tesouro.")
+    dy_min = st.number_input(
+        "Dividend yield mínimo de Bazin (% a.a.)", 1.0, 20.0, step=0.5, key="sb_dy",
+        help="Bazin: 'qualquer ativo financeiro deve render no mínimo 6% anuais para ser considerado "
+             "investimento remunerativo'. O preço teto é o dividendo × 100 ÷ esta taxa (16,67× a 6%).")
+    receita_min = st.number_input(
+        "Receita mínima para 'tamanho adequado' (R$ bi)", 0.0, 100.0, step=0.5, key="sb_rec",
+        help="Graham pedia US$ 100 milhões de vendas em 1972, cerca de R$ 4 bilhões hoje.") * 1e9
+    st.markdown(
+        '<div class="sbt">'
+        f'<div>📗 <b>Graham:</b> o rendimento dos lucros (L/P) é comparado com {_sbn(taxa_rf, 2)}% da renda fixa; '
+        f'empresa de bom tamanho fatura ao menos R$ {_sbn(receita_min / 1e9, 1)} bi.</div>'
+        f'<div>📘 <b>Bazin:</b> preço teto = dividendo anual × {_sbn(100 / dy_min, 2)} '
+        f'(para render {_sbn(dy_min, 1)}% ao ano).</div></div>', unsafe_allow_html=True)
+
+with sb.expander("📉 Filtros de queda"):
+    st.caption("Valem para o Ranking de quedas, as Oportunidades (Sr. Mercado × valor) e, se você ligar, "
+               "a Análise individual.")
+    so_graham = st.checkbox("Só aprovadas por Graham ou Bazin", key="sb_aprov")
+    horizonte = st.selectbox("Ordenar por", HORIZONTES, key="sb_hor")
+    queda_min = st.slider("Queda mínima no horizonte escolhido (%)", 0, 60, key="sb_qmin",
+                          disabled=horizonte == "Pontuação de queda",
+                          help="Escolha um horizonte acima (Dia %, 1 mês %…) para usar a queda mínima.")
+    if horizonte == "Pontuação de queda":
+        queda_min = 0
+    so_sobrevendidas = st.checkbox("Só sobrevendidas (RSI < 30)", key="sb_rsi")
+    so_abaixo_mm200 = st.checkbox("Só abaixo da MM200", key="sb_mm")
+    st.button("Limpar filtros", on_click=_sb_limpar_filtros, use_container_width=True)
+
+with sb.expander("⚙️ Exibição e dados"):
+    CELULAR = st.toggle("Visão compacta (celular)", key="sb_cel",
+                        help="Ligada automaticamente no iPhone: tabelas e gráficos mais enxutos.")
+    if st.button("🔄 Atualizar dados agora", use_container_width=True,
+                 help="Cotações ficam guardadas por 15 minutos e balanços por um dia. Este botão busca tudo de novo."):
+        st.cache_data.clear()
+        st.toast("Buscando dados novos…")
+    st.button("↩️ Restaurar padrões", on_click=_sb_restaurar, use_container_width=True,
+              help="Volta ao BESST, renda fixa de 12%, yield mínimo de 6% e sem filtros.")
+
+with sb.expander("❓ Como usar"):
+    st.markdown(
+        '<div class="sbt">'
+        '<div>1. Comece em <b>Ações em promoção</b>: são as que os dois livros comprariam hoje.</div>'
+        '<div>2. Toque num ticker para abrir a <b>análise completa</b>, com nota, Graham, Bazin e gráfico.</div>'
+        '<div>3. Em <b>Sr. Mercado × valor</b> veja quem caiu muito e ainda tem margem de segurança.</div>'
+        '<div>4. <b>Dividendos (Bazin)</b> mostra o preço teto e a renda; <b>Lições</b> explica os conceitos.</div>'
+        '<div>5. Ajuste a taxa da renda fixa quando os juros mudarem: ela muda as contas dos dois livros.</div>'
+        '<div style="opacity:.7">Não é recomendação de investimento: é uma leitura dos livros sobre dados públicos.'
+        '</div></div>', unsafe_allow_html=True)
 
 st.title("📉 Quedas na B3")
 st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
@@ -309,12 +394,18 @@ for _v in fund.values():
         _cont[_c] = _cont.get(_c, 0) + 1
 _campos = ", ".join(f"{c_} ({n_})" for c_, n_ in sorted(_cont.items(), key=lambda x: -x[1]))
 _reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Investidor10" in k_)
-st.sidebar.caption(
-    "Fontes · cotações: " + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
-    + " · fundamentos: " + ", ".join(f"{k_} {n_}" for k_, n_ in _ff.items()))
 faltando = sorted(set(universo) - set(dados))
-if faltando:
-    st.sidebar.caption("Sem dados para: " + ", ".join(faltando))
+_ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
+_n_ok = len(dados)
+_sb_status.markdown(
+    '<div class="sbs">'
+    f'<div class="ln"><span>Ações com dados</span><span class="{"av" if faltando else "ok"}">{_n_ok} de {len(universo)}</span></div>'
+    + (f'<div class="ln"><span>Última cotação</span><span>{_ult:%d/%m/%Y}</span></div>' if _ult is not None and pd.notna(_ult) else "")
+    + f'<div class="ln"><span>Baixado às</span><span>{hora_carga(universo):%H:%M}</span></div>'
+    + (f'<div class="ln"><span>Sem dados</span><span class="av">{", ".join(faltando)}</span></div>' if faltando else "")
+    + '<div style="opacity:.65;margin-top:4px">Cotações: ' + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
+    + " · fundamentos: " + ", ".join(f"{k_} {n_}" for k_, n_ in _ff.items()) + '</div></div>',
+    unsafe_allow_html=True)
 
 # ---------------- Filtragem ----------------
 f = tab.copy()
@@ -326,6 +417,16 @@ if so_abaixo_mm200:
     f = f[f["vs MM200 %"] < 0]
 if so_graham:
     f = f[f["Aprovada"]]
+
+_ativos = [r_ for r_, on_ in [("Graham ou Bazin", so_graham), ("RSI < 30", so_sobrevendidas),
+                                ("Abaixo da MM200", so_abaixo_mm200),
+                                (f"{horizonte.replace(' %', '')} ≤ −{queda_min}%", bool(queda_min))] if on_]
+if horizonte != "Pontuação de queda":
+    _ativos.insert(0, f"Ordem: {horizonte.replace(' %', '')}")
+_sb_resumo.markdown(
+    '<div class="sbc">' + ("".join(f"<span>{r_}</span>" for r_ in _ativos) if _ativos
+                           else '<span class="n">Sem filtros de queda</span>')
+    + f'<span class="n">{len(f)} de {len(tab)} ações passam</span></div>', unsafe_allow_html=True)
 
 def l_preco(tk: str) -> float:
     return float(tab.set_index("Ticker").loc[tk, "Preço (R$)"])
