@@ -38,6 +38,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Quadro comparativo Graham × Bazin, **checklist dos dois livros** para qualquer ação, **calculadoras** do número de
   Graham e do preço teto de Bazin, **teste** de 8 perguntas e glossário.
 
+## Análise individual
+- Ficha no topo com preço, variações, **nota de 0 a 100**, situação em cada livro e posição no setor.
+- **Raio-X em 6 notas** (margem de Graham, qualidade, lucro × renda fixa, yield, preço × teto e desconto) em radar,
+  comparado com a mediana do setor, e tabela **entre os pares** (`ficha.py`).
+- Histórico da ação nos alertas, links para ir além, botões ‹ › para passar de uma ação a outra e modo
+  **Comparar duas** (radar sobreposto, critérios lado a lado e preço base 100).
+
 ## Sistema de Décio Bazin (*Faça Fortuna com Ações*)
 - Aba **Dividendos (Bazin)**: dividend yield de 12 meses e dos 3 últimos anos, **preço teto** (dividendo × 16,67,
   ou seja, yield de 6%), margem até o teto, classificação e regra de venda (yield abaixo do mínimo por 2 anos).

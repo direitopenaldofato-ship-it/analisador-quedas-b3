@@ -7,6 +7,7 @@ import dividendos as dv
 import ranking as rk
 import setores as se
 import licoes as lv
+import ficha as fi
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -25,7 +26,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -288,6 +289,8 @@ if tab.empty:
 # ---------------- Graham + Bazin ----------------
 fund = fundamentos(tuple(sorted(dados)), VERSAO_DADOS, do.versao())   # novos arquivos da CVM/B3 renovam o cache
 tab, aval, avb = pl.combinar(tab, dados, fund, taxa_rf, receita_min, dy_min)
+NOTAS = fi.tabela_notas(tab, taxa_rf, dy_min)                      # raio-X de cada ação (0 a 100)
+GRUPO = se.grupos(tab, a.BESST if so_besst else None)              # setor usado nas comparações
 
 # De onde vieram os dados: CVM (balanços), B3 (proventos), Yahoo (cotações, LPA, VPA) e Investidor10 (reserva).
 _fp = a.fontes(dados)
@@ -1413,12 +1416,250 @@ def simulador_bola_de_neve(dy_padrao):
                "impostos, custos nem cortes de dividendos.")
 
 
+# ---------------- Ficha da ação (análise individual) ----------------
+FI_CSS = """<style>
+.fi{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:12px 14px;margin:6px 0 12px}
+.fi .top{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.fi .p{font-size:1.7rem;font-weight:800;line-height:1}.fi .v{font-weight:700}
+.fi .nt{margin-left:auto;text-align:center;border-radius:12px;padding:4px 10px;color:#fff;line-height:1.1}
+.fi .nt b{font-size:1.4rem;display:block}.fi .nt span{font-size:.68rem;opacity:.9}
+.fi .bd{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fi .bd span{font-size:.78rem;border-radius:10px;padding:2px 9px;border:1px solid;white-space:nowrap}
+.pr{width:100%;border-collapse:collapse;font-size:.86rem}.pr td,.pr th{padding:6px 4px;text-align:right;
+border-bottom:1px solid rgba(128,128,128,.16)}.pr td:first-child,.pr th:first-child{text-align:left}
+.pr th{font-size:.7rem;text-transform:uppercase;opacity:.65}.pr tr.eu td{background:rgba(59,111,214,.1);font-weight:700}
+.hl{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.14);font-size:.9rem}
+.hl .d{opacity:.65;width:84px;flex:none}
+.lk a{display:inline-block;margin:4px 6px 4px 0;padding:5px 12px;border-radius:16px;font-size:.85rem;
+border:1px solid rgba(128,128,128,.35);text-decoration:none!important}
+</style>"""
+
+
+def _cor_nota(n):
+    return "#1f8a4c" if n >= 60 else "#b7791f" if n >= 40 else "#c23b3b"
+
+
+def ficha_topo(tk):
+    from html import escape as esc
+    l = tab.set_index("Ticker").loc[tk]
+    n = NOTAS.loc[tk, "Nota"]
+    pp = fi.pares(tab, GRUPO, tk, NOTAS)
+    pos = int(pp.index[pp["Ticker"] == tk][0]) + 1
+    cor_d = "#1f8a4c" if l["Dia %"] >= 0 else "#c23b3b"
+    bad = []
+    cg = g.CURTO.get(l["Classificação de Graham"], l["Classificação de Graham"])
+    bad.append((f"Graham: {cg}", "#1f8a4c" if l["Aprovada Graham"] else "#6b7280"))
+    cb = l["Classificação Bazin"]
+    cb = cb.removeprefix("Bazin: ") if cb.startswith("Bazin: ") else cb.split(":")[0].lower()
+    bad.append((f"Bazin: {cb}", "#1f8a4c" if l["Bazin aprovada"] else "#6b7280"))
+    if l["Sr. Mercado"].startswith("Sr. Mercado deprimido"):
+        bad.append(("Sr. Mercado deprimido", "#7c3aed"))
+    bad.append((f"{pos}º de {len(pp)} no setor", "#6b7280"))
+    h = (FI_CSS + f'<div class="fi"><div class="top"><span class="p">R$ {_br(l["Preço (R$)"])}</span>'
+         f'<span class="v" style="color:{cor_d}">{_pct(l["Dia %"], 2)} hoje</span>'
+         f'<span class="cr">{_pct(l["12 meses %"], 0)} em 12 meses · {_pct(l["Da máx. 52s %"], 0)} da máxima</span>'
+         f'<span class="nt" style="background:{_cor_nota(n)}"><b>{n:.0f}</b><span>nota de 0 a 100</span></span></div>'
+         '<div class="bd">' + "".join(f'<span style="color:{c};border-color:{c}">{esc(t)}</span>' for t, c in bad)
+         + '</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _radar(series, altura_pc=400, altura_cel=370):
+    eixos = list(fi.EIXOS)
+    rot = {"Margem de Graham": "Margem<br>Graham", "Lucro × renda fixa": "Lucro ×<br>renda fixa",
+           "Preço × teto": "Preço ×<br>teto"}
+    th = [rot.get(e, e) for e in eixos]
+    fig = go.Figure()
+    for nome_, vals, cor, tracejado in series:
+        v = [vals[e] for e in eixos]
+        fig.add_trace(go.Scatterpolar(r=v + v[:1], theta=th + th[:1], name=nome_, fill="toself",
+                                      line=dict(color=cor, width=2, dash="dash" if tracejado else "solid"),
+                                      fillcolor=cor.replace("rgb", "rgba").replace(")", ",.12)") if cor.startswith("rgb")
+                                      else None, opacity=1,
+                                      hovertemplate="%{theta}: %{r:.0f}<extra>" + nome_ + "</extra>"))
+    fig.update_layout(polar=dict(radialaxis=dict(range=[0, 100], tickvals=[25, 50, 75], tickfont_size=9,
+                                                 showline=False),
+                                 angularaxis=dict(tickfont_size=10 if CELULAR else 12)),
+                      legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"),
+                      margin=dict(l=55, r=55, t=30, b=45))
+    mostrar(fig, altura_pc, altura_cel)
+
+
+def raio_x(tk):
+    st.subheader("🧭 Raio-X em 6 notas")
+    pp = fi.pares(tab, GRUPO, tk, NOTAS)
+    n = NOTAS.loc[tk].drop("Nota").to_dict()
+    med = NOTAS.loc[pp["Ticker"]].drop(columns="Nota").median().to_dict()
+    _radar([(tk, n, "rgb(59,111,214)", False), ("Mediana do setor", med, "rgb(150,150,150)", True)])
+    melhor, pior = fi.leitura_notas(n, med)
+    frase = []
+    if melhor:
+        frase.append("**Melhor que o setor em:** " + ", ".join(m.lower() for m in melhor) + ".")
+    if pior:
+        frase.append("**Pior que o setor em:** " + ", ".join(m.lower() for m in pior) + ".")
+    if frase:
+        st.markdown(" ".join(frase))
+    with st.expander("Como as notas são calculadas"):
+        st.markdown("\n".join(f"- **{k}** ({v:.0f}): {fi.EIXOS[k]}." for k, v in n.items()))
+        st.caption("Cada eixo vai de 0 a 100; quanto mais longe do centro, melhor pelos livros. A nota geral é a média, "
+                   "com o desconto valendo metade: queda sem valor por trás não é virtude. É um resumo visual, não "
+                   "substitui a aprovação pelos critérios completos.")
+
+
+def comparar_setor(tk):
+    from html import escape as esc
+    pp = fi.pares(tab, GRUPO, tk, NOTAS)
+    grp = GRUPO[tab["Ticker"] == tk].iloc[0]
+    st.subheader(f"👥 Entre os pares · {grp}")
+    if len(pp) < 2:
+        st.caption("Única ação do setor na análise.")
+        return
+    h = (FI_CSS + '<table class="pr"><tr><th>Ação</th><th>Nota</th><th>Margem G.</th><th>Yield 3a</th>'
+         '<th>Da máx.</th></tr>')
+    for _, r in pp.iterrows():
+        cls = ' class="eu"' if r["Ticker"] == tk else ""
+        estrela = " ★" if r["Selo"] else ""
+        h += (f'<tr{cls}><td><a class="tk" href="{link_acao(r["Ticker"])}" target="_self">{esc(r["Ticker"])}</a>'
+              f'{estrela}</td><td style="color:{_cor_nota(r["Nota"])}"><b>{r["Nota"]:.0f}</b></td>'
+              f'<td>{_pct(r["Margem de Graham %"], 0) if pd.notna(r["Margem de Graham %"]) else "—"}</td>'
+              f'<td>{_br(r["DY médio 3a %"], 1) + "%" if pd.notna(r["DY médio 3a %"]) else "—"}</td>'
+              f'<td>{_pct(r["Da máx. 52s %"], 0)}</td></tr>')
+    st.markdown(h + '</table>', unsafe_allow_html=True)
+    pos = int(pp.index[pp["Ticker"] == tk][0]) + 1
+    melhor = pp.iloc[0]
+    txt = (f"{tk} é a **{pos}ª de {len(pp)}** do setor pela nota." +
+           (f" A mais bem avaliada é **{melhor['Ticker']}** ({melhor['Nota']:.0f})." if melhor["Ticker"] != tk else
+            " É a mais bem avaliada do setor."))
+    st.caption(txt + " ★ = aprovada por Graham ou Bazin. Toque no ticker para abrir a análise.")
+
+
+def historico_acao(tk):
+    from html import escape as esc
+    _, hist = carregar_alertas()
+    ev = fi.historico(hist, tk, float(tab.set_index("Ticker").loc[tk, "Preço (R$)"]))
+    st.subheader("🔔 Histórico nos alertas")
+    if not ev:
+        st.caption("Esta ação ainda não entrou na lista de alertas (ações em promoção pelos livros).")
+        return
+    h = FI_CSS
+    for e in ev[::-1][:8]:
+        extra = ""
+        if pd.notna(e["desde"]):
+            c = "#1f8a4c" if e["desde"] >= 0 else "#c23b3b"
+            extra = f' · <b style="color:{c}">{_pct(e["desde"], 1)}</b> desde então'
+        h += (f'<div class="hl"><span class="d">{e["data"]:%d/%m/%Y}</span><span>{"🟢" if e["evento"].startswith("Entrou") else "⚪"} '
+              f'{esc(e["evento"])}{" (" + esc(e["selo"]) + ")" if e["selo"] else ""}'
+              f'{" a R$ " + _br(e["preco"]) if pd.notna(e["preco"]) else ""}{extra}</span></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def links_acao(tk):
+    from html import escape as esc
+    st.subheader("🔗 Para ir além")
+    st.markdown(FI_CSS + '<div class="lk">' + "".join(
+        f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(t)} ↗</a>' for t, u in fi.links(tk, nome_empresa(tk)))
+        + '</div>', unsafe_allow_html=True)
+    st.caption("Graham recomenda ler os relatórios da empresa antes de comprar: fatos relevantes, resultados "
+               "trimestrais e notícias que possam ameaçar o lucro ou os dividendos.")
+
+
+def comparar_duas():
+    from html import escape as esc
+    todas = sorted(tab["Ticker"])
+    fmt_ = lambda t_: f"{t_} · {nome_empresa(t_)}" if nome_empresa(t_) else t_
+    ordem = list(NOTAS["Nota"].sort_values(ascending=False).index)
+    c1, c2 = st.columns(2)
+    t1 = c1.selectbox("Ação 1", todas, index=todas.index(ordem[0]), key="cmp_a", format_func=fmt_)
+    t2 = c2.selectbox("Ação 2", todas, index=todas.index(ordem[1] if len(ordem) > 1 else ordem[0]), key="cmp_b",
+                      format_func=fmt_)
+    if t1 == t2:
+        st.info("Escolha duas ações diferentes.")
+        return
+    r1, r2 = tab.set_index("Ticker").loc[t1], tab.set_index("Ticker").loc[t2]
+    _radar([(t1, NOTAS.loc[t1].drop("Nota").to_dict(), "rgb(59,111,214)", False),
+            (t2, NOTAS.loc[t2].drop("Nota").to_dict(), "rgb(183,121,31)", False)])
+    # (rótulo, coluna, maior é melhor?, formato)
+    itens = [("Nota (0–100)", None, True, lambda v: f"{v:.0f}"),
+             ("Preço", "Preço (R$)", None, lambda v: f"R$ {_br(v)}"),
+             ("Margem de Graham", "Margem de Graham %", True, lambda v: _pct(v, 0)),
+             ("P/L", "P/L", False, lambda v: _br(v, 1)),
+             ("P/VPA", "P/VPA", False, lambda v: _br(v, 2)),
+             ("Critérios defensivos", "Critérios defensivos", True, lambda v: f"{v:.0f} de 7"),
+             ("Yield médio 3a", "DY médio 3a %", True, lambda v: f"{_br(v, 1)}%"),
+             ("Margem Bazin", "Margem Bazin %", True, lambda v: _pct(v, 0)),
+             ("Da máxima 52s", "Da máx. 52s %", None, lambda v: _pct(v, 0)),
+             ("12 meses", "12 meses %", None, lambda v: _pct(v, 0))]
+    h = (FI_CSS + f'<table class="pr"><tr><th></th><th>{esc(t1)}</th><th>{esc(t2)}</th></tr>')
+    pts = [0, 0]
+    for rot, col, maior, fm in itens:
+        v1 = NOTAS.loc[t1, "Nota"] if col is None else r1[col]
+        v2 = NOTAS.loc[t2, "Nota"] if col is None else r2[col]
+        if col == "P/L":
+            v1, v2 = (v1 if pd.notna(v1) and v1 > 0 else np.nan), (v2 if pd.notna(v2) and v2 > 0 else np.nan)
+        m1 = m2 = ""
+        if maior is not None and pd.notna(v1) and pd.notna(v2) and v1 != v2:
+            melhor1 = (v1 > v2) == maior
+            m1, m2 = (" ✓", "") if melhor1 else ("", " ✓")
+            pts[0 if melhor1 else 1] += 1
+        h += (f'<tr><td>{esc(rot)}</td><td>{fm(v1) if pd.notna(v1) else "—"}<b style="color:#1f8a4c">{m1}</b></td>'
+              f'<td>{fm(v2) if pd.notna(v2) else "—"}<b style="color:#1f8a4c">{m2}</b></td></tr>')
+    h += (f'<tr><td>Livros</td><td>{esc(r1["Selo"] or "—")}</td><td>{esc(r2["Selo"] or "—")}</td></tr></table>')
+    st.markdown(h, unsafe_allow_html=True)
+    venc = t1 if pts[0] > pts[1] else t2 if pts[1] > pts[0] else None
+    st.markdown(f"**{venc}** leva vantagem em {max(pts)} de {sum(pts)} critérios comparáveis pelos livros."
+                if venc else f"Empate: cada uma vence em {pts[0]} critérios.")
+    # preço base 100 em 12 meses
+    s1, s2 = dados[t1]["Close"].iloc[-252:], dados[t2]["Close"].iloc[-252:]
+    fig = go.Figure()
+    for t_, s_, c_ in ((t1, s1, "#3b6fd6"), (t2, s2, "#b7791f")):
+        s_ = s_.dropna()
+        if len(s_):
+            fig.add_trace(go.Scatter(x=s_.index, y=s_ / s_.iloc[0] * 100, name=t_, mode="lines",
+                                     line=dict(color=c_, width=2), hovertemplate="%{x|%d/%m/%y}: %{y:.0f}<extra>"
+                                     + t_ + "</extra>"))
+    fig.add_hline(y=100, line_color="#9aa4b2", line_width=1)
+    fig.update_layout(title="Preço nos últimos 12 meses (base 100)", margin=dict(l=10, r=10, t=40, b=10),
+                      legend=dict(orientation="h", y=-0.15), hovermode="closest")
+    mostrar(fig, 380, 320)
+    st.markdown(f"[Abrir análise completa de {t1} ›]({link_acao(t1)})  ·  [de {t2} ›]({link_acao(t2)})")
+
+
+def aba_analise_individual():
+    modo = st.segmented_control("Modo", ["🔎 Uma ação", "⚖️ Comparar duas"], default="🔎 Uma ação", key="det_modo",
+                                label_visibility="collapsed") or "🔎 Uma ação"
+    if modo == "⚖️ Comparar duas":
+        comparar_duas()
+        return
+    so_filtro = st.toggle("Só as ações dos filtros da lateral", value=False, key="det_so_f",
+                          help="Desligado: todas as ações analisadas, da melhor nota para a pior.")
+    if so_filtro and len(f):
+        opcoes = list(f["Ticker"])
+    else:
+        opcoes = list(NOTAS["Nota"].sort_values(ascending=False).index)
+    if st.session_state.get("det_tk") not in opcoes:
+        st.session_state["det_tk"] = opcoes[0]
+    i = opcoes.index(st.session_state["det_tk"])
+    c1, c2, c3 = st.columns([1, 4, 1], vertical_alignment="bottom")
+    if c1.button("‹", key="det_ant", width="stretch", disabled=i == 0, help="Ação anterior"):
+        st.session_state["det_tk"] = opcoes[i - 1]
+        st.rerun()
+    if c3.button("›", key="det_prox", width="stretch", disabled=i == len(opcoes) - 1, help="Próxima ação"):
+        st.session_state["det_tk"] = opcoes[i + 1]
+        st.rerun()
+    tk = c2.selectbox("Ação", opcoes, key="det_tk",
+                      format_func=lambda t_: f"{t_} · {nome_empresa(t_)} · nota {NOTAS.loc[t_, 'Nota']:.0f}"
+                      if nome_empresa(t_) else f"{t_} · nota {NOTAS.loc[t_, 'Nota']:.0f}")
+    st.caption(f"{opcoes.index(tk) + 1} de {len(opcoes)} · use ‹ › para passar de uma ação para outra.")
+    analise_individual(tk)
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
     setor = tab.set_index("Ticker").loc[tk, "Setor"]
     st.markdown(f"### {tk}" + (f" · {nome}" if nome else ""))
     st.caption(setor)
+    ficha_topo(tk)
 
     # ---- Parecer escrito: Graham + Bazin ----
     pr = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
@@ -1480,6 +1721,11 @@ def analise_individual(tk: str, k: str = ""):
     bazin_detalhado(tk, bv, setor, float(l["Preço (R$)"]), df["Close"], av.get("LPA (R$)"))
 
     grafico_precos(tk, df, av, bv, pr, k)
+    st.divider()
+    raio_x(tk)
+    comparar_setor(tk)
+    historico_acao(tk)
+    links_acao(tk)
 
 
 @st.dialog("Análise individual", width="large")
@@ -2407,10 +2653,7 @@ with aba_setor:
     quedas_por_setor()
 
 with aba_detalhe:
-    opcoes = list(f["Ticker"]) or list(tab["Ticker"])
-    tk = st.selectbox("Ação", opcoes,
-                      format_func=lambda t_: f"{t_} · {nome_empresa(t_)}" if nome_empresa(t_) else t_)
-    analise_individual(tk)
+    aba_analise_individual()
 
 with aba_licoes:
     licoes_livros()
