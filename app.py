@@ -278,7 +278,7 @@ def _sbn(v, d=1):
 
 
 sb = st.sidebar
-sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">📉</div><div><b>Quedas na B3</b>'
+sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">📉</div><div><b>Senhor Mercado - Maníaco depressivo</b>'
             '<span>Graham + Bazin, ações que caíram e valem a pena</span></div></div>', unsafe_allow_html=True)
 _sb_status = sb.container()          # preenchido depois que os dados chegam
 _sb_resumo = sb.container()          # filtros ativos e quantas ações passam
@@ -359,7 +359,7 @@ with sb.expander("❓ Como usar"):
         '<div style="opacity:.7">Não é recomendação de investimento: é uma leitura dos livros sobre dados públicos.'
         '</div></div>', unsafe_allow_html=True)
 
-st.title("📉 Quedas na B3")
+st.title("📉 Senhor Mercado - Maníaco depressivo")
 st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
            "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
            "Ações*.")
@@ -911,7 +911,7 @@ def quadro_recomendacao(tk, pr, av, bv):
         expl = (f"Nenhum dos livros aprova a ação, então o preço-alvo é só uma referência: a média dos valores "
                 f"justos calculados ({valores}). Não é sinal de compra.")
     h += f'<details><summary>ⓘ Como é calculado</summary>{e(expl)}</details>'
-    h += f'<div class="rfo">Fonte: Quedas na B3 · preço atual {_brl(preco)}</div></div>'
+    h += f'<div class="rfo">Fonte: Senhor Mercado - Maníaco depressivo · preço atual {_brl(preco)}</div></div>'
 
     # ---- Estimativa de mercado ----
     if m:
