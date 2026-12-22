@@ -116,6 +116,15 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   Você revisa numa tabela e escolhe substituir a carteira ou atualizar só aquelas ações. FIIs e ETFs vêm
   desmarcados. O arquivo não é guardado.
 
+## Hoje (o que fazer hoje)
+Primeira aba: junta numa tela só o que pede ação ou atenção (`hoje.py`).
+- **Suas ações pedem atenção**: veredito “avaliar venda” dos livros, ações suas que saíram da lista de compras,
+  quedas fortes no dia e pontos de atenção.
+- **Agenda**: data com nos próximos 10 dias nas suas ações (quanto você recebe) e pagamentos dos próximos 30 dias.
+- **Oportunidades**: ações que entraram na lista de promoções na semana, suas ações que ainda estão baratas (para o
+  próximo aporte), aprovadas quase entrando na lista e data com de aprovadas por Bazin que ainda dá tempo de pegar.
+- Resumo da carteira no dia; quando nada pede ação, a tela diz isso.
+
 ## Ações em promoção
 - Destaque do dia, ordenação (nota, folga, yield, queda), filtros (os dois livros, Graham, Bazin, Sr. Mercado
   deprimido, novas na semana) e setor.

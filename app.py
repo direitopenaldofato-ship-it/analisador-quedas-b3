@@ -5,6 +5,7 @@ import recomendacao as rc
 import sr_mercado as sm
 import dividendos as dv
 import ranking as rk
+import hoje as hj
 import rentabilidade as rb
 import setores as se
 import licoes as lv
@@ -171,7 +172,7 @@ def cartoes(itens):
     st.markdown(f'<div class="cg">{"".join(partes)}</div>', unsafe_allow_html=True)
 
 
-ABAS = ["Ações em promoção", "Minha carteira", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas",
+ABAS = ["Hoje", "Ações em promoção", "Minha carteira", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas",
         "Quedas por setor", "Análise individual", "Lições"]
 
 
@@ -3207,6 +3208,132 @@ def _ct_importar_b3(cart):
             st.rerun()
 
 
+def _carteira_base(cart):
+    """Tabela, avaliações e dados que cobrem a carteira: as ações fora do universo do menu são analisadas à
+    parte, sem entrar nas outras abas. Devolve (tab_c, avb_c, notas_c, dados_c, fund_c)."""
+    extra = tuple(sorted({c["t"] for c in cart} - set(tab["Ticker"])))
+    tab_c, avb_c, notas_c = tab, avb, NOTAS
+    dados_c, fund_c = dados, fund
+    if extra:
+        try:
+            d2, t2 = carregar(extra)
+            dados_c = {**dados, **d2}
+            if not t2.empty:
+                f2 = fundamentos(tuple(sorted(d2)), VERSAO_DADOS, do.versao())
+                fund_c = {**fund, **f2}
+                t2, _a2, b2 = pl.combinar(t2, d2, f2, taxa_rf, receita_min, dy_min)
+                tab_c = pd.concat([tab, t2], ignore_index=True)
+                avb_c = {**avb, **b2}
+                notas_c = pd.concat([NOTAS, fi.tabela_notas(t2, taxa_rf, dy_min)])
+        except Exception:
+            pass
+    st.session_state["_ct_fora"] = set(tab_c["Ticker"]) - set(tab["Ticker"])
+    return tab_c, avb_c, notas_c, dados_c, fund_c
+
+
+HJ_CSS = """<style>
+.hjd{font-size:.8rem;opacity:.65;text-transform:capitalize;margin:2px 0 6px}
+.hjg{font-weight:800;font-size:1.02rem;margin:16px 0 4px}
+.hjc{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:10px 13px;margin:8px 0}
+.hjc.atencao{border-left:4px solid #c23b3b}.hjc.agenda{border-left:4px solid #3b6fd6}
+.hjc.oportunidade{border-left:4px solid #1f8a4c}
+.hjc .t{font-weight:700;font-size:.95rem;margin-bottom:4px}
+.hjc .l{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.12);
+font-size:.86rem;text-align:left}
+.hjc .l:last-of-type{border-bottom:none}
+.hjc .l a.tk{flex:none;width:4.4rem;font-weight:700;text-decoration:none}
+.hjc .d{font-size:.76rem;opacity:.7;margin-top:5px;text-align:left}
+.hjc .mais{font-size:.8rem;margin-top:5px}.hjc .mais a{text-decoration:none}
+.hjz{border-radius:14px;padding:14px;background:rgba(31,138,76,.07);border:1px solid rgba(31,138,76,.3);
+font-size:.92rem;line-height:1.5;text-align:left}
+</style>"""
+_DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+_MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+              "novembro", "dezembro"]
+
+
+def o_que_fazer_hoje():
+    """Primeira aba: o que pede ação ou atenção hoje, da carteira e das listas do app."""
+    from datetime import date
+    from html import escape as esc
+    from urllib.parse import quote
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    st.markdown(HJ_CSS + f'<div class="hjd">{_DIAS_SEM[hoje_.weekday()]}, {hoje_.day} de '
+                f'{_MESES_EXT[hoje_.month - 1]} de {hoje_.year}</div>', unsafe_allow_html=True)
+    cart = st.session_state.get("cart", [])
+    pos, prov = None, None
+    if cart:
+        tab_c, avb_c, notas_c, _d, _f = _carteira_base(cart)
+        pos = ct.posicoes(cart, tab_c, avb_c, pm.limite, notas_c, dy_min)
+        pos = pos[pos["Veredito"] != "Sem dados"]
+        prov = ct.proventos(cart, do.proventos, hoje_)
+    ind = pl.indicadas(tab)
+    ind = ind.assign(Nota=ind["Ticker"].map(NOTAS["Nota"])) if len(ind) else ind
+    _, hist_al = carregar_alertas()
+    novas_ = pm.novas(hist_al)
+    sai = pm.sairam(hist_al, tab, set(ind["Ticker"]) if len(ind) else set())
+    if cart and pos is not None:
+        try:
+            sai_c = pm.sairam(hist_al, tab_c, set(ind["Ticker"]) if len(ind) else set())
+            sai = sai_c if not sai_c.empty else sai
+        except Exception:
+            pass
+    provs = {t_: do.proventos(t_) for t_ in tab.loc[tab["Bazin aprovada"], "Ticker"]}
+    ag = dv.agenda(provs, hoje_)
+    if len(ag):
+        pr_ = tab.set_index("Ticker")["Preço (R$)"]
+        ag = ag.assign(**{"Yield %": ag["Valor (R$)"] / ag["Ticker"].map(pr_) * 100})
+    itens = hj.montar(pos, prov, ind, novas_, pm.na_mira(tab), sai, ag, hoje_)
+
+    # resumo
+    if pos is not None and not pos.empty:
+        valor = pos["Valor (R$)"].sum()
+        dia = (pos["Valor (R$)"] * pos["Dia %"] / (100 + pos["Dia %"])).sum()
+        lim30 = (pd.Timestamp(hoje_) + pd.Timedelta(days=30)).date().isoformat()
+        rec = sum(x["total"] for x in prov["receber"] if x.get("pagamento") and x["pagamento"] <= lim30)
+        n_at = sum(len(i["linhas"]) for i in itens if i["grupo"] == "atencao")
+        cartoes([("Sua carteira", f"R$ {_br(valor, 0)}",
+                  f"{'+' if dia >= 0 else '−'}R$ {_br(abs(dia), 0)} hoje ({_pct(dia / (valor - dia) * 100 if valor - dia else 0, 2)})",
+                  "verde" if dia >= 0 else "vermelho"),
+                 ("Cai na conta em 30 dias", f"R$ {_br(rec, 0)}", "proventos já anunciados",
+                  "verde" if rec else None),
+                 ("Pedem atenção", f"{n_at}", "das suas ações" if n_at else "nenhuma das suas ações",
+                  "vermelho" if n_at else "verde")])
+    elif not cart:
+        st.info("Cadastre suas ações em **Minha carteira** para ver aqui datas com, pagamentos e alertas das suas "
+                "ações. Enquanto isso, veja as oportunidades do dia.")
+
+    if not itens:
+        st.markdown('<div class="hjz">✅ <b>Nada pede ação hoje.</b> Nenhuma das suas ações acendeu sinal de venda, '
+                    'não há data com nos próximos dias e nenhuma ação nova entrou na lista de promoções.<br>'
+                    '<i>Graham: o investidor defensivo não precisa fazer nada na maior parte dos dias; a pressa é '
+                    'do Sr. Mercado, não sua.</i></div>', unsafe_allow_html=True)
+        return
+    h = ""
+    for g_, nome in hj.GRUPOS.items():
+        do_grupo = [i for i in itens if i["grupo"] == g_]
+        if not do_grupo:
+            continue
+        h += f'<div class="hjg">{nome}</div>'
+        for it in do_grupo:
+            h += f'<div class="hjc {g_}"><div class="t">{it["icone"]} {esc(it["titulo"])}</div>'
+            for tk_, txt in it["linhas"][:6]:
+                h += ('<div class="l">' + (f'<a class="tk" href="{link_acao(tk_)}" target="_self">{esc(tk_)} ›</a>'
+                                            if tk_ else "") + f'<span>{esc(txt)}</span></div>')
+            if len(it["linhas"]) > 6:
+                h += f'<div class="d">e mais {len(it["linhas"]) - 6}.</div>'
+            if it.get("dica"):
+                h += f'<div class="d">{esc(it["dica"])}</div>'
+            if it.get("aba") and it["aba"] in ABAS:
+                h += (f'<div class="mais"><a href="?aba={quote(it["aba"])}{"" if so_besst else "&todos=1"}" '
+                      f'target="_self">Ver em {esc(it["aba"])} ›</a></div>')
+            h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+    st.caption("Toque num ticker para abrir a análise. A lista junta sinais mecânicos dos livros e anúncios da B3: "
+               "não é recomendação de investimento.")
+
+
+
 def minha_carteira():
     from html import escape as esc
     cart = st.session_state.get("cart", [])
@@ -3230,24 +3357,7 @@ def minha_carteira():
         _carteira_backup(cart)
         return
 
-    # ações da carteira fora do universo do menu: analisadas à parte, sem entrar nas outras abas
-    extra = tuple(sorted({c["t"] for c in cart} - set(tab["Ticker"])))
-    tab_c, avb_c, notas_c = tab, avb, NOTAS
-    dados_c, fund_c = dados, fund
-    if extra:
-        try:
-            d2, t2 = carregar(extra)
-            dados_c = {**dados, **d2}
-            if not t2.empty:
-                f2 = fundamentos(tuple(sorted(d2)), VERSAO_DADOS, do.versao())
-                fund_c = {**fund, **f2}
-                t2, _a2, b2 = pl.combinar(t2, d2, f2, taxa_rf, receita_min, dy_min)
-                tab_c = pd.concat([tab, t2], ignore_index=True)
-                avb_c = {**avb, **b2}
-                notas_c = pd.concat([NOTAS, fi.tabela_notas(t2, taxa_rf, dy_min)])
-        except Exception:
-            pass
-    st.session_state["_ct_fora"] = set(tab_c["Ticker"]) - set(tab["Ticker"])
+    tab_c, avb_c, notas_c, dados_c, fund_c = _carteira_base(cart)
     pos = ct.posicoes(cart, tab_c, avb_c, pm.limite, notas_c, dy_min)
     ok = pos[pos["Veredito"] != "Sem dados"]
     custo, valor = ok["Custo (R$)"].sum(), ok["Valor (R$)"].sum()
@@ -4669,8 +4779,12 @@ _status_dados()
 
 # Só a aba aberta é calculada e enviada ao celular (o resto espera o toque); a aba fica no endereço, para o
 # toque num ticker (que recarrega a página) voltar para a mesma aba.
-aba_comprar, aba_cart, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
+aba_hoje, aba_comprar, aba_cart, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ABAS, key="aba", bind="query-params")
+
+if aba_hoje.open:
+    with aba_hoje:
+        o_que_fazer_hoje()
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
