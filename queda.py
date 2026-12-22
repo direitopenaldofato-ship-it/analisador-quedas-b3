@@ -68,12 +68,18 @@ def tema(d: dict) -> tuple[str, str]:
     for txt in (d["assunto"], d["tipo"]):          # primeiro o título; se não disser nada, o tipo do documento
         for nome, tom, rx in _RX_TEMAS:
             if txt and rx.search(f" {txt} "):
+                if nome.startswith("Oferta") and re.search(r"homologa|bonifica|juros sobre|capitaliza", txt, re.I):
+                    return "Aumento de capital (sem nova oferta)", "neutro"
                 if tom == "ruim" and re.search(r"favorável|êxito|vitória|encerramento", txt, re.I):
                     return nome, "bom"
                 return nome, tom
     if d["categoria"] == "Fato Relevante":
         return "Fato relevante", "atencao"
     return "Outros", "neutro"
+
+
+def _maiusc(t: str) -> str:
+    return t[:1].upper() + t[1:]
 
 
 def _trim_nome(fim: str) -> str:
@@ -249,50 +255,71 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
     propria = partes["Própria empresa"]
     aprovada = aprovada_graham or aprovada_bazin
     origem = "o mercado todo" if partes["Setor"] > -5 else "o setor"
+    do_origem = "do mercado todo" if origem == "o mercado todo" else "do setor"
+    mais = f"{_br(abs(propria), 0)} pontos a mais que o setor"
     if pd.isna(q_acao) or q_acao > -5:
         tom, titulo = "neutro", "A ação não caiu de forma relevante"
-        resumo = f"Variação de {_br(q_acao)}% {txt_jan}."
+        frase = f"Variação de {_br(q_acao)}% {txt_jan}."
+        licao = "Sem queda, não há promoção a avaliar: decida pelo preço máximo de compra dos livros."
     elif propria > -8 and not ruins and aprovada:
         tom, titulo = "bom", "Parece o Sr. Mercado deprimido"
-        resumo = (f"A queda acompanha {origem}, e a empresa continua passando nos critérios dos livros. "
-                  "É o tipo de queda que Graham via como oportunidade: o preço caiu, o valor não.")
+        frase = f"A queda veio {do_origem}, não da empresa, que segue aprovada pelos livros."
+        licao = "É o tipo de queda que Graham via como oportunidade: o preço caiu, o valor não."
     elif propria > -8 and ruins:
         tom, titulo = "atencao", f"Caiu junto com {origem}, mas os números pioraram"
-        resumo = (f"Quase toda a queda veio {'do mercado todo' if origem == 'o mercado todo' else 'do setor'}, "
-                  "não da empresa. Mesmo assim, " + "; ".join(
-            r_[0].lower() + r_[1:] for r_ in ruins) + ". Confira se o preço baixo compensa resultados menores.")
+        frase = f"A queda veio {do_origem}, mas os resultados da empresa também pioraram."
+        licao = "Graham pede para conferir se o preço baixo compensa os resultados menores."
     elif propria > -8:
         tom, titulo = "neutro", "Queda do mercado ou do setor"
-        resumo = (f"A ação caiu junto com {origem}, sem queda própria relevante. Mas ela não passa hoje nos critérios "
-                  "dos livros: preço menor não basta para ser promoção.")
+        frase = f"A queda veio {do_origem}, mas a ação não passa hoje nos critérios dos livros."
+        licao = "Preço menor não basta: sem passar nos critérios, não é promoção."
     elif ruins:
         tom, titulo = "ruim", "A queda tem motivo nos números da empresa"
-        resumo = (f"A ação caiu {_br(abs(propria))} pontos a mais que o setor, e os resultados pioraram: "
-                  + "; ".join(r_[0].lower() + r_[1:] for r_ in ruins) + ". Para Graham, quando o valor da empresa "
-                  "cai junto com o preço, não há promoção: confira se a margem de segurança ainda existe.")
+        frase = f"A ação caiu {mais}, e os resultados pioraram."
+        licao = ("Para Graham, quando o valor da empresa cai junto com o preço, não há promoção: confira se a margem "
+                 "de segurança ainda existe.")
     elif negativos:
         tom, titulo = "ruim", f"Queda própria, com notícia negativa da empresa: {negativos[0]['tema'].lower()}"
-        resumo = (f"A ação caiu {_br(abs(propria))} pontos a mais que o setor, e a empresa informou à CVM: "
-                  f"“{negativos[0]['assunto'] or negativos[0]['tipo']}” ({negativos[0]['data'][8:10]}/"
-                  f"{negativos[0]['data'][5:7]}). Leia o documento: Graham pede para entender se o problema é "
-                  "passageiro ou permanente antes de ver a queda como oportunidade.")
+        frase = f"A ação caiu {mais}, e a empresa publicou uma notícia negativa na CVM."
+        licao = "Leia o documento: Graham pede para entender se o problema é passageiro ou permanente."
     elif fatos or any(p["docs"] for p in piores):
-        tom, titulo = "atencao", "Queda própria, com comunicado da empresa: leia antes de comprar"
-        resumo = (f"A ação caiu {_br(abs(propria))} pontos a mais que o setor, e a empresa publicou documentos na CVM "
-                  "perto das piores quedas. Leia-os: Graham pede para entender se o problema é passageiro ou permanente.")
+        tom, titulo = "atencao", "Queda própria, com comunicado da empresa"
+        frase = f"A ação caiu {mais}, e a empresa publicou documentos na CVM perto das piores quedas."
+        licao = "Leia os comunicados antes de comprar: Graham pede para entender se o problema é passageiro ou permanente."
     else:
         tom, titulo = "atencao", "Queda própria, sem comunicado oficial"
-        resumo = (f"A ação caiu {_br(abs(propria))} pontos a mais que o setor e não há fato relevante no período. "
-                  "Pode ser notícia na imprensa, expectativa de resultado pior ou só o humor do mercado: confira os "
-                  "últimos resultados antes de decidir.")
-    if div_pct >= 2 and pd.notna(q_acao) and q_acao <= -5:
-        resumo += (f" Parte da queda ({_br(div_pct)}% do preço) é só o dividendo que saiu da cotação: "
-                   "esse dinheiro foi para os acionistas.")
-    if temas and tom != "neutro":
-        resumo += " Assuntos publicados no período: " + ", ".join(
-            k.lower() for k, _ in sorted(temas.items(), key=lambda x: -x[1])[:3]) + "."
-    if pd.notna(total) and div_pct >= 1 and pd.notna(q_acao) and q_acao <= -5:
-        resumo += f" Somando os dividendos recebidos, a perda real no período foi de {_br(abs(min(total, 0)))}%."
+        frase = f"A ação caiu {mais}, sem fato relevante no período."
+        licao = ("Pode ser notícia na imprensa, expectativa de resultado pior ou só o humor do mercado: confira os "
+                 "últimos resultados antes de decidir.")
+
+    # o texto do quadro, em tópicos
+    itens: list[tuple[str, str]] = []
+    if pd.notna(q_acao):
+        comp = [f"Ibovespa {_br(q_ibov, 0)}%" if pd.notna(q_ibov) else "",
+                f"setor {_br(q_setor, 0)}%" if pd.notna(q_setor) else ""]
+        comp = " e ".join(c for c in comp if c)
+        itens.append(("📉 Queda", f"{_br(q_acao, 0)}% {txt_jan}" + (f"; no mesmo período, {comp}" if comp else "") + "."))
+    emp = ["passa nos critérios " + ("de Graham e de Bazin" if aprovada_graham and aprovada_bazin else
+                                     "de Graham" if aprovada_graham else "de Bazin") if aprovada
+           else "não passa hoje nos critérios dos livros"]
+    if numeros:
+        emp.append(numeros[0][1][0].lower() + numeros[0][1][1:] if numeros[0][1][:5] != "Lucro" else
+                   "l" + numeros[0][1][1:])
+    itens.append(("🏢 Empresa", _maiusc("; ".join(emp)) + "."))
+    if div_pct >= 1 and pd.notna(total) and pd.notna(q_acao) and q_acao <= -5:
+        itens.append(("💵 Dividendos", f"{_br(div_pct)}% do preço foi pago aos acionistas no período. Somando esse "
+                                      f"dinheiro, a perda real foi de {_br(abs(min(total, 0)))}%, e não de "
+                                      f"{_br(abs(q_acao))}%."))
+    if negativos and tom == "ruim" and not ruins:
+        d0 = negativos[0]
+        tit = d0["assunto"] or d0["tipo"]
+        tit = tit if len(tit) <= 90 else tit[:87].rsplit(" ", 1)[0] + "…"
+        itens.append(("📑 Na CVM", f"{d0['tema']}: “{tit}” ({d0['data'][8:10]}/{d0['data'][5:7]})."))
+    elif temas and tom != "neutro":
+        itens.append(("📑 Na CVM", _maiusc(", ".join(k.lower() for k, _ in sorted(temas.items(), key=lambda x: -x[1])[:3]))
+                      .replace("jcp", "JCP") + "."))
+    itens.append(("📘 Graham", licao))
+    resumo = frase + "\n\n" + "\n".join(f"- **{r_}:** {t_}" for r_, t_ in itens)
 
     # o que conferir antes de decidir
     conferir = []
@@ -325,4 +352,4 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
             "div_recente": div_recente, "piores": piores, "docs": na_jan, "fatos": fatos, "numeros": numeros,
             "total": total, "serie": serie, "pares_lista": pares_lista, "negativos": negativos, "temas": temas,
             "todos_docs": todos_jan, "conferir": conferir, "lucro": lr,
-            "tom": tom, "titulo": titulo, "resumo": resumo, "curto": curto}
+            "tom": tom, "titulo": titulo, "resumo": resumo, "frase": frase, "itens": itens, "curto": curto}
