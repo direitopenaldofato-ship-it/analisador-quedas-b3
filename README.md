@@ -114,8 +114,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 ## Ações em promoção
 - Destaque do dia, ordenação (nota, folga, yield, queda), filtros (os dois livros, Graham, Bazin, Sr. Mercado
   deprimido, novas na semana) e setor.
-- Cartões com **régua de preço** (hoje × comprar até × máxima de 52 semanas), nota, motivos e pontos de atenção.
-- **Na mira**: aprovadas que ainda precisam cair para entrar na lista (`promocao.py`).
+- Três formas de ver: **cartões** com régua de preço (hoje × comprar até × máxima de 52 semanas), nota, critérios
+  cumpridos em cada livro, desde quando está na lista e quanto variou, se já está na sua carteira, próxima data com,
+  motivos e pontos de atenção; **lista rápida** (uma linha por ação); e **mapa** (folga × yield, tamanho pela nota).
+- **Na mira**: aprovadas que ainda precisam cair para entrar na lista; **Saíram da lista** nos últimos 30 dias, com o
+  motivo (preço passou do máximo ou deixou de passar nos critérios) (`promocao.py`).
 - Carteira em cotas iguais (Bazin) ou com peso pela nota, renda mensal estimada e concentração por setor.
 
 ## Sistema de Décio Bazin (*Faça Fortuna com Ações*)

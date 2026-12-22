@@ -2074,10 +2074,46 @@ text-align:center}.pmnt span{display:block;font-size:.6rem;font-weight:600;opaci
 position:relative}.mira .bb span{position:absolute;left:0;top:0;height:8px;border-radius:4px;background:#b7791f}
 .mira .q{width:92px;text-align:right;flex:none}
 .sl.nova{background:#7c3aed}.sl.um{background:#59b36b}.sl.promo{background:#d07a00}
+.pmi{margin:6px 0 0;font-size:.84rem;line-height:1.5;background:rgba(128,128,128,.07);border-radius:8px;padding:5px 9px}
+.pml{width:100%;border-collapse:collapse;font-size:.86rem}
+.pml td{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:7px 3px;text-align:right;white-space:nowrap}
+.pml td:nth-child(2){text-align:left}.pml td:first-child{opacity:.55;text-align:left;width:1.6rem}
+.pml th{font-size:.68rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px}.pml th:nth-child(2){text-align:left}
+.pml small{display:block;font-size:.7rem;opacity:.7;white-space:normal}
+.pmo{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
+.pmo .pmo-v{margin-left:auto;text-align:right;white-space:nowrap}.pmo a.tk{white-space:nowrap;flex:none}
 </style>"""
 
 
-def _cartao_promo(pos, r, novas_):
+def _info_promo(tk, r, desde, cart_q):
+    """Linhas curtas do cartão: critérios cumpridos, desde quando está na lista, carteira e próximo provento."""
+    lin = []
+    nd = r.get("Critérios defensivos")
+    nb = sum(1 for _, v, _ in (avb.get(tk, {}).get("_bazin") or []) if v)
+    tb = sum(1 for _, v, _ in (avb.get(tk, {}).get("_bazin") or []) if v is not None)
+    if pd.notna(nd):
+        lin.append(f"📘 Graham: {int(nd)} de 7 critérios" + (f" · 📗 Bazin: {nb} de {tb}" if tb else ""))
+    if tk in desde:
+        d_, p_, inicio = desde[tk]
+        var = (r["Preço (R$)"] / p_ - 1) * 100 if p_ else np.nan
+        lin.append(f"🕒 Na lista desde {d_:%d/%m}" + (" (início dos alertas)" if inicio else "")
+                   + (f" · {_pct(var, 1)} desde então" if pd.notna(var) else ""))
+    if cart_q:
+        lin.append(f"📂 Na sua carteira: {_br(cart_q, 0)} ações")
+    try:
+        hoje_iso = pd.Timestamp.today().date().isoformat()
+        fut = sorted((i for i in (do.proventos(tk) or {}).get("itens", []) if i[0] > hoje_iso), key=lambda x: x[0])
+    except Exception:
+        fut = []
+    if fut:
+        dc = fut[0][0]
+        v_ = sum(float(i[1]) for i in fut if i[0] == dc)
+        lin.append(f"💰 Data com em {dc[8:10]}/{dc[5:7]}: R$ {_br(v_)} por ação "
+                   f"({_br(v_ / r['Preço (R$)'] * 100, 1)}% do preço)")
+    return lin
+
+
+def _cartao_promo(pos, r, novas_, desde=None, cart_q=None):
     from html import escape as esc
     tk = r["Ticker"]
     nome_ = nome_empresa(tk)
@@ -2109,6 +2145,9 @@ def _cartao_promo(pos, r, novas_):
            ("Da máxima", _pct(r["Da máx. 52s %"], 0))]
     h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
                                       for a_, b_ in cel) + '</div>'
+    info_ = _info_promo(tk, r, desde or {}, cart_q)
+    if info_:
+        h += '<div class="pmi">' + "".join(f"<div>{esc(x)}</div>" for x in info_) + '</div>'
     h += '<ul class="mt" style="margin:6px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.88">' + "".join(
         f"<li>{esc(x)}</li>" for x in r["Motivos"]) + '</ul>'
     q_ = _queda(tk)
@@ -2168,15 +2207,55 @@ def acoes_em_promocao():
                            label_visibility="collapsed") or []
         ind = pm.ordenar(pm.filtrar(ind0, filtros, None if setor == setores_[0] else setor, novas_), ordem,
                          NOTAS["Nota"])
+        desde_ = pm.desde_quando(hist_al)
+        cart_q = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
+        vista = st.segmented_control("Ver como", ["Cartões", "Lista rápida", "Mapa"], default="Cartões",
+                                     key="pm_vista") or "Cartões"
+        st.markdown(PM_CSS, unsafe_allow_html=True)
         if ind.empty:
             st.info("Nenhuma ação com esses filtros.")
+        elif vista == "Lista rápida":
+            h = ('<table class="pml"><tr><th></th><th>Ação</th><th>Nota</th><th>Folga</th><th>Yield</th>'
+                 '<th>Da máx.</th></tr>')
+            for i, (_, r) in enumerate(ind.iterrows()):
+                tk_ = r["Ticker"]
+                marca = ("★ " if r["Selo"] == "Graham + Bazin" else "") + ("🆕 " if tk_ in novas_ else "") \
+                    + ("📂 " if tk_ in cart_q else "")
+                h += (f'<tr><td>{i + 1}</td><td><a class="tk" href="{link_acao(tk_)}" target="_self"><b>{esc(tk_)} ›</b>'
+                      f'</a><small>{esc(marca + r["Selo"])}</small></td>'
+                      f'<td style="color:{_cor_nota(r["Nota"])};font-weight:800">{r["Nota"]:.0f}</td>'
+                      f'<td><b>{_pct(r["Folga %"], 0)}</b></td>'
+                      f'<td>{_br(r["DY médio 3a %"], 1) + "%" if pd.notna(r["DY médio 3a %"]) else "—"}</td>'
+                      f'<td>{_pct(r["Da máx. 52s %"], 0)}</td></tr>')
+            st.markdown(h + '</table>', unsafe_allow_html=True)
+            st.caption("★ os dois livros aprovam · 🆕 entrou na semana · 📂 já está na sua carteira. **Folga:** quanto "
+                       "o preço ainda pode subir até o máximo de compra. Toque no ticker para abrir a análise.")
+        elif vista == "Mapa":
+            cor_s = {"Graham + Bazin": "#1f8a4c", "Graham": "#3b6fd6", "Bazin": "#d07a00"}
+            fig = go.Figure()
+            for selo_, d_ in ind.groupby("Selo"):
+                fig.add_trace(go.Scatter(
+                    x=d_["Folga %"], y=d_["DY médio 3a %"], mode="markers+text", name=selo_, text=d_["Ticker"],
+                    textposition="top center", textfont=dict(size=10),
+                    marker=dict(size=(d_["Nota"].fillna(40) / 5).clip(lower=8), color=cor_s.get(selo_, "#8a8f98"),
+                                line=dict(color="white", width=1), opacity=.85),
+                    customdata=d_["Nota"].round(0),
+                    hovertemplate="%{text}: folga %{x:.0f}%, yield %{y:.1f}%, nota %{customdata:.0f}<extra></extra>"))
+            fig.add_hline(y=dy_min, line_dash="dot", line_color="#6b7280",
+                          annotation_text=f"yield mínimo de Bazin ({dy_min:g}%)", annotation_position="bottom right")
+            fig.update_layout(title="Mapa das promoções", xaxis_title="Folga até o preço máximo (%)",
+                              yaxis_title="Yield médio de 3 anos (%)", margin=dict(l=10, r=10, t=40, b=10),
+                              legend=dict(orientation="h", y=-0.25), xaxis_ticksuffix="%", yaxis_ticksuffix="%")
+            mostrar(fig, 440, 400)
+            st.caption("**Quanto mais para cima e para a direita, melhor:** mais dividendos e mais espaço até o preço "
+                       "máximo de compra. O tamanho da bolinha é a nota; a cor, qual livro aprova.")
         else:
-            st.markdown(PM_CSS, unsafe_allow_html=True)
-            st.markdown(SM_CSS + "".join(_cartao_promo(i + 1, r, novas_)
+            st.markdown(SM_CSS + "".join(_cartao_promo(i + 1, r, novas_, desde_, cart_q.get(r["Ticker"]))
                                          for i, (_, r) in enumerate(ind.iterrows())), unsafe_allow_html=True)
-        st.caption("**Régua:** o ponto azul é o preço de hoje; a faixa verde vai até o preço máximo de compra "
-                   "(**comprar até**); o traço cinza é a máxima de 52 semanas. **Folga** é quanto o preço ainda pode "
-                   "subir até o limite. **Nota** é o raio-X de 0 a 100 da análise individual.")
+            st.caption("**Régua:** o ponto azul é o preço de hoje; a faixa verde vai até o preço máximo de compra "
+                       "(**comprar até**); o traço cinza é a máxima de 52 semanas. **Folga** é quanto o preço ainda "
+                       "pode subir até o limite. **Nota** é o raio-X de 0 a 100 da análise individual. 🕒 desde "
+                       "quando a ação está na lista (pelos alertas diários).")
 
     # ---- Na mira ----
     mira = pm.na_mira(tab)
@@ -2195,6 +2274,20 @@ def acoes_em_promocao():
                   f'<span class="q"><b>−{_br(r["Falta cair %"], 0)}%</b><br><span class="cr" style="font-size:.72rem">'
                   f'até R$ {_br(r["Comprar até (R$)"])}</span></span></div>')
         st.markdown(h, unsafe_allow_html=True)
+
+    # ---- Saíram da lista ----
+    sai = pm.sairam(hist_al, tab, set(ind0["Ticker"]) if not ind0.empty else set())
+    if not sai.empty:
+        st.subheader("🚪 Saíram da lista (30 dias)")
+        h = PM_CSS
+        for _, r in sai.iterrows():
+            h += (f'<div class="pmo"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])} ›</b>'
+                  f'</a><span class="cr">{r["Data"]:%d/%m} · {esc(r["Motivo"])}</span><span class="pmo-v">'
+                  f'R$ {_br(r["Preço hoje"])}<br><span class="cr">{_pct(r["Desde a saída %"], 1)} desde a saída</span>'
+                  f'</span></div>')
+        st.markdown(h, unsafe_allow_html=True)
+        st.caption("Pelos alertas diários. Quem tem a ação não precisa vender só porque ela saiu: veja a regra de venda "
+                   "em “Quando vender, segundo os livros”, no fim da página.")
 
     if ind0.empty:
         return

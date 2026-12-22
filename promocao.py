@@ -84,3 +84,44 @@ def dividir(cart: pd.DataFrame, valor: float, modo: str) -> pd.DataFrame:
     c["Investido (R$)"] = c["Ações"] * c["Preço (R$)"]
     c["Dividendos/ano (R$)"] = c["Ações"] * c["Dividendo médio 3a (R$)"].fillna(0)
     return c
+
+
+def desde_quando(alertas: pd.DataFrame) -> dict[str, tuple]:
+    """Para cada ação na lista, a data e o preço da última entrada (evento "entrou" ou início do histórico)."""
+    out: dict[str, tuple] = {}
+    if alertas is None or alertas.empty or "evento" not in alertas:
+        return out
+    for _, r in alertas.sort_values("data").iterrows():
+        ev = str(r["evento"])
+        if ev.startswith("entrou") or ev.startswith("na lista"):
+            out[r["ticker"]] = (r["data"], float(r["preco"]), ev.startswith("na lista"))
+        elif ev.startswith("saiu"):
+            out.pop(r["ticker"], None)
+    return out
+
+
+def sairam(alertas: pd.DataFrame, tab: pd.DataFrame, na_lista: set[str], dias: int = 30) -> pd.DataFrame:
+    """Ações que saíram da lista nos últimos dias e não voltaram, com o motivo provável."""
+    if alertas is None or alertas.empty or "evento" not in alertas:
+        return pd.DataFrame()
+    lim = alertas["data"].max() - timedelta(days=dias)
+    s = alertas[(alertas["data"] >= lim) & alertas["evento"].astype(str).str.startswith("saiu")]
+    s = s[~s["ticker"].isin(na_lista)].sort_values("data").drop_duplicates("ticker", keep="last")
+    t_ = tab.set_index("Ticker")
+    linhas = []
+    for _, r in s.iterrows():
+        tk = r["ticker"]
+        if tk not in t_.index:
+            continue
+        l = t_.loc[tk]
+        lim_ = limite(l.to_dict() | {"Ticker": tk})
+        preco = float(l["Preço (R$)"])
+        if not l.get("Aprovada"):
+            motivo = "deixou de passar nos critérios dos livros"
+        elif pd.notna(lim_) and preco > lim_:
+            motivo = f"o preço passou do máximo de compra (R$ {lim_:.2f})".replace(".", ",")
+        else:
+            motivo = "saiu no último alerta; pode voltar no próximo"
+        linhas.append({"Ticker": tk, "Data": r["data"], "Preço na saída": float(r["preco"]), "Preço hoje": preco,
+                       "Desde a saída %": (preco / float(r["preco"]) - 1) * 100, "Motivo": motivo})
+    return pd.DataFrame(linhas)
