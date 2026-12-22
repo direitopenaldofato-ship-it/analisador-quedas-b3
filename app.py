@@ -9,6 +9,7 @@ import setores as se
 import licoes as lv
 import ficha as fi
 import promocao as pm
+import painel as ptl
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -27,7 +28,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -314,26 +315,6 @@ st.sidebar.caption(
 faltando = sorted(set(universo) - set(dados))
 if faltando:
     st.sidebar.caption("Sem dados para: " + ", ".join(faltando))
-
-# ---------------- Panorama ----------------
-try:
-    import yfinance as yf
-    ib = yf.Ticker("^BVSP").history(period="1y")["Close"]
-    ib_dia = (ib.iloc[-1] / ib.iloc[-2] - 1) * 100
-    ib_mes = (ib.iloc[-1] / ib.iloc[-22] - 1) * 100
-except Exception:
-    ib = None
-
-ok_ib = ib is not None and len(ib) > 22
-cartoes([
-    ("Ibovespa", f"{ib.iloc[-1]:,.0f}".replace(",", ".") if ok_ib else "—",
-     f"{ib_dia:+.2f}% no dia · {ib_mes:+.1f}% no mês" if ok_ib else "", sinal(ib_dia) if ok_ib else None),
-    ("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None, acoes_onde(tab["Dia %"] < 0)),
-    ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "", None, acoes_onde(tab["vs MM200 %"] < 0)),
-    ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "", None, acoes_onde(tab["RSI 14"] < 30)),
-    ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None,
-     acoes_onde(tab["Da máx. 52s %"] <= -20)),
-])
 
 # ---------------- Filtragem ----------------
 f = tab.copy()
@@ -951,9 +932,7 @@ def _nota_cor(n):
 def termometro_sr_mercado(dados, tab):
     """Humor do mercado hoje, por setor e ao longo do tempo."""
     from html import escape as esc
-    ib = ibov_hist()
-    hist = sm.humor_historico(dados, ib)
-    hm = sm.humor(hist, tab, taxa_rf)
+    ib, hist, hm = _humor_dados()
     st.subheader("🌡️ Humor do Sr. Mercado")
     if not hm:
         st.info("Sem histórico de preços suficiente para medir o humor do mercado.")
@@ -1842,6 +1821,126 @@ def acoes_em_promocao():
                        .encode("utf-8-sig"), "acoes_para_comprar.csv", "text/csv")
 
 
+# ---------------- Painel do topo ----------------
+_MEMO_HUMOR: dict = {}
+
+
+def _humor_dados():
+    """Humor do Sr. Mercado calculado uma vez por execução (painel do topo e aba Sr. Mercado)."""
+    if "v" not in _MEMO_HUMOR:
+        ib_ = ibov_hist()
+        hist_ = sm.humor_historico(dados, ib_)
+        hm_ = sm.humor(hist_, tab, taxa_rf)
+        _MEMO_HUMOR["v"] = (ib_, hist_, hm_)
+    return _MEMO_HUMOR["v"]
+
+
+PT_CSS = """<style>
+.pt{border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px 16px;margin:4px 0 12px}
+.pt .r1{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.pt .lb{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+.pt .ix{font-size:1.8rem;font-weight:800;line-height:1.05}
+.pt .vr{font-weight:700;font-size:1rem}.pt .vm{font-size:.82rem;opacity:.75}
+.pt .chp{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:.66rem;margin-left:6px;
+letter-spacing:0;text-transform:none;vertical-align:middle}
+.pt .am{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:rgba(128,128,128,.15)}
+.pt .am span{display:block;height:10px}
+.pt .aml{display:flex;justify-content:space-between;font-size:.8rem}
+.pt .hu{margin-top:12px}.pt .hb{position:relative;height:10px;border-radius:5px;margin:6px 0 2px;
+background:linear-gradient(90deg,#c23b3b 0%,#d07a00 30%,#8a8f98 50%,#3b6fd6 70%,#1f8a4c 100%)}
+.pt .hb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#111;
+box-shadow:0 0 0 2px #fff}
+.pt .ptlg{display:flex;justify-content:space-between;font-size:.68rem;opacity:.65}
+.pt .fr{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18);font-size:.92rem;text-align:justify}
+.pt .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:.8rem}
+.pt .ch a{border-radius:12px;padding:2px 9px;text-decoration:none!important;font-weight:600}
+.pt .ch .dn{background:rgba(194,59,59,.12);color:#c23b3b!important}
+.pt .ch .up{background:rgba(31,138,76,.12);color:#1f8a4c!important}
+</style>"""
+
+
+def painel_topo():
+    from html import escape as esc
+    import re
+    ib_, hist_, hm = _humor_dados()
+    ok = ib_ is not None and len(ib_) > 22
+    ib_dia = (ib_.iloc[-1] / ib_.iloc[-2] - 1) * 100 if ok else np.nan
+    ib_mes = (ib_.iloc[-1] / ib_.iloc[-22] - 1) * 100 if ok else np.nan
+    ib_ano = (ib_.iloc[-1] / ib_.iloc[-253] - 1) * 100 if ok and len(ib_) > 253 else np.nan
+    estado, txt_pregao = ptl.pregao()
+    amp = ptl.amplitude(tab)
+    quedas, altas = ptl.extremos(tab)
+    ind = pl.indicadas(tab)
+    dest = None
+    if len(ind):
+        dest = ind.assign(N=ind["Ticker"].map(NOTAS["Nota"])).sort_values("N", ascending=False).iloc[0]["Ticker"]
+    ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
+    cor_d = "#1f8a4c" if pd.notna(ib_dia) and ib_dia >= 0 else "#c23b3b"
+    chip = (f'<b class="chp" style="background:{"#1f8a4c" if estado == "aberto" else "#6b7280"}">'
+            f'Pregão {estado}</b>')
+    h = PT_CSS + f'<div class="pt"><div class="r1"><div style="flex:1"><div class="lb">Ibovespa {chip}</div>'
+    if ok:
+        h += (f'<div class="ix">{_br(ib_.iloc[-1], 0)}</div>'
+              f'<span class="vr" style="color:{cor_d}">{_pct(ib_dia, 2)} hoje</span> '
+              f'<span class="vm">· {_pct(ib_mes, 1)} no mês' + (f' · {_pct(ib_ano, 0)} em 12m' if pd.notna(ib_ano) else "")
+              + '</span>')
+    else:
+        h += '<div class="ix">—</div><span class="vm">sem dados do índice agora</span>'
+    h += '</div></div>'
+    if ok:
+        svg, _ = sm.sparkline(ib_.iloc[-63:], np.nan, h=44)
+        h += svg + '<div class="ptlg"><span>3 meses atrás</span><span>hoje</span></div>'
+    h += (f'<div class="vm" style="margin-top:4px">{esc(txt_pregao)}'
+          + (f' · última cotação {ult:%d/%m/%Y}' if ult is not None and pd.notna(ult) else "") + '</div>')
+    # amplitude
+    h += (f'<div class="am"><span style="width:{amp["pct_sobem"]:.1f}%;background:#1f8a4c"></span>'
+          f'<span style="width:{100 - amp["pct_sobem"] - amp["pct_caem"]:.1f}%;background:rgba(128,128,128,.35)"></span>'
+          f'<span style="width:{amp["pct_caem"]:.1f}%;background:#c23b3b"></span></div>'
+          f'<div class="aml"><span style="color:#1f8a4c"><b>▲ {amp["sobem"]}</b> sobem</span>'
+          f'<span style="opacity:.7">{amp["estaveis"]} estáve{"l" if amp["estaveis"] == 1 else "is"} · mediana {_pct(amp["mediana"], 2)}</span>'
+          f'<span style="color:#c23b3b"><b>▼ {amp["caem"]}</b> caem</span></div>')
+    # humor
+    if hm:
+        h += (f'<div class="hu"><div class="aml"><span class="lb">Humor do Sr. Mercado</span>'
+              f'<span><b style="color:{hm["cor"]}">{esc(hm["faixa"])}</b> · {hm["valor"]:.0f}/100</span></div>'
+              f'<div class="hb"><i style="left:{min(max(hm["valor"], 1), 99):.1f}%"></i></div>'
+              f'<div class="ptlg"><span>eufórico (caro)</span><span>deprimido (barato)</span></div></div>')
+    # frase
+    fr = ptl.frase(ib_dia, amp, hm, len(ind), dest)
+    fr = esc(fr)
+    fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", fr)
+    h += f'<div class="fr">{fr}'
+    if quedas:
+        h += '<div class="ch"><span style="opacity:.7">Mais caem:</span>' + "".join(
+            f'<a class="dn" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in quedas) + '</div>'
+    if altas:
+        h += '<div class="ch"><span style="opacity:.7">Mais sobem:</span>' + "".join(
+            f'<a class="up" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in altas) + '</div>'
+    h += '</div></div>'
+    st.markdown(h, unsafe_allow_html=True)
+
+    dois = ind[ind["Selo"] == "Graham + Bazin"] if len(ind) else ind
+    dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")]
+    cartoes([("Em promoção", f"{len(ind)}", "indicadas pelos livros", "verde" if len(ind) else None,
+              list(ind["Ticker"]) if len(ind) else []),
+             ("Os dois livros", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
+              list(dois["Ticker"]) if len(dois) else []),
+             ("Sr. Mercado deprimido", f"{len(dep)}", "caíram e têm valor", None, list(dep["Ticker"])),
+             ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None,
+              acoes_onde(tab["Da máx. 52s %"] <= -20))])
+    with st.expander("📊 Mais indicadores do dia"):
+        vol = tab["Volume x média"] >= 2 if "Volume x média" in tab else pd.Series(False, index=tab.index)
+        perto_min = tab["Preço (R$)"] <= tab["Mín. 52s (R$)"] * 1.03
+        cartoes([("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None, acoes_onde(tab["Dia %"] < 0)),
+                 ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "tendência de baixa", None,
+                  acoes_onde(tab["vs MM200 %"] < 0)),
+                 ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "queda forte recente", None,
+                  acoes_onde(tab["RSI 14"] < 30)),
+                 ("Volume 2x a média", f"{int(vol.sum())}", "pode haver notícia", None, acoes_onde(vol)),
+                 ("Perto da mínima", f"{int(perto_min.sum())}", "até 3% da mínima de 52s", None, acoes_onde(perto_min))])
+        st.caption("Indicadores técnicos servem só de contexto: Bazin chama a decisão por gráficos de “tecnomania”.")
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2475,6 +2574,8 @@ if _pedida:
     else:
         st.toast(f"{_pedida} não está no universo analisado agora.")
 
+
+painel_topo()
 
 aba_comprar, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ["Ações em promoção", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
