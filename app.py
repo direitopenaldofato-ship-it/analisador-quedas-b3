@@ -4,6 +4,7 @@ import pandas as pd
 import recomendacao as rc
 import sr_mercado as sm
 import dividendos as dv
+import ranking as rk
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -22,7 +23,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -1484,6 +1485,171 @@ def abrir_analise(tk: str):
     analise_individual(tk, "_dlg")
 
 
+# ---------------- Ranking de quedas ----------------
+def _cartao_rank(pos, r, per, ib_var, px):
+    from html import escape as esc
+    col, n, jan = rk.PERIODOS[per]
+    tk = r["Ticker"]
+    v = r[col]
+    nome_ = nome_empresa(tk)
+    if per == "Pontuação":
+        grande, sub, cor_v = f"{v:.0f}", "de 100", "#c23b3b" if v >= 50 else "#b7791f" if v >= 30 else "#6b7280"
+    else:
+        grande, sub, cor_v = _pct(v, 1), rk.NOME_LONGO[per], "#c23b3b" if v < 0 else "#1f8a4c"
+    selo = f'<span class="sl">{esc(r["Selo"])}</span>' if r.get("Selo") else ""
+    h = (f'<div class="sm"><div class="smh"><span style="opacity:.55;font-weight:700">#{pos}</span>'
+         f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>{selo}'
+         f'<span style="margin-left:auto;text-align:right;line-height:1.1"><b style="color:{cor_v};font-size:1.35rem">'
+         f'{grande}</b><br><span class="smsub">{esc(sub)}</span></span></div>'
+         f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(r["Setor"])}</div>')
+    if tk in px:
+        svg, _ = sm.sparkline(px[tk].iloc[-jan:] if jan else px[tk], np.nan)
+        h += svg + f'<div class="smlg">últimos {jan // 21} meses · ponto cinza = máxima do trecho</div>'
+    cel = [("Preço", f'R$ {_br(r["Preço (R$)"])}'),
+           ("Da máxima", _pct(r["Da máx. 52s %"], 0)),
+           ("RSI", f'{r["RSI 14"]:.0f}' if pd.notna(r["RSI 14"]) else "—")]
+    if per != "Pontuação" and pd.notna(ib_var):
+        cel.insert(1, ("vs Ibovespa", f'{_br(v - ib_var, 1).replace("-", "−")} p.p.' if v - ib_var < 0
+                       else f'+{_br(v - ib_var, 1)} p.p.'))
+    else:
+        cel.insert(1, ("1 mês", _pct(r["1 mês %"], 1)))
+    h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
+                                      for a_, b_ in cel) + '</div>'
+    bad = rk.selos(r)
+    rar = rk.raridade(px[tk], n) if tk in px and per != "Pontuação" else {}
+    if rar and rar["atual"] < 0 and rar["pior_que"] >= 90:
+        bad.insert(0, (f'A pior queda do histórico desde {rar["desde"]:%Y}' if rar["pior_que"] >= 99.5 else
+                       f'Queda rara: pior que {rar["pior_que"]:.0f}% do histórico desde {rar["desde"]:%Y}',
+                       "#c23b3b"))
+    leit = r.get("Sr. Mercado") or ""
+    cor_l = "#1f8a4c" if leit.startswith(("Sr. Mercado deprimido", "Boa empresa")) else \
+        "#c23b3b" if leit.startswith(("Evitar", "Especulativa")) else "#6b7280"
+    if leit:
+        bad.append((leit.split(":")[0], cor_l))
+    h += '<div class="smb">' + "".join(f'<span style="color:{c_}">{esc(t_)}</span>' for t_, c_ in bad) + '</div>'
+
+    d = '<details><summary>Quão rara é a queda e o que veio depois</summary><div style="margin-top:6px">'
+    if rar:
+        jn = rk.NOME_JANELA.get(n, "janelas") if n else "dias"
+        d += (f'<div>Hoje: {_pct(rar["atual"], 1)}. Desde {rar["desde"]:%m/%Y}, '
+              f'{rar["pior_que"]:.0f}% dos {jn} foram melhores que agora. Pior momento: '
+              f'{_pct(rar["pior"], 1)} em {rar["data_pior"]:%d/%m/%Y}.</div>')
+    dp = rk.depois(px[tk], n) if tk in px and per != "Pontuação" else {}
+    if dp.get("mediana") is not None:
+        d += (f'<div style="margin-top:6px"><b>Depois de quedas assim</b> ({dp["n"]} vezes desde '
+              f'{px[tk].dropna().index[0]:%Y}), a ação estava, 3 meses depois, mais alta em {dp["positivos"]} delas. '
+              f'Resultado mediano: {_pct(dp["mediana"], 1)}; melhor {_pct(dp["melhor"], 0)}, pior '
+              f'{_pct(dp["pior"], 0)}.</div>')
+    elif dp:
+        d += (f'<div style="margin-top:6px">Queda desse tamanho apareceu só {dp["n"]} '
+              f'vez{"es" if dp["n"] != 1 else ""} no histórico: pouco para tirar conclusão.</div>')
+    if per not in ("Pontuação",) and v < 0:
+        d += (f'<div style="margin-top:6px">Para voltar ao preço do início do período, precisa subir '
+              f'{_pct(rk.recuperacao(v), 0)}.</div>')
+    if leit:
+        d += f'<div style="margin-top:6px"><b>Leitura pelos livros:</b> {esc(leit)}.</div>'
+    d += ('<div class="smsub" style="margin-top:6px">O passado não garante o futuro: Graham lembra que só o '
+          'valor da empresa sustenta a recuperação do preço.</div></div></details>')
+    return h + d + '</div>'
+
+
+def ranking_quedas():
+    from html import escape as esc
+    per0 = rk.DA_COLUNA.get(horizonte, "Pontuação")
+    per = st.segmented_control("Período", list(rk.PERIODOS), default=per0, key="rk_per") or per0
+    filtros = st.pills("Filtros", ["Aprovadas pelos livros", "Sobrevendidas", "Abaixo da MM200", "Volume alto",
+                                   "Perto da mínima"], selection_mode="multi", key="rk_filtros") or []
+    setores_ = ["Todos os setores"] + sorted(tab["Setor"].unique())
+    setor = st.selectbox("Setor", setores_, key="rk_setor", label_visibility="collapsed")
+    col, n, _ = rk.PERIODOS[per]
+    base = tab.copy()
+    if so_sobrevendidas:
+        base = base[base["RSI 14"] < 30]
+    if so_abaixo_mm200:
+        base = base[base["vs MM200 %"] < 0]
+    if so_graham:
+        base = base[base["Aprovada"]]
+    if queda_min and per != "Pontuação":
+        base = base[base[col] <= -queda_min]
+    t = rk.ordenar(rk.filtrar(base, filtros, None if setor == setores_[0] else setor), per)
+    ib = ibov_hist()
+    ib_var = rk.ibov_periodo(ib, n) if per != "Pontuação" else np.nan
+    px = sm._precos(dados)
+
+    if t.empty:
+        st.info("Nenhuma ação com esses filtros.")
+        return
+    if per == "Pontuação":
+        fortes = t[t[col] >= 50]
+        cartoes([("Analisadas", f"{len(t)}", "com os filtros", None),
+                 ("Queda intensa", f"{len(fortes)}", "pontuação ≥ 50", "vermelho" if len(fortes) else None,
+                  list(fortes["Ticker"])),
+                 ("Pontuação mediana", f"{t[col].median():.0f}", "de 0 a 100", None),
+                 ("Mais castigada", t.iloc[0]["Ticker"], f"pontuação {t.iloc[0][col]:.0f}", "vermelho")])
+    else:
+        caiu = t[t[col] < 0]
+        pior_ib = t[t[col] < ib_var] if pd.notna(ib_var) else t.iloc[0:0]
+        cartoes([("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", rk.NOME_LONGO[per],
+                  ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None),
+                 ("Caíram", f"{len(caiu)} de {len(t)}", rk.NOME_LONGO[per], None, list(caiu["Ticker"])),
+                 ("Variação mediana", _pct(t[col].median(), 1), "das ações filtradas", None),
+                 ("Piores que o Ibovespa", f"{len(pior_ib)}", "caíram mais que o índice", None,
+                  list(pior_ib["Ticker"]))])
+
+    st.subheader(f"Maiores quedas · {rk.NOME_LONGO[per]}" if per != "Pontuação" else "Quedas mais intensas")
+    todas = st.toggle(f"Mostrar todas as {len(t)}", value=False, key="rk_todas") if len(t) > 10 else True
+    mostra = t if todas else t.head(10)
+    st.markdown(SM_CSS + "".join(_cartao_rank(i + 1, r, per, ib_var, px)
+                                 for i, (_, r) in enumerate(mostra.iterrows())), unsafe_allow_html=True)
+    if per == "Pontuação":
+        st.caption("A **pontuação de queda** resume, de 0 a 100, o quanto a ação está apanhando: queda do dia, da "
+                   "semana e do mês, distância da máxima de 52 semanas, RSI e distância da média de 200 dias.")
+    st.caption("**Queda rara** aparece quando a variação está entre as 10% piores do histórico de 5 anos da própria "
+               "ação. Toque no ticker para abrir a análise.")
+
+    # ---- Mapa de calor ----
+    st.subheader("🗺️ Mapa de calor")
+    st.caption("Cada linha é uma ação, cada coluna um período. Vermelho = caiu, verde = subiu. Mostra se a queda é "
+               "de agora ou vem de longe.")
+    cols_h = ["Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %", "Da máx. 52s %"]
+    rot_h = ["Hoje", "5d", "1m", "3m", "6m", "12m", "Máx."]
+    hm = t.head(30 if not todas else len(t))
+    z = hm[cols_h].values.astype(float)
+    zc = np.clip(z, -30, 30)
+    txt = [[("" if np.isnan(v_) else "0" if round(v_) == 0 else f"{round(v_):+d}".replace("-", "−"))
+            for v_ in linha] for linha in z]
+    fig = go.Figure(go.Heatmap(z=zc, x=rot_h, y=hm["Ticker"], text=txt, texttemplate="%{text}",
+                               textfont=dict(size=10 if CELULAR else 11), colorscale=[[0, "#b42318"], [0.5, "#f4f4f5"],
+                                                                                     [1, "#1f8a4c"]],
+                               zmin=-30, zmax=30, showscale=False, xgap=2, ygap=2,
+                               customdata=z, hovertemplate="%{y} · %{x}: %{customdata:+.1f}%<extra></extra>"))
+    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=10, b=10), xaxis_side="top",
+                      plot_bgcolor="rgba(0,0,0,0)")
+    mostrar(fig, max(320, 26 * len(hm) + 40), max(300, 24 * len(hm) + 40))
+    st.caption("Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a variação real.")
+
+    # ---- Tabela ----
+    with st.expander("📋 Tabela completa"):
+        cols = ["Ticker", "Setor", "Preço (R$)", "Dia %", "5 dias %", "1 mês %", "3 meses %", "12 meses %",
+                "Da máx. 52s %", "RSI 14", "vs MM200 %", "Volume x média", "Pontuação de queda", "Sinais"]
+        if CELULAR:
+            cols = ["Ticker", "Dia %", "1 mês %", "Da máx. 52s %", "Pontuação de queda"]
+        pct = {k: st.column_config.NumberColumn(format="%.2f%%") for k in cols if k.endswith("%")}
+        st.caption("Toque numa ação da tabela para abrir a análise.")
+        ev_rk = st.dataframe(
+            t[cols], hide_index=True, width="stretch", height=420 if CELULAR else 520,
+            on_select="rerun", selection_mode="single-cell", key=f"tab_rank_{per}_{len(t)}",
+            column_config={**pct,
+                           "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+                           "RSI 14": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f"),
+                           "Volume x média": st.column_config.NumberColumn(format="%.1fx"),
+                           "Pontuação de queda": st.column_config.ProgressColumn(min_value=0, max_value=100,
+                                                                                 format="%.0f")})
+        ao_tocar(ev_rk, t[cols], "rank")
+        st.download_button("Baixar tabela (CSV)", t.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                           "quedas_b3.csv", "text/csv")
+
+
 def ao_tocar(ev, df: pd.DataFrame, nome: str):
     """Tabela com seleção de célula: tocar numa ação abre a análise individual.
     Só abre quando a seleção muda, para a janela não reabrir a cada interação."""
@@ -1867,63 +2033,7 @@ with aba_bazin:
     simulador_bola_de_neve(dy_ab if pd.notna(dy_ab) else dy_min)
 
 with aba_rank:
-    st.subheader(f"{len(f)} ações · por {horizonte.lower()}")
-    top = f.head(10 if CELULAR else 20)
-    dica = [f"<b>{t_}</b><br>Pontuação de queda: {p_:.0f} de 100<br>Hoje: {d_:+.1f}% · 1 mês: {m_:+.1f}%"
-            f"<br>Desde a máxima de 52 semanas: {x_:+.1f}%"
-            for t_, p_, d_, m_, x_ in zip(top["Ticker"], top["Pontuação de queda"], top["Dia %"], top["1 mês %"],
-                                          top["Da máx. 52s %"])]
-    if horizonte == "Pontuação de queda":
-        # Barra = a própria pontuação (0 a 100), na mesma ordem da lista. Mais escura = queda mais intensa.
-        fig = go.Figure(go.Bar(
-            x=top["Pontuação de queda"], y=top["Ticker"], orientation="h",
-            marker=dict(color=top["Pontuação de queda"], colorscale="Reds", cmin=0, cmax=100),
-            text=[f"{v:.0f}" for v in top["Pontuação de queda"]], textposition="outside", cliponaxis=False,
-            hovertext=dica, hoverinfo="text"))
-        fig.update_layout(title="Quedas mais intensas (pontuação de 0 a 100)",
-                          xaxis=dict(range=[0, 105], title="Pontuação de queda"))
-        st.caption("A **pontuação de queda** resume, de 0 a 100, o quanto a ação está apanhando: soma a queda do "
-                   "dia, da semana e do mês, a distância da máxima de 52 semanas, o RSI e a distância da média de "
-                   "200 dias. Quanto **maior** e mais **escura** a barra, mais forte a queda. Toque numa barra para "
-                   "abrir a análise da ação.")
-    else:
-        # Barra = a variação do período escolhido, da maior queda para a menor.
-        vals = top[horizonte]
-        fig = go.Figure(go.Bar(
-            x=vals, y=top["Ticker"], orientation="h",
-            marker_color=["#c23b3b" if v < 0 else "#2e9e5b" for v in vals],
-            text=[f"{v:+.1f}%" for v in vals], textposition="outside", cliponaxis=False,
-            hovertext=dica, hoverinfo="text"))
-        fig.add_vline(x=0, line_width=1, line_color="#9aa4b2")
-        lim = max(abs(vals.min()), abs(vals.max()), 1) * 1.25
-        fig.update_layout(title=f"Maiores quedas · {horizonte.removesuffix(' %').replace('Da máx. 52s', 'desde a máxima de 52 semanas')}",
-                          xaxis=dict(range=[min(vals.min() * 1.25, 0), max(vals.max() * 1.25, 0) or lim * 0.1],
-                                     ticksuffix="%", title="Variação (%)"))
-        st.caption("Barras **vermelhas** = caiu no período; **verdes** = subiu. A maior queda fica no topo. "
-                   "Toque numa barra para abrir a análise da ação.")
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=30, t=40, b=10), barcornerradius=4,
-                      bargap=0.3, plot_bgcolor="rgba(0,0,0,0)",
-                      xaxis_gridcolor="rgba(128,128,128,.15)", showlegend=False)
-    mostrar(fig, max(300, 28 * len(top)), 420, clique=f"rank_{horizonte}")
-
-    cols = ["Ticker", "Setor", "Preço (R$)", "Dia %", "5 dias %", "1 mês %", "3 meses %", "12 meses %",
-            "Da máx. 52s %", "RSI 14", "vs MM200 %", "Volume x média", "Pontuação de queda", "Sinais"]
-    if CELULAR:
-        cols = ["Ticker", "Dia %", "1 mês %", "Da máx. 52s %", "Pontuação de queda"]
-    pct = {k: st.column_config.NumberColumn(format="%.2f%%") for k in cols if k.endswith("%")}
-    st.caption("Toque numa ação da tabela para abrir a análise.")
-    ev_rk = st.dataframe(
-        f[cols], hide_index=True, width="stretch", height=420 if CELULAR else 520,
-        on_select="rerun", selection_mode="single-cell", key=f"tab_rank_{horizonte}_{len(f)}",
-        column_config={**pct,
-                       "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
-                       "RSI 14": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f"),
-                       "Volume x média": st.column_config.NumberColumn(format="%.1fx"),
-                       "Pontuação de queda": st.column_config.ProgressColumn(min_value=0, max_value=100,
-                                                                             format="%.0f")})
-    ao_tocar(ev_rk, f[cols], "rank")
-    st.download_button("Baixar tabela (CSV)", f.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
-                       "quedas_b3.csv", "text/csv")
+    ranking_quedas()
 
 with aba_setor:
     st.subheader("Variação média por setor")

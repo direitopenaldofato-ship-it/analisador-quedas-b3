@@ -18,6 +18,13 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Aviso de **diversificação** (10 a 30 ações) e aba **Lições de Graham**.
 - Limitação: o Yahoo Finance traz só ~4 anos de balanços (Graham pedia 10); o app diz isso em cada critério.
 
+## Ranking de quedas
+- Período escolhido na própria aba (hoje, 5 dias, 1/3/6/12 meses, desde a máxima ou pontuação), filtros rápidos
+  (aprovadas pelos livros, sobrevendidas, abaixo da MM200, volume alto, perto da mínima) e setor.
+- Cartões com minigráfico, comparação com o Ibovespa, sinais técnicos, leitura pelos livros, **raridade da queda**
+  no histórico de 5 anos da própria ação e **o que aconteceu 3 meses depois** de quedas parecidas (`ranking.py`).
+- **Mapa de calor** ação × período e tabela completa com CSV.
+
 ## Sistema de Décio Bazin (*Faça Fortuna com Ações*)
 - Aba **Dividendos (Bazin)**: dividend yield de 12 meses e dos 3 últimos anos, **preço teto** (dividendo × 16,67,
   ou seja, yield de 6%), margem até o teto, classificação e regra de venda (yield abaixo do mínimo por 2 anos).
