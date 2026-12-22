@@ -6,6 +6,7 @@ import sr_mercado as sm
 import dividendos as dv
 import ranking as rk
 import setores as se
+import licoes as lv
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -24,7 +25,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -1819,6 +1820,204 @@ def quedas_por_setor():
         st.caption("★ = aprovada por Graham ou Bazin. Canto inferior esquerdo: caiu muito e está sobrevendida.")
 
 
+# ---------------- Lições dos livros ----------------
+LV_CSS = """<style>
+.lv{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:14px 16px;margin:10px 0}
+.lv .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.08rem}
+.lv .t .e{font-size:1.4rem}.lv .t .c{margin-left:auto;font-size:.72rem;font-weight:600;opacity:.65;
+border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:1px 8px;white-space:nowrap}
+.lv .i{margin:8px 0 6px;padding:6px 0 6px 12px;border-left:3px solid #1f8a4c;font-style:italic;opacity:.92}
+.lv.bz .i{border-left-color:#b7791f}.lv.jt .i{border-left-color:#3b6fd6}
+.lv .h{background:rgba(31,138,76,.08);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:.92rem}
+.lv.bz .h{background:rgba(183,121,31,.09)}.lv.jt .h{background:rgba(59,111,214,.09)}
+.lv .h b.k{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin-bottom:2px}
+.lv .h a{margin-right:8px;white-space:nowrap}
+.lv details{margin-top:6px}.lv summary{cursor:pointer;font-weight:600;font-size:.92rem}
+.lv details div{margin-top:6px;font-size:.93rem}
+.lvck{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.15)}
+.lvck .s{font-size:1.1rem;width:22px;text-align:center}.lvck .d{font-size:.82rem;opacity:.7}
+.cmp{width:100%;border-collapse:collapse;font-size:.88rem}.cmp td,.cmp th{padding:6px 4px;
+border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top;text-align:left}
+.cmp th{font-size:.75rem;text-transform:uppercase;opacity:.7}
+.gl dt{font-weight:700;margin-top:8px}.gl dd{margin:0 0 4px 0;opacity:.9}
+</style>"""
+
+
+def _cartoes_licoes(livro):
+    from html import escape as esc
+    cls = {"Graham": "", "Bazin": " bz", "Juntos": " jt"}[livro]
+    h = LV_CSS
+    for lc in [x for x in lv.LICOES if x[0] == livro]:
+        _, emo, tit, cap, ideia, expl, app_, _f = lc
+        txt, tks = lv.hoje(lc, tab, taxa_rf, dy_min)
+        links = "".join(f'<a class="tk" href="{link_acao(t)}" target="_self"><b>{esc(t)} ›</b></a>' for t in tks)
+        h += (f'<div class="lv{cls}"><div class="t"><span class="e">{emo}</span>{esc(tit)}'
+              f'<span class="c">{esc(cap)}</span></div><div class="i">{esc(ideia)}</div>'
+              f'<details><summary>Entenda</summary><div>{esc(expl)}</div>'
+              f'<div><b>No app:</b> {esc(app_)}</div></details>')
+        if txt:
+            h += (f'<div class="h"><b class="k">Hoje no app</b>{esc(txt)}'
+                  + (f'<div style="margin-top:4px">{links}</div>' if links else "") + '</div>')
+        h += '</div>'
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _checklist_livros():
+    from html import escape as esc
+    st.caption("Escolha uma ação e veja, item por item, como ela se sai nas regras principais dos dois livros.")
+    ordem = tab.assign(_o=tab["Selo"].map({"Graham + Bazin": 0, "Graham": 1, "Bazin": 1}).fillna(2)) \
+        .sort_values(["_o", "Ticker"])["Ticker"].tolist()
+    tk = st.selectbox("Ação", ordem, key="lv_ck_tk",
+                      format_func=lambda t: f"{t} · {nome_empresa(t)}" if nome_empresa(t) else t)
+    r = tab.set_index("Ticker").loc[tk]
+    itens = lv.checklist(r, fund.get(tk, {}), taxa_rf, dy_min)
+    ok = sum(1 for *_, v, _ in itens if v)
+    h = LV_CSS
+    for livro in ("Graham", "Bazin"):
+        sub = [x for x in itens if x[0] == livro]
+        n_ok = sum(1 for x in sub if x[2])
+        h += f'<div style="margin-top:12px;font-weight:700">{"📘" if livro == "Graham" else "📗"} {livro} · {n_ok} de {len(sub)}</div>'
+        for _, item, v, det in sub:
+            s_ = "✅" if v else "❌" if v is False else "➖"
+            h += (f'<div class="lvck"><span class="s">{s_}</span><div>{esc(item)}<div class="d">{esc(det)}</div>'
+                  f'</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    pct = ok / len(itens) * 100 if itens else 0
+    if r["Selo"] == "Graham + Bazin":
+        st.success(f"{tk} passa nos dois livros: {ok} de {len(itens)} itens deste resumo.")
+    elif r["Selo"]:
+        st.info(f"{tk} é aprovada por {r['Selo']}: {ok} de {len(itens)} itens deste resumo.")
+    elif pct >= 60:
+        st.warning(f"{tk} cumpre {ok} de {len(itens)} itens, mas não passa na avaliação completa de nenhum livro.")
+    else:
+        st.error(f"{tk} cumpre só {ok} de {len(itens)} itens: longe do que os livros pedem.")
+    st.markdown(f'[Abrir a análise completa de {tk} ›]({link_acao(tk)})')
+    st.caption("Resumo didático. A aprovação oficial do app usa todos os critérios (os 7 defensivos, os do "
+               "empreendedor, net-net e a seleção completa de Bazin).")
+
+
+def _calculadoras():
+    opc = ["Digitar valores"] + sorted(tab["Ticker"])
+    st.markdown("##### 🧱 Número de Graham")
+    st.caption("√(22,5 × LPA × VPA): o preço máximo que P/L ≤ 15 e P/VPA ≤ 1,5 admitem juntos.")
+    tg = st.selectbox("Preencher com a ação", opc, key="lv_cg_tk")
+    av_ = aval.get(tg, {}) if tg != opc[0] else {}
+    v0 = lambda k, d: float(av_.get(k)) if pd.notna(av_.get(k, np.nan)) else d
+    c1, c2, c3 = st.columns(3)
+    lpa = c1.number_input("LPA (R$)", value=round(v0("LPA (R$)", 2.0), 2), step=0.1, key=f"lv_lpa_{tg}")
+    vpa = c2.number_input("VPA (R$)", value=round(v0("VPA (R$)", 15.0), 2), step=0.5, key=f"lv_vpa_{tg}")
+    prc = c3.number_input("Preço (R$)", value=round(v0("Preço (R$)", 20.0), 2), step=0.5, key=f"lv_prc_{tg}")
+    ng = lv.numero_graham(lpa, vpa)
+    if pd.notna(ng):
+        mg = (ng / prc - 1) * 100 if prc > 0 else np.nan
+        cartoes([("Nº de Graham", f"R$ {_br(ng)}", f"√(22,5 × {_br(lpa)} × {_br(vpa)})", None),
+                 ("Margem", _pct(mg, 0) if pd.notna(mg) else "—",
+                  "preço abaixo do nº" if mg > 0 else "preço acima do nº", "verde" if mg > 0 else "vermelho"),
+                 ("P/L × P/VPA", _br(prc / lpa * prc / vpa, 1), "Graham: até 22,5",
+                  "verde" if prc / lpa * prc / vpa <= 22.5 else "vermelho")])
+    else:
+        st.warning("Com LPA ou VPA negativo não há número de Graham: a empresa teve prejuízo ou patrimônio negativo.")
+
+    st.markdown("##### 🎯 Preço teto de Bazin")
+    st.caption("Dividendo anual ÷ yield mínimo. Pagando até esse preço, o dividendo rende pelo menos o mínimo.")
+    tb = st.selectbox("Preencher com a ação", opc, key="lv_cb_tk")
+    r_ = tab.set_index("Ticker").loc[tb] if tb != opc[0] else None
+    d0 = float(r_["Dividendo médio 3a (R$)"]) if r_ is not None and pd.notna(r_["Dividendo médio 3a (R$)"]) else 1.2
+    p0 = float(r_["Preço (R$)"]) if r_ is not None else 18.0
+    c1, c2, c3 = st.columns(3)
+    div = c1.number_input("Dividendo/ano (R$)", value=round(d0, 2), step=0.05, key=f"lv_div_{tb}")
+    ym = c2.number_input("Yield mínimo (%)", value=float(dy_min), step=0.5, key=f"lv_ym_{tb}")
+    pb = c3.number_input("Preço (R$)", value=round(p0, 2), step=0.5, key=f"lv_pb_{tb}")
+    teto = lv.preco_teto(div, ym)
+    if pd.notna(teto) and pb > 0:
+        y_ = div / pb * 100
+        falta = (teto / pb - 1) * 100
+        cartoes([("Preço teto", f"R$ {_br(teto)}", f"{_br(div)} ÷ {_br(ym, 1)}%", None),
+                 ("Yield no preço atual", f"{_br(y_, 1)}%", f"mínimo {_br(ym, 1)}%", "verde" if y_ >= ym else "vermelho"),
+                 ("Folga", _pct(falta, 0), "abaixo do teto" if falta >= 0 else "precisa cair até o teto",
+                  "verde" if falta >= 0 else "vermelho")])
+    else:
+        st.warning("Sem dividendo, não existe preço teto: para Bazin a ação “não existe”.")
+
+
+def _teste():
+    st.caption("Oito perguntas rápidas para fixar as ideias. Nada é salvo.")
+    with st.form("lv_quiz"):
+        resp = []
+        for i, (q, ops, _, _) in enumerate(lv.QUIZ):
+            resp.append(st.radio(f"**{i + 1}.** {q}", ops, index=None, key=f"lv_q{i}"))
+        enviado = st.form_submit_button("Corrigir", type="primary", width="stretch")
+    if enviado:
+        acertos = sum(1 for (q, ops, c, _), r_ in zip(lv.QUIZ, resp) if r_ == ops[c])
+        msg = ("Excelente: Graham e Bazin aprovariam! 🏆" if acertos >= 7 else
+               "Bom resultado: revise as que errou." if acertos >= 5 else
+               "Vale reler as lições de Graham e Bazin acima.")
+        (st.success if acertos >= 7 else st.info if acertos >= 5 else st.warning)(
+            f"Você acertou **{acertos} de {len(lv.QUIZ)}**. {msg}")
+        for i, ((q, ops, c, expl), r_) in enumerate(zip(lv.QUIZ, resp)):
+            certo = r_ == ops[c]
+            st.markdown(f"{'✅' if certo else '❌'} **{i + 1}.** "
+                        + ("" if certo else f"Resposta: *{ops[c]}*. ") + expl)
+
+
+def licoes_livros():
+    from html import escape as esc
+    cartoes([("Graham aprova", f"{int(tab['Aprovada Graham'].sum())}", "defensivo, empreendedor ou net-net", None,
+              list(tab.loc[tab["Aprovada Graham"], "Ticker"])),
+             ("Bazin aprova", f"{int(tab['Bazin aprovada'].sum())}", f"yield ≥ {_br(dy_min, 0)}% com regularidade",
+              None, list(tab.loc[tab["Bazin aprovada"], "Ticker"])),
+             ("Os dois juntos", f"{int((tab['Selo'] == 'Graham + Bazin').sum())}", "selo Graham + Bazin",
+              "verde" if (tab["Selo"] == "Graham + Bazin").any() else None,
+              list(tab.loc[tab["Selo"] == "Graham + Bazin", "Ticker"])),
+             ("Analisadas", f"{len(tab)}", "ações com dados", None)])
+    st.caption("Cada lição mostra a ideia do livro, como o app a aplica e quais ações a ilustram **hoje**. "
+               "Toque no ticker para abrir a análise.")
+    sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "✅ Checklist", "🧮 Calculadoras",
+                                         "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
+                               label_visibility="collapsed") or "📘 Graham"
+    if sec == "📘 Graham":
+        st.markdown("#### Benjamin Graham · *O Investidor Inteligente*")
+        _cartoes_licoes("Graham")
+    elif sec == "📗 Bazin":
+        st.markdown("#### Décio Bazin · *Faça Fortuna com Ações, Antes que Seja Tarde*")
+        _cartoes_licoes("Bazin")
+    elif sec == "🤝 Juntos":
+        _cartoes_licoes("Juntos")
+        linhas = [("Objetivo", "Segurança do capital e retorno adequado", "Renda: dividendos de pelo menos 6% ao ano"),
+                  ("Margem", "Preço abaixo do nº de Graham (lucro e patrimônio)", "Preço abaixo do teto (dividendo ÷ 6%)"),
+                  ("Histórico", "Lucro em todos os anos, 20 anos de dividendos", "Três anos seguidos de bom yield"),
+                  ("Quando comprar", "Quando o Sr. Mercado está pessimista", "Quando o crash leva o yield a 6% ou mais"),
+                  ("Quando vender", "Preço bem acima do valor", "Yield abaixo de 6% por dois períodos"),
+                  ("Diversificação", "10 a 30 ações", "Cotas iguais de dinheiro"),
+                  ("Gráficos", "O preço do dia não muda o valor", "Contra a “tecnomania”")]
+        st.markdown(LV_CSS + '<table class="cmp"><tr><th></th><th>📘 Graham</th><th>📗 Bazin</th></tr>' + "".join(
+            f'<tr><td><b>{esc(a_)}</b></td><td>{esc(b_)}</td><td>{esc(c_)}</td></tr>' for a_, b_, c_ in linhas)
+            + '</table>', unsafe_allow_html=True)
+        with st.expander("⚠️ Limitações honestas do app"):
+            st.markdown("""
+- Bazin não define “endividamento excessivo” com um número; o app usa dívida de longo prazo maior que o patrimônio
+  como alerta. Bancos ficam fora desse teste.
+- O yield de cada ano usa o preço médio daquele ano; dividendos extraordinários podem inflar a média.
+- Lucros de 10 anos, receita e balanço vêm das demonstrações entregues à **CVM** (DFP e ITR). Os proventos recentes
+  vêm da **B3**; como a B3 mostra só cerca de um ano, os anos anteriores vêm do Yahoo. LPA, VPA e cotações vêm do
+  Yahoo, e o Investidor10 cobre o que faltar.
+- Graham pedia 10 anos de lucros e 20 de dividendos; o app usa o histórico disponível.
+- O lucro usado é o atribuído aos sócios da controladora; o patrimônio é o consolidado.
+- Bancos e seguradoras não têm ativo/passivo circulante; o critério de liquidez não se aplica a eles.
+- Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
+""")
+    elif sec == "✅ Checklist":
+        _checklist_livros()
+    elif sec == "🧮 Calculadoras":
+        _calculadoras()
+    elif sec == "🎓 Teste":
+        _teste()
+    else:
+        st.markdown(LV_CSS + '<dl class="gl">' + "".join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>'
+                                                          for k, v in lv.GLOSSARIO.items()) + '</dl>',
+                    unsafe_allow_html=True)
+
+
 def ao_tocar(ev, df: pd.DataFrame, nome: str):
     """Tabela com seleção de célula: tocar numa ação abre a análise individual.
     Só abre quando a seleção muda, para a janela não reabrir a cada interação."""
@@ -2214,86 +2413,7 @@ with aba_detalhe:
     analise_individual(tk)
 
 with aba_licoes:
-    st.markdown("""
-#### Benjamin Graham, *O Investidor Inteligente*
-
-**O Sr. Mercado (cap. 8).** Todo dia um sócio maníaco-depressivo oferece um preço pela sua parte no negócio.
-Você não é obrigado a aceitar: pode comprar dele quando o preço é ridiculamente baixo, vender quando é alto
-e, no resto do tempo, ignorá-lo. A aba *Sr. Mercado × valor* mostra justamente isso: a queda só vira
-oportunidade quando há valor por trás.
-
-**Investimento × especulação (cap. 1).** Investir é o que, após análise, promete segurança do principal e
-retorno adequado. Ação de empresa com prejuízo recente é tratada aqui como especulação, por mais que tenha caído.
-
-**Os 7 critérios do investidor defensivo (cap. 14):**
-1. Tamanho adequado (receita mínima ajustável na lateral).
-2. Condição financeira forte: liquidez corrente ≥ 2 e dívida de longo prazo ≤ capital de giro.
-   Concessionárias (energia, saneamento): dívida ≤ 2× patrimônio. Bancos: não se aplica.
-3. Lucro em todos os anos (Graham: 10 anos; aqui, os ~4 disponíveis).
-4. Dividendos ininterruptos por 20 anos.
-5. Crescimento de pelo menos 1/3 no lucro.
-6. P/L ≤ 15 sobre o lucro médio de 3 anos.
-7. P/VPA ≤ 1,5, ou P/L × P/VPA ≤ 22,5.
-
-**Investidor empreendedor (cap. 15):** P/L ≤ 9, liquidez ≥ 1,5, dívida ≤ 110% do capital de giro,
-nenhum prejuízo recente, algum dividendo, lucro maior que no início do período e preço ≤ 120% do patrimônio.
-
-**Net-nets (cap. 15):** ações negociadas abaixo do capital de giro líquido (ativo circulante menos *todo*
-o passivo). Segundo Graham, um dos dois métodos que deram bons resultados consistentes por décadas.
-
-**Margem de segurança (cap. 20).** “A margem de segurança sempre depende do preço pago.” O app usa o
-**número de Graham**, √(22,5 × LPA × VPA), o preço máximo que os critérios 6 e 7 juntos admitem, e o
-**rendimento dos lucros** (L/P) comparado com a renda fixa: Graham queria L/P pelo menos igual aos juros
-de títulos de boa qualidade.
-
-**Diversificação (cap. 5 e 20).** De 10 a 30 ações. A margem só garante mais chance de lucro do que de perda
-em cada papel; é a diversificação que transforma essa vantagem em resultado, como num seguro.
-
-#### Décio Bazin, *Faça Fortuna com Ações, Antes que Seja Tarde*
-
-**Dividendos, a única motivação.** “Para mim, ação sem dividendo é como se não existisse.” O índice central é o
-**cash-yield** (dividendo anual ÷ preço). Empresas sem dividendos aparecem aqui como “não existe”.
-
-**A regra dos 6%.** Qualquer aplicação precisa render pelo menos 6% ao ano para ser investimento remunerativo.
-Se nenhuma ação paga isso, Bazin manda sair da Bolsa e ficar na renda fixa. A taxa é ajustável na lateral.
-
-**O preço justo (preço teto).** No máximo **16,67 vezes o dividendo anual** (100 ÷ 6). Entre 16,67 e 20 vezes
-(yield de 6% a 5%) ainda é aceitável. O app usa o dividendo médio dos 3 últimos anos completos.
-
-**Como ele selecionava:**
-1. Pré-qualificação: yield de pelo menos 6%.
-2. Qualificação: os **três últimos dividendos** com yield de pelo menos 6%, pagos com regularidade, e sem
-   endividamento excessivo ou dados suspeitos.
-3. Compra das aprovadas **em cotas iguais de dinheiro**.
-4. Acompanhamento: **vender** quando o yield fica abaixo de 6% em dois períodos seguidos, ou diante de notícias
-   que ameacem o lucro.
-
-**Crashes necessários.** Para Bazin, os crashes são “salutares”: derrubam as ações até preços remunerativos.
-Por isso uma ação que caiu e voltou a pagar 6% ou mais entra na lista do Sr. Mercado deprimido.
-
-**Contra a “tecnomania”.** Bazin critica médias móveis, índice de força relativa e gráficos como base de decisão.
-O app mantém esses indicadores só como contexto.
-
-#### Onde Graham e Bazin se encontram
-- Os dois separam **investimento de especulação** e desconfiam das modas do mercado.
-- Os dois querem **margem**: Graham no preço em relação a lucro e patrimônio; Bazin no preço em relação ao
-  dividendo.
-- Os dois exigem **histórico**: Graham, 20 anos de dividendos; Bazin, três anos seguidos de bom yield.
-- Os dois **diversificam**: 10 a 30 ações para Graham; cotas iguais para Bazin.
-- As ações com o selo **Graham + Bazin** passam nos dois testes ao mesmo tempo.
-
-#### Limitações honestas
-- Bazin não define “endividamento excessivo” com um número; o app usa dívida de longo prazo maior que o
-  patrimônio como alerta. Bancos ficam fora desse teste.
-- O yield de cada ano usa o preço médio daquele ano; dividendos extraordinários podem inflar a média.
-- Lucros de 10 anos, receita e balanço vêm das demonstrações entregues à **CVM** (DFP e ITR), em reais.
-  Os proventos dos últimos meses vêm da **B3**, com a data com e o valor de cada classe de ação; como a B3
-  mostra só cerca de um ano, os anos anteriores vêm do Yahoo. LPA, VPA e cotações vêm do Yahoo, e o
-  Investidor10 cobre o que faltar.
-- O lucro usado é o atribuído aos sócios da controladora; o patrimônio é o consolidado.
-- Bancos e seguradoras não têm ativo/passivo circulante; o critério 2 não se aplica a eles.
-- Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
-""")
+    licoes_livros()
 
 st.divider()
 st.caption("Como ler: **Pontuação de queda** (0–100) combina variação do dia, 5 dias, 1 mês, distância da máxima "
