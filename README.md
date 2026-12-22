@@ -97,7 +97,9 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Para cada ação, o que os livros fariam hoje: **pode comprar mais**, **manter**, **atenção** ou **avaliar venda**
   (regra de venda de Bazin, prejuízo, dívida alta, preço bem acima do nº de Graham), com os motivos.
 - Distribuição por setor, avisos de concentração e sugestão do **próximo aporte** em cotas iguais.
-- A carteira fica no armazenamento local (localStorage) do navegador do aparelho (nada é salvo no servidor nem no GitHub), com backup em CSV.
+- A carteira é salva sozinha a cada mudança no armazenamento local (localStorage) do aparelho, com cópia num cookie
+  (nada é salvo no servidor nem no GitHub). Se a carteira guardada ainda não carregou quando você adiciona uma compra,
+  o app junta as duas em vez de apagar a antiga. Backup por **código da carteira** (copiar e colar) ou CSV.
 
 ## Ações em promoção
 - Destaque do dia, ordenação (nota, folga, yield, queda), filtros (os dois livros, Graham, Bazin, Sr. Mercado

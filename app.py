@@ -254,13 +254,20 @@ def fundamentos(tickers: tuple[str, ...], versao: int = VERSAO_DADOS, oficiais: 
 
 
 # ---------------- Minha carteira (guardada no navegador) ----------------
-# A carteira fica no localStorage do aparelho. Ao abrir o app, um script lê o que está guardado e o entrega
-# ao Python por um campo escondido ("ct_sync"); daí em diante o que vale é o que está na sessão.
+# A carteira fica no localStorage do aparelho (com cópia num cookie). Ao abrir o app, um script lê o que está
+# guardado e o entrega ao Python por um campo escondido ("ct_sync"). Enquanto o Python não recebeu a carteira
+# guardada ("cart_auth" falso), o script nunca a substitui: junta as compras novas da sessão ao que já estava lá.
 if "cart" not in st.session_state:
     st.session_state["cart"], st.session_state["cart_auth"] = [], False
-if st.session_state.get("ct_sync") and not st.session_state["cart_auth"]:
-    st.session_state["cart"] = ct.ler(st.session_state["ct_sync"])
-    st.session_state["cart_auth"] = True
+_ct_in = st.session_state.get("ct_sync") or ""
+if _ct_in and _ct_in != st.session_state.get("ct_sync_ok"):
+    st.session_state["ct_sync_ok"] = _ct_in
+    if _ct_in.startswith("!"):
+        st.session_state["ct_erro"] = _ct_in[1:]
+    else:
+        st.session_state["cart"] = ct.ler(_ct_in)
+        st.session_state["cart_auth"] = True
+        st.session_state.pop("ct_erro", None)
 
 # ---------------- Barra lateral ----------------
 HORIZONTES = ["Pontuação de queda", "Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %",
@@ -2489,8 +2496,10 @@ margin-left:auto;white-space:nowrap}
 
 
 def _salvar_carteira(cart):
+    """Muda a carteira da sessão; o script de sincronizar_carteira a grava no aparelho na mesma execução.
+    Se a guardada ainda não chegou ao Python, o script junta as duas em vez de apagar a antiga."""
     st.session_state["cart"] = cart
-    st.session_state["cart_auth"] = True
+    st.session_state["ct_mudou"] = st.session_state.get("ct_mudou", 0) + 1
 
 
 def _cartao_carteira(r) -> str:
@@ -2530,6 +2539,14 @@ def minha_carteira():
     cart = st.session_state.get("cart", [])
     st.markdown("Cadastre as ações que você já tem e veja, para cada uma, o que **Graham** e **Bazin** fariam hoje: "
                 "comprar mais, manter ou avaliar a venda. A carteira fica guardada **só neste aparelho**.")
+    erro_ = st.session_state.get("ct_erro")
+    if erro_:
+        st.warning("⚠️ Este navegador não deixou guardar a carteira (modo privado do Safari ou armazenamento "
+                   "bloqueado). Ela vale só enquanto o app estiver aberto: copie o **código da carteira** em "
+                   "“💾 Backup e privacidade” para não perder.")
+    elif cart:
+        st.caption(f"💾 Salva automaticamente neste aparelho: {len(cart)} {'ação' if len(cart) == 1 else 'ações'}. "
+                   "Para não depender do aparelho, guarde o código da carteira em “💾 Backup e privacidade”.")
     opcoes = sorted({t for v in a.SETORES.values() for t in v} | {t for d in a.BESST.values() for t in d["tickers"]})
     with st.form("ct_add", clear_on_submit=True):
         st.markdown("**➕ Adicionar compra**")
@@ -2669,9 +2686,28 @@ def minha_carteira():
 def _carteira_backup(cart):
     with st.expander("💾 Backup e privacidade"):
         st.markdown(
-            "Sua carteira fica guardada **só neste navegador** (no armazenamento local do aparelho): não é salva em nenhum servidor nem "
-            "no GitHub. Por isso ela **não aparece em outro aparelho**, e o Safari pode apagá-la se você ficar "
-            "mais de 7 dias sem abrir o app. **Baixe o backup** de vez em quando e carregue-o se ela sumir.")
+            "Sua carteira é salva sozinha **neste aparelho** (no armazenamento do navegador), a cada mudança. Ela "
+            "não vai para nenhum servidor nem para o GitHub, por isso:\n"
+            "- **não aparece em outro aparelho**;\n"
+            "- o **ícone na Tela de Início e o Safari guardam carteiras separadas** (use sempre o mesmo);\n"
+            "- no **modo privado** do Safari ela some ao fechar a aba;\n"
+            "- o Safari pode apagá-la se o app ficar **mais de 7 dias sem ser aberto**.\n\n"
+            "Para não perder, **copie o código da carteira** abaixo (por exemplo, no app Notas) e cole-o de volta "
+            "se ela sumir.")
+        if cart:
+            st.markdown("**📋 Código da carteira** (toque no ícone de copiar)")
+            st.code(ct.escrever(cart), language=None, wrap_lines=True)
+        with st.form("ct_cod", clear_on_submit=True):
+            cod = st.text_input("Colar código da carteira", placeholder="ex.: BBAS3:100:14.53|ITSA4:200:9.8")
+            if st.form_submit_button("Restaurar com este código", width="stretch"):
+                novo = ct.ler(cod)
+                if not novo:
+                    st.error("Código inválido. Ele tem o formato TICKER:quantidade:preço, separados por |.")
+                else:
+                    _salvar_carteira(novo)
+                    st.session_state["cart_auth"] = True
+                    st.toast(f"Carteira restaurada: {len(novo)} ações.")
+                    st.rerun()
         if cart:
             st.download_button("⬇️ Baixar backup (CSV)", ct.para_csv(cart), "minha_carteira.csv", "text/csv",
                                width="stretch")
@@ -2684,6 +2720,7 @@ def _carteira_backup(cart):
                     st.error("Nenhuma linha válida no arquivo.")
                 else:
                     _salvar_carteira(novo)
+                    st.session_state["cart_auth"] = True
                     st.toast(f"Carteira carregada: {len(novo)} ações.")
                     st.rerun()
             except ValueError as e:
@@ -2692,36 +2729,71 @@ def _carteira_backup(cart):
             if st.checkbox("Quero apagar a carteira deste aparelho", key="ct_conf"):
                 if st.button("🗑️ Apagar carteira", key="ct_apagar"):
                     _salvar_carteira([])
+                    st.session_state["cart_auth"] = True
                     st.rerun()
 
 
 def sincronizar_carteira():
-    """Guarda a carteira no localStorage do aparelho e, numa sessão nova, devolve a guardada ao Python."""
+    """Grava a carteira no aparelho (localStorage + cookie) e, numa sessão nova, devolve a guardada ao Python.
+
+    Chamada no fim do script, para gravar o estado final de cada execução. Regras do script:
+    - Python já recebeu a carteira guardada (auth): o que está na sessão vale; grava (ou apaga, se vazia).
+    - Ainda não recebeu: nunca apaga. Junta o que está guardado com as compras feitas nesta sessão, grava e
+      entrega o resultado ao Python. Assim, uma compra feita antes de a carteira carregar não apaga as antigas.
+    - Se o aparelho não deixa gravar (modo privado, armazenamento bloqueado), avisa o Python com "!motivo".
+    """
     st.markdown("<style>.st-key-ctsync{display:none!important}</style>", unsafe_allow_html=True)
     with st.container(key="ctsync"):
         st.text_input("carteira", key="ct_sync", label_visibility="collapsed")
     auth = "true" if st.session_state.get("cart_auth") else "false"
     v = ct.escrever(st.session_state.get("cart", []))
+    # enquanto não carregou, um contador muda o HTML a cada execução para o script rodar de novo
+    nonce = "" if st.session_state.get("cart_auth") else st.session_state.setdefault("_ct_n", 0)
+    if not st.session_state.get("cart_auth"):
+        st.session_state["_ct_n"] += 1
     components.html(f"""<script>
 (function () {{
-  const K = "{ct.COOKIE}", auth = {auth}, val = "{v}";
+  const K = "{ct.COOKIE}", auth = {auth}, val = "{v}", n_ = "{nonce}";
   let W = window, D = document;
   try {{ W = window.parent; D = W.document; }} catch (e) {{}}
-  let LS; try {{ LS = W.localStorage; }} catch (e) {{ return; }}
-  if (auth) {{ if (val) LS.setItem(K, val); else LS.removeItem(K); return; }}
-  const s = LS.getItem(K);
-  if (!s) return;
+  const ck = (x) => {{ try {{
+      D.cookie = K + "=" + (x ? encodeURIComponent(x) : "") + "; path=/; SameSite=Lax; Secure; max-age=" + (x ? 34560000 : 0);
+    }} catch (e) {{}} }};
+  const ckLer = () => {{ try {{
+      const m = D.cookie.match(new RegExp("(?:^|; )" + K + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : "";
+    }} catch (e) {{ return ""; }} }};
+  let LS = null; try {{ LS = W.localStorage; LS.setItem(K + "_t", "1"); LS.removeItem(K + "_t"); }} catch (e) {{ LS = null; }}
+  const ler = () => (LS && LS.getItem(K)) || ckLer() || "";
+  const gravar = (x) => {{ try {{ if (LS) {{ if (x) LS.setItem(K, x); else LS.removeItem(K); }} }} catch (e) {{}} ck(x); }};
+  const parse = (t) => {{ const o = {{}}, ord = [];
+    (t || "").split("|").forEach(p => {{ const a = p.split(":"); if (a.length !== 3) return;
+      const tk = a[0], q = parseFloat(a[1]), pm = parseFloat(a[2]); if (!tk || !(q > 0) || !(pm > 0)) return;
+      if (o[tk]) {{ const tot = o[tk].q + q; o[tk].pm = (o[tk].q * o[tk].pm + q * pm) / tot; o[tk].q = tot; }}
+      else {{ o[tk] = {{ q: q, pm: pm }}; ord.push(tk); }} }}); return [o, ord]; }};
+  const juntar = (a, b) => {{ const [o, ord] = parse(a + "|" + b);
+    return ord.map(tk => tk + ":" + (+o[tk].q.toFixed(4)) + ":" + (+o[tk].pm.toFixed(4))).join("|"); }};
   let n = 0;
-  const entregar = () => {{
+  const entregar = (s) => {{
     const el = D.querySelector('.st-key-ctsync input');
-    if (!el) {{ if (n++ < 60) setTimeout(entregar, 250); return; }}
+    if (!el) {{ if (n++ < 240) setTimeout(() => entregar(s), 250); return; }}
+    if (el.value === s) return;
     const set = Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set;
     set.call(el, s);
     el.dispatchEvent(new Event('input', {{ bubbles: true }}));
     el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }}));
+    el.dispatchEvent(new FocusEvent('focusout', {{ bubbles: true }}));
     el.dispatchEvent(new FocusEvent('blur', {{ bubbles: true }}));
   }};
-  entregar();
+  if (auth) {{ gravar(val); if (LS && val && LS.getItem(K) !== val) entregar("!falhou"); return; }}
+  const s = ler();
+  if (!s) {{
+    if (!LS) {{ if (val) ck(val); entregar("!bloqueado"); return; }}
+    if (val) {{ gravar(val); entregar(val); }}
+    return;
+  }}
+  const fim = val ? juntar(s, val) : s;
+  gravar(fim);
+  entregar(fim);
 }})();
 </script>""", height=0)
 
@@ -3861,7 +3933,6 @@ painel_topo()
 aba_comprar, aba_cart, aba_graham, aba_bazin, aba_rank, aba_setor, aba_detalhe, aba_licoes = st.tabs(
     ["Ações em promoção", "Minha carteira", "Sr. Mercado × valor", "Dividendos (Bazin)", "Ranking de quedas", "Quedas por setor", "Análise individual",
      "Lições"])
-sincronizar_carteira()
 
 CORES = {"Net-net (abaixo do capital de giro)": "#0b7a4b", "Defensivo: aprovada": "#1f8a4c",
          "Empreendedor: aprovada": "#59b36b", "Abaixo do nº de Graham, mas reprovada": "#e0a100",
@@ -4157,3 +4228,5 @@ st.divider()
 st.caption("Como ler: **Pontuação de queda** (0–100) combina variação do dia, 5 dias, 1 mês, distância da máxima "
            "de 52 semanas, RSI e distância da MM200. Ação que caiu muito não está necessariamente barata — "
            "verifique fundamentos e notícias antes de qualquer decisão.")
+
+sincronizar_carteira()
