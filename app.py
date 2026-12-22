@@ -2542,6 +2542,103 @@ def painel_topo():
         st.caption("Indicadores técnicos servem só de contexto: Bazin chama a decisão por gráficos de “tecnomania”.")
 
 
+LB_CSS = """<style>
+.lvb{text-align:left}
+.lvb .vd{border-radius:12px;padding:10px 12px;margin:2px 0 10px}
+.lvb .vd b{display:block;font-size:1rem}
+.lvb .sec{margin:12px 0 4px;font-weight:700;font-size:.95rem}
+.lvb .sub{font-size:.8rem;opacity:.7;margin:-2px 0 6px}
+.lvb .it{display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(128,128,128,.12);
+font-size:.9rem;text-align:left}
+.lvb .it:last-child{border-bottom:none}.lvb .it .ic{flex:none;width:1.2rem;text-align:center}
+.lvb .it .dt{display:block;font-size:.78rem;opacity:.7}
+.lvb .ct{background:rgba(128,128,128,.1);border-radius:8px;padding:6px 10px;font-size:.84rem;margin:4px 0;text-align:left}
+.lvb .sc{display:flex;gap:3px;margin:4px 0 2px}.lvb .sc i{flex:1;height:7px;border-radius:3px}
+.lvb .yr{display:grid;grid-template-columns:3rem 1fr 3.2rem;gap:4px 8px;align-items:center;font-size:.85rem}
+.lvb .yr .bx{position:relative;height:12px;border-radius:6px;background:rgba(128,128,128,.13)}
+.lvb .yr .bx i{position:absolute;left:0;top:0;height:12px;border-radius:6px}
+.lvb .yr .bx u{position:absolute;top:-3px;width:2px;height:18px;background:#333;text-decoration:none}
+.lvb .lc{border-left:3px solid;padding:6px 10px;margin:12px 0 2px;font-size:.88rem;font-style:italic;text-align:left}
+</style>"""
+_LV_COR = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b", "neutro": "#6b7280"}
+_LV_IC = {"bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
+
+
+def _lv_veredito(v):
+    tom, tit, txt = v
+    c = _LV_COR[tom]
+    return (f'<div class="vd" style="background:{c}14;border:1px solid {c}55"><b style="color:{c}">'
+            f'{_LV_IC[tom]} {tit}</b>{txt[:1].upper() + txt[1:]}</div>')
+
+
+def _lv_item(tom, txt, det=""):
+    import re as _re
+    det = _re.sub(r"(\d)\.(\d)", r"\1,\2", det or "")
+    ic = {"bom": "✅", "ruim": "❌", "neutro": "➖", "atencao": "⚠️", None: "➖", True: "✅", False: "❌"}.get(tom, "➖")
+    return (f'<div class="it"><span class="ic">{ic}</span><span>{txt}'
+            + (f'<span class="dt">{det}</span>' if det else "") + '</span></div>')
+
+
+def _lv_placar(n, tot):
+    return '<div class="sc">' + "".join(
+        f'<i style="background:{"#1f8a4c" if k < n else "rgba(128,128,128,.2)"}"></i>' for k in range(tot)) + '</div>'
+
+
+def bloco_graham(g):
+    h = LB_CSS + '<div class="lvb">' + _lv_veredito(g["veredito"])
+    h += (f'<div class="sec">🛡️ A empresa é sólida? <span style="font-weight:400">· {g["n_def"]} de 7</span></div>'
+          '<div class="sub">Os 7 critérios do investidor defensivo (cap. 14)</div>' + _lv_placar(g["n_def"], 7))
+    for nome_, v_, t_ in g["solidez"]:
+        h += _lv_item(v_, nome_, t_)
+    h += (f'<div class="it"><span class="ic">🧭</span><span>No perfil <b>empreendedor</b> (cap. 15), mais flexível: '
+          f'{g["n_emp"]} de {g["tot_emp"]}' + (f'<span class="dt">falha em {", ".join(g["falha_emp"]).lower()}</span>'
+                                               if g["falha_emp"] else '<span class="dt">passa em todos</span>')
+          + '</span></div>')
+    h += ('<div class="sec">🧮 O preço é bom?</div><div class="sub">Margem de segurança (cap. 20)</div>')
+    for tom_, t_ in g["preco"]:
+        h += f'<div class="ct">{t_}</div>' if tom_ == "conta" else _lv_item(tom_, t_)
+    h += '<div class="sec">🎭 E o Sr. Mercado?</div><div class="sub">O sócio de humor instável (cap. 8)</div>'
+    h += _lv_item(g["sr"][0], g["sr"][1])
+    h += f'<div class="lc" style="border-color:#3b6fd6">📘 {g["licao"]}</div></div>'
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def bloco_bazin(b):
+    h = LB_CSS + '<div class="lvb">' + _lv_veredito(b["veredito"])
+    if b["rend"]:
+        mx = max([y for _, y, _ in b["rend"] if pd.notna(y)] + [b["dy_min"] * 1.6])
+        h += ('<div class="sec">💰 Quanto a empresa paga?</div>'
+              f'<div class="sub">Dividend yield de cada ano; a marca preta é o mínimo de {b["dy_min"]:g}%</div>'
+              '<div class="yr">')
+        for a_, y_, d_ in b["rend"]:
+            w = (y_ / mx * 100) if pd.notna(y_) else 0
+            cor = "#1f8a4c" if pd.notna(y_) and y_ >= b["dy_min"] else "#d07a00"
+            h += (f'<span>{a_}</span><div class="bx"><i style="width:{w:.0f}%;background:{cor}"></i>'
+                  f'<u style="left:{b["dy_min"] / mx * 100:.0f}%"></u></div>'
+                  f'<b style="color:{cor}">{_pct(y_, 1).lstrip("+") if pd.notna(y_) else "—"}</b>'
+                  f'<span></span><span class="cr" style="margin-top:-4px">R$ {_br(d_)} por ação</span><span></span>')
+        h += '</div>'
+        if pd.notna(b["dy12"]):
+            h += _lv_item("bom" if b["dy12"] >= b["dy_min"] else "ruim",
+                          f"Nos últimos 12 meses: {_br(b['dy12'], 1)}% sobre o preço de hoje")
+    if b["teto"]:
+        h += '<div class="sec">🎯 Até quanto pagar?</div><div class="sub">O preço teto de Bazin</div>'
+        for tom_, t_ in b["teto"]:
+            h += f'<div class="ct">{t_}</div>' if tom_ == "conta" else _lv_item(tom_, t_)
+    ok_ = sum(v is True for _, v, _ in b["criterios"])
+    h += (f'<div class="sec">📋 Os critérios do livro <span style="font-weight:400">· {ok_} de '
+          f'{len(b["criterios"])}</span></div>' + _lv_placar(ok_, len(b["criterios"])))
+    for n_, v_, t_ in b["criterios"]:
+        h += _lv_item(v_, n_, t_)
+    if b["renda"]:
+        h += f'<div class="sec">💵 Quanto renderia</div><div class="ct">{b["renda"]}</div>'
+    h += '<div class="sec">🚪 Quando Bazin venderia</div>'
+    for t_ in b["venda"]:
+        h += _lv_item("neutro", t_)
+    h += f'<div class="lc" style="border-color:#1f8a4c">📗 {b["licao"]}</div></div>'
+    st.markdown(h, unsafe_allow_html=True)
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -2557,10 +2654,11 @@ def analise_individual(tk: str, k: str = ""):
     caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
     quadro_recomendacao(tk, pr, aval[tk], avb[tk])
     por_que_caiu(tk)
+    lv_ = pc.livros(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
     with st.expander("📘 O que Graham diria", expanded=True):
-        st.markdown("\n".join(f"- {x}" for x in pr["graham"]))
+        bloco_graham(lv_["graham"])
     with st.expander("📗 O que Bazin diria", expanded=True):
-        st.markdown("\n".join(f"- {x}" for x in pr["bazin"]))
+        bloco_bazin(lv_["bazin"])
     with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção"):
         if pr["fortes"]:
             st.markdown("**Pontos fortes**\n" + "\n".join(f"- ✅ {x}" for x in pr["fortes"]))

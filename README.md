@@ -57,6 +57,11 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
   comparado com a mediana do setor, e tabela **entre os pares** (`ficha.py`).
 - Histórico da ação nos alertas, links para ir além, botões ‹ › para passar de uma ação a outra e modo
   **Comparar duas** (radar sobreposto, critérios lado a lado e preço base 100).
+- **O que Graham diria**: veredito do livro, a empresa é sólida? (7 critérios do cap. 14, com placar, e o perfil
+  empreendedor do cap. 15), o preço é bom? (conta do número de Graham, P/L, P/VPA, lucros × renda fixa, cap. 20),
+  o Sr. Mercado (cap. 8) e a lição para o caso.
+- **O que Bazin diria**: veredito do livro, dividend yield de cada ano em barras com a marca de 6%, conta do preço
+  teto, critérios com placar, quanto R$ 10.000 renderiam, quando ele venderia e a lição para o caso.
 
 ## Por que a ação caiu
 - Na análise de cada ação (e em uma linha nos cartões de Ações em promoção), separa a queda em partes:
