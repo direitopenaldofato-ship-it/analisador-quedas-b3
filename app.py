@@ -16,6 +16,7 @@ import promocao as pm
 import painel as ptl
 import carteira as ct
 import queda as qd
+import ia_queda as iaq
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -34,7 +35,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn, iaq):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -184,6 +185,11 @@ def link_acao(t: str) -> str:
     aba_ = st.query_params.get("aba")
     return (f"?acao={t}" + ("" if so_besst else "&todos=1")
             + (f"&aba={quote(aba_)}" if aba_ and aba_ in ABAS else ""))
+
+
+def link_porque(t: str) -> str:
+    """Link que abre a janela "Por que caiu", com a explicação da IA."""
+    return link_acao(t).replace("?acao=", "?porque=", 1)
 
 
 def acoes_onde(mask):
@@ -1303,6 +1309,12 @@ def quadro_recomendacao(tk, pr, av, bv):
 
 # ---------------- Sr. Mercado (cap. 8) ----------------
 SM_CSS = """<style>
+a.pqa{display:flex;align-items:center;gap:8px;margin:7px 0 2px;padding:6px 9px;border-radius:10px;text-decoration:none;
+color:inherit;border:1px solid rgba(59,111,214,.35);background:rgba(59,111,214,.06);font-size:.86rem;line-height:1.35;
+text-align:left}
+a.pqa .lp{flex:none;width:30px;height:30px;border-radius:50%;background:#3b6fd6;display:flex;align-items:center;
+justify-content:center;font-size:1rem}
+a.pqa .ia{display:block;font-size:.74rem;color:#3b6fd6;font-weight:700;margin-top:1px}
 .smg{position:relative;height:14px;border-radius:7px;margin:30px 4px 8px;
 background:linear-gradient(90deg,#c23b3b 0%,#d07a00 25%,#8a8f98 50%,#3b6fd6 75%,#1f8a4c 100%)}
 .smg .smpt{box-sizing:border-box;padding:0;position:absolute;top:-9px;width:4px;height:32px;border-radius:2px;background:#111;transform:translateX(-50%);
@@ -2725,10 +2737,7 @@ def _cartao_promo(pos, r, novas_, desde=None, cart_q=None, ofi=None):
             'font-size:.85rem">' + "".join(f"<li>{esc(x)}</li>" for x in r["Motivos"]) + '</ul>')
     det += _quadro_oficial(o_, px_)
     if q_:
-        cor_q = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_["tom"]]
-        det += (f'<div style="margin-top:6px;font-size:.86rem">🔍 Por que caiu: <b style="color:{cor_q}">'
-                f'{esc(q_["curto"])}</b>' + ((f' · {len(q_["fatos"])} fatos relevantes' if len(q_["fatos"]) > 1
-                                              else ' · 1 fato relevante') if q_["fatos"] else "") + '</div>')
+        det += _linha_porque(tk, q_)
     try:
         pr_ = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
         at_ = pr_.get("atencao") or []
@@ -3018,6 +3027,119 @@ def _queda(tk):
     return _MEMO_QUEDA[tk]
 
 
+def _linha_porque(tk, q_):
+    """Linha "🔍 Por que caiu" dos cartões: tocar abre a janela com a explicação da IA."""
+    from html import escape as esc
+    cq = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_.get("tom", "neutro")]
+    n_ = len(q_.get("fatos") or [])
+    return (f'<a class="pqa" href="{link_porque(tk)}" target="_self"><span class="lp">🔍</span><span>'
+            f'<b>Por que caiu:</b> <b style="color:{cq}">{esc(q_["curto"])}</b>'
+            + (f' · {n_} fato{"s" if n_ > 1 else ""} relevante{"s" if n_ > 1 else ""}' if n_ else "")
+            + '<span class="ia">Toque para a explicação da IA com dados da CVM e da B3 ›</span></span></a>')
+
+
+def _ia_cfg():
+    """Chave da IA (Anthropic) nos Secrets do Streamlit, ou na variável ANTHROPIC_API_KEY. Nunca sai do servidor."""
+    import os
+    try:
+        c = dict(st.secrets.get("anthropic") or {})
+    except Exception:
+        c = {}
+    k = c.get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
+    if not k:
+        return None
+    return {"key": str(k), "modelo": str(c.get("modelo") or iaq.MODELO), "base_url": c.get("base_url") or None,
+            "limite": int(c.get("limite_dia") or 60)}
+
+
+@st.cache_resource
+def _ia_uso():
+    """Quantas explicações novas a IA escreveu hoje (o app é público: o limite protege a conta)."""
+    return {"dia": "", "n": 0}
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=300)
+def _ia_texto(tk, chave, modelo, base_url, limite, _ctx, _key):
+    """Explicação da IA, guardada por 6 horas para a mesma ação e os mesmos dados (só a 1ª pessoa espera)."""
+    uso = _ia_uso()
+    dia = str(pd.Timestamp.now(tz="America/Sao_Paulo").date())
+    if uso["dia"] != dia:
+        uso.update(dia=dia, n=0)
+    if uso["n"] >= limite:
+        raise RuntimeError(f"A IA já escreveu {limite} explicações hoje, o limite diário do app. Volte amanhã.")
+    uso["n"] += 1
+    return iaq.gerar(_ctx, _key, modelo, base_url)
+
+
+def _ia_contexto(tk):
+    l_ = tab.set_index("Ticker").loc[tk].to_dict()
+    hoje_d = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    try:
+        ofi = of.resumo(tk, do.cvm(tk), do.documentos(tk)[0], do.proventos(tk), float(l_["Preço (R$)"]), hoje_d)
+    except Exception:
+        ofi = {}
+    ctx = iaq.contexto(tk, nome_empresa(tk) or "", str(l_.get("Setor") or ""), l_, _queda(tk), ofi, fund.get(tk, {}))
+    b = ofi.get("balanco") or {}
+    chave = f'{hoje_d}|{b.get("trimestre")}|{(ofi.get("docs") or {}).get("n")}|{((ofi.get("b3") or {}).get("hist") or [{}])[0].get("data_com")}'
+    return ctx, chave
+
+
+def _ia_bloco(tk):
+    """Explicação da IA dentro da janela. Sem chave configurada, explica como ligar."""
+    cfg = _ia_cfg()
+    if not cfg:
+        st.info("🤖 **A explicação da IA ainda não está ligada neste app.** Para ligar, o dono do app cria uma chave "
+                "da API da Anthropic (platform.claude.com, em API Keys; o uso é pago por explicação) e cola nos "
+                "Secrets do Streamlit:\n\n```\n[anthropic]\napi_key = \"sua-chave\"\n```\n\nEnquanto isso, "
+                "abaixo está a leitura automática do app.")
+        return False
+    ctx, chave = _ia_contexto(tk)
+    with st.spinner("🤖 A IA está lendo os balanços e comunicados da CVM e os proventos da B3… (até 1 minuto)"):
+        try:
+            txt = _ia_texto(tk, chave, cfg["modelo"], cfg["base_url"], cfg["limite"], ctx, cfg["key"])
+        except RuntimeError as e_:
+            st.warning(f"🤖 {e_}")
+            return False
+    st.markdown(txt.replace("$", "\\$"))
+    st.caption("🤖 Escrito por IA (Claude, da Anthropic) só com os dados oficiais que o app reuniu: preços, balanços "
+               "e comunicados entregues à CVM e proventos anunciados na B3. A IA pode errar ou interpretar mal: "
+               "confira os documentos antes de decidir. Não é recomendação de investimento.")
+    return True
+
+
+def _fechou_porque():
+    st.session_state.pop("pq_tk", None)
+
+
+@st.dialog("🔍 Por que caiu", width="large", on_dismiss=_fechou_porque)
+def _janela_porque(tk: str):
+    from html import escape as esc
+    e = _queda(tk)
+    nome_ = nome_empresa(tk)
+    st.markdown(f'<div style="font-size:1.25rem;font-weight:800">{esc(tk)}'
+                f'<span style="font-weight:500;opacity:.7"> · {esc(nome_ or "")}</span></div>',
+                unsafe_allow_html=True)
+    if e:
+        caixa = {"bom": st.success, "ruim": st.error, "atencao": st.warning, "neutro": st.info}
+        caixa[e["tom"]](f"**{e['titulo']}**  \n{e['frase']}".replace("$", "\\$"))
+    ok_ = _ia_bloco(tk)
+    if e:
+        with st.expander("📋 Leitura automática do app (sem IA)", expanded=not ok_):
+            st.markdown(e["resumo"].replace("$", "\\$"))
+    st.markdown(f'<a href="{link_acao(tk)}" target="_self" style="font-weight:600;text-decoration:none">'
+                f'Abrir análise completa de {esc(tk)} ›</a>', unsafe_allow_html=True)
+
+
+def abrir_porque(tk: str):
+    """Abre a janela "Por que caiu" (mesma lógica da análise individual: uma janela por execução)."""
+    st.session_state["pq_tk"] = tk
+    st.session_state.pop("dlg_tk", None)
+    if _DLG_NESTA_EXECUCAO:
+        return
+    _DLG_NESTA_EXECUCAO.append(tk)
+    _janela_porque(tk)
+
+
 def _chip_tema(d):
     from html import escape as esc
     c = qd.COR_TOM.get(d.get("tom", "neutro"), "#6b7280")
@@ -3083,6 +3205,8 @@ def por_que_caiu(tk):
     from html import escape as esc
     e = _queda(tk)
     st.markdown("#### 🔍 Por que caiu?")
+    st.markdown(f'<a href="{link_porque(tk)}" target="_self" style="font-weight:600;text-decoration:none">'
+                f'🤖 Ver a explicação detalhada da IA (CVM e B3) ›</a>', unsafe_allow_html=True)
     if not e:
         st.info("Sem histórico suficiente para explicar a queda.")
         return
@@ -4819,9 +4943,7 @@ def _cartao_rank(pos, r, per, ib_var, px):
     q_ = _queda(tk)
     if q_:
         cq = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_.get("tom", "neutro")]
-        h += (f'<div class="rkq">🔍 <b>Por que caiu:</b> <b style="color:{cq}">{esc(q_["curto"])}</b>'
-              + (f' · {len(q_["fatos"])} fato{"s" if len(q_["fatos"]) > 1 else ""} relevante'
-                 f'{"s" if len(q_["fatos"]) > 1 else ""}' if q_.get("fatos") else "") + '</div>')
+        h += _linha_porque(tk, q_)
     q_cart = next((c_["q"] for c_ in st.session_state.get("cart", []) if c_.get("t") == tk), None)
     if q_cart:
         h += f'<div class="rkq" style="color:#3b6fd6">📂 Você tem {ofn.qtd(q_cart)} desta empresa.</div>'
@@ -5415,6 +5537,21 @@ def ao_tocar(ev, df: pd.DataFrame, nome: str):
 
 # Toque num ticker (links ?acao=XXXX3): abre a análise individual por cima da página.
 _pedida = st.query_params.get("acao")
+_pq = st.query_params.get("porque")
+if _pedida:
+    st.session_state.pop("pq_tk", None)
+if _pq and not _pedida:
+    del st.query_params["porque"]
+    st.session_state.pop("dlg_tk", None)
+    if _pq in dados and _pq in set(tab["Ticker"]):
+        if st.session_state.get("cart_auth"):
+            abrir_porque(_pq)
+        else:
+            st.session_state["pq_tk"] = _pq          # abre na execução seguinte (ver a análise individual abaixo)
+    else:
+        st.toast(f"{_pq} não está no universo analisado agora.")
+elif st.session_state.get("pq_tk") in dados and not _pedida:
+    abrir_porque(st.session_state["pq_tk"])
 if _pedida:
     del st.query_params["acao"]
     if _pedida in dados and _pedida in set(tab["Ticker"]):
