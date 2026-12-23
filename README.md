@@ -105,6 +105,19 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - A carteira é salva sozinha a cada mudança no armazenamento local (localStorage) do aparelho, com cópia num cookie
   (nada é salvo no servidor nem no GitHub). Se a carteira guardada ainda não carregou quando você adiciona uma compra,
   o app junta as duas em vez de apagar a antiga. Backup por **código da carteira** (copiar e colar) ou CSV.
+- **Open Finance (atualização automática)** (`openfinance.py`): com o **Meu Pluggy** (gratuito para uso pessoal), a
+  carteira se atualiza sozinha com as posições da corretora, sem senha nenhuma passar pelo app. Você conecta a corretora
+  em meu.pluggy.ai, ativa o "Acesso à API" e coloca nos **Secrets** do Streamlit:
+  ```toml
+  [pluggy]
+  client_id = "..."
+  client_secret = "..."
+  item_ids = ["..."]
+  pin = "..."
+  ```
+  O PIN autoriza cada aparelho uma vez (cookie com um resumo do PIN, 400 dias). A cada abertura o app aplica as
+  compras e vendas da corretora: ações novas entram com o preço das operações (ou do valor aplicado), vendas mantêm o
+  preço médio, ações zeradas saem e as cadastradas só no app ficam como estão.
 - **Balanços e comunicados (CVM e B3)**: em cada cartão, o último balanço entregue à CVM, os documentos da CVM dos
   últimos 30 dias e o provento anunciado na B3 com o valor para a sua quantidade. Uma seção resume a temporada de
   balanços da carteira (quantas empresas lucraram mais que no ano anterior e alertas da CVM), o **lucro que é seu**

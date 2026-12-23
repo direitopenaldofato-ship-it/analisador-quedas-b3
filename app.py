@@ -7,6 +7,7 @@ import dividendos as dv
 import ranking as rk
 import hoje as hj
 import oficiais as of
+import openfinance as ofn
 import rentabilidade as rb
 import setores as se
 import licoes as lv
@@ -274,8 +275,8 @@ if _ct_in and _ct_in != st.session_state.get("ct_sync_ok"):
     st.session_state["ct_sync_ok"] = _ct_in
     if _ct_in.startswith("!"):
         st.session_state["ct_erro"] = _ct_in[1:]
-    else:
-        st.session_state["cart"] = ct.ler(_ct_in)
+    else:                                            # "~": o aparelho não tinha carteira guardada
+        st.session_state["cart"] = ct.ler(_ct_in) if _ct_in != "~" else st.session_state.get("cart", [])
         st.session_state["cart_auth"] = True
         st.session_state.pop("ct_erro", None)
 
@@ -3577,6 +3578,7 @@ def minha_carteira():
         _ct_form(cart)
     with st.expander("🏦 Importar da B3 (Área do Investidor)"):
         _ct_importar_b3(cart)
+    _of_painel()
 
     if not cart:
         st.info("Sua carteira está vazia. Adicione a primeira compra acima ou carregue um backup abaixo.")
@@ -3871,7 +3873,7 @@ def sincronizar_carteira():
   const s = ler();
   if (!s) {{
     if (!LS) {{ if (val) ck(val); entregar("!bloqueado"); return; }}
-    if (val) {{ gravar(val); entregar(val); }}
+    if (val) {{ gravar(val); entregar(val); }} else entregar("~");
     return;
   }}
   const fim = val ? juntar(s, val) : s;
@@ -5033,6 +5035,189 @@ if _pedida:
 elif st.session_state.get("dlg_tk") in dados:
     abrir_analise(st.session_state["dlg_tk"])           # continua aberta numa nova execução (ex.: carteira carregou)
 
+
+# ---------------- Open Finance (Meu Pluggy) ----------------
+OF_COOKIE = "qb3_of"
+
+
+def _of_cfg():
+    """Credenciais do Meu Pluggy nos Secrets do Streamlit (ou None). Nunca saem do servidor."""
+    try:
+        c = st.secrets.get("pluggy")
+    except Exception:
+        return None
+    if not c or not c.get("client_id") or not c.get("client_secret") or not c.get("item_ids"):
+        return None
+    ids = c["item_ids"]
+    ids = [ids] if isinstance(ids, str) else list(ids)
+    return {"client_id": str(c["client_id"]), "item_ids": tuple(str(x) for x in ids if x),
+            "pin": str(c.get("pin") or ""), "api": str(c.get("api_url") or ofn.API)}
+
+
+def _of_autorizado(cfg) -> bool:
+    """Este aparelho já digitou o PIN (cookie com um resumo do PIN, válido por 400 dias)."""
+    if not cfg or st.session_state.get("of_desligado"):
+        return False
+    if st.session_state.get("of_ok"):
+        return True
+    if not cfg["pin"]:
+        return False
+    try:
+        tok = st.context.cookies.get(OF_COOKIE)
+    except Exception:
+        tok = None
+    ok = bool(tok) and tok == ofn.token_aparelho(cfg["pin"], cfg["client_id"])
+    if ok:
+        st.session_state["of_ok"] = True
+    return ok
+
+
+def _of_cookie(valor):
+    """Grava (ou apaga) o cookie do aparelho autorizado."""
+    idade = 34560000 if valor else 0
+    components.html(f"""<script>(function(){{let D=document;try{{D=window.parent.document}}catch(e){{}}
+D.cookie="{OF_COOKIE}={valor or ''}; path=/; SameSite=Lax; Secure; max-age={idade}";}})();</script>""", height=0)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _of_dados(client_id, item_ids, api, rodada=0):
+    """Posições da corretora pela Pluggy (30 min de cache; "Atualizar agora" troca a rodada)."""
+    sec = str(st.secrets["pluggy"]["client_secret"])
+    try:
+        return ofn.buscar(client_id, sec, list(item_ids), api)
+    except ofn.ErroOF as e:
+        return {"erro": str(e)}
+
+
+def _of_sincronizar(cfg, forcar=False):
+    """Aplica na carteira do aparelho o que a corretora informa. Uma vez por sessão (ou quando pedido)."""
+    if not forcar and st.session_state.get("of_feito"):
+        return
+    if not st.session_state.get("cart_auth"):           # espera a carteira guardada chegar, para não somar duas vezes
+        return
+    st.session_state["of_feito"] = True
+    with st.spinner("Atualizando a carteira pelo Open Finance…"):
+        d = _of_dados(cfg["client_id"], cfg["item_ids"], cfg["api"], st.session_state.get("of_rodada", 0))
+    agora = pd.Timestamp.now(tz="America/Sao_Paulo")
+    if d.get("erro"):
+        st.session_state["of_info"] = {"hora": agora, "erro": d["erro"]}
+        return
+    novo, mud = ofn.reconciliar(st.session_state.get("cart", []), d["pos"])
+    if mud:
+        _salvar_carteira(novo)
+        st.toast("🔗 Carteira atualizada pelo Open Finance: " + "; ".join(mud[:3])
+                 + (f" e mais {len(mud) - 3}" if len(mud) > 3 else ""))
+    st.session_state["of_info"] = {"hora": agora, "mud": mud, "fora": d["fora"], "conexoes": d["conexoes"],
+                                   "so_app": sorted({c["t"] for c in novo} - set(d["pos"]))}
+
+
+def _of_painel():
+    """Expansor da aba Minha carteira: como ligar, autorizar o aparelho e o estado das conexões."""
+    cfg = _of_cfg()
+    info = st.session_state.get("of_info") or {}
+    aberto = bool(info.get("erro") or info.get("mud"))
+    with st.expander("🔗 Open Finance: atualização automática", expanded=aberto):
+        if not cfg:
+            st.markdown(
+                "A carteira pode se atualizar **sozinha** com o que está na sua corretora, pelo **Open Finance**, "
+                "usando o **Meu Pluggy** (gratuito para uso pessoal). Você autoriza o acesso no app da sua corretora "
+                "ou banco; **nenhuma senha passa pelo app**.\n\n"
+                "1. No iPhone, entre em **meu.pluggy.ai**, crie a conta e conecte a sua corretora pelo Open Finance "
+                "(a autorização é feita no app da corretora).\n"
+                "2. Ainda no Meu Pluggy, abra **Acesso à API**, ative o acesso e selecione a conexão. Copie o "
+                "**Client ID**, o **Client Secret** e o **itemId** da conexão.\n"
+                "3. Em **share.streamlit.io**, no seu app, toque em **⋮ → Settings → Secrets** e cole (com os seus "
+                "dados no lugar dos exemplos):")
+            st.code('[pluggy]\nclient_id = "cole-o-client-id"\nclient_secret = "cole-o-client-secret"\n'
+                    'item_ids = ["cole-o-itemId"]\npin = "escolha-um-pin"', language="toml")
+            st.markdown(
+                "4. Salve, volte aqui, digite o **PIN** e toque em **Autorizar este aparelho**. Pronto: toda vez que "
+                "você abrir o app neste aparelho, as compras e vendas da corretora entram na carteira.\n\n"
+                "Tem ações em mais de uma corretora? Conecte todas no Meu Pluggy e coloque os itemIds separados por "
+                "vírgula: `item_ids = [\"id1\", \"id2\"]`.")
+            st.caption("Os dados ficam só nos Secrets do seu app no Streamlit (não vão para o GitHub nem para "
+                       "ninguém). O Client Secret vence a cada 180 dias e a autorização do Meu Pluggy dura 1 ano: o "
+                       "app avisa quando for preciso renovar. O PIN impede que outra pessoa que abra o endereço do "
+                       "app veja a sua carteira.")
+            return
+        if not _of_autorizado(cfg):
+            if not cfg["pin"]:
+                st.warning("Falta o `pin` nos Secrets (a linha `pin = \"...\"`): sem ele qualquer pessoa com o "
+                           "endereço do app veria a sua carteira, então a conexão fica desligada.")
+                return
+            st.markdown("O Open Finance está configurado. Digite o **PIN** que você colocou nos Secrets para "
+                        "autorizar **este aparelho** (o app lembra por 400 dias).")
+            with st.form("of_pin_f", clear_on_submit=True, border=False):
+                pin_ = st.text_input("PIN", type="password", key="of_pin")
+                if st.form_submit_button("Autorizar este aparelho", type="primary"):
+                    import hmac
+                    if hmac.compare_digest(str(pin_), cfg["pin"]):
+                        st.session_state["of_ok"] = True
+                        st.session_state.pop("of_desligado", None)
+                        st.session_state["of_set_cookie"] = True
+                        st.session_state.pop("of_feito", None)
+                        st.rerun()
+                    else:
+                        st.error("PIN errado.")
+            return
+        if st.session_state.pop("of_set_cookie", False):
+            _of_cookie(ofn.token_aparelho(cfg["pin"], cfg["client_id"]))
+        if info.get("erro"):
+            st.error(f"Não deu para atualizar: {info['erro']}.")
+        elif info:
+            mud = info.get("mud") or []
+            st.success(f"Atualizada pelo Open Finance às {info['hora']:%H:%M}. "
+                       + ("Nenhuma mudança desde a última vez." if not mud else
+                          f"{len(mud)} mudança{'s' if len(mud) > 1 else ''}:"))
+            if mud:
+                st.markdown("\n".join(f"- {m}" for m in mud))
+            for c in info.get("conexoes") or []:
+                st_ = (c.get("status") or "").upper()
+                ok_ = st_ in ("UPDATED", "UPDATING", "")
+                quando = pd.Timestamp(c["atualizado"]).tz_convert("America/Sao_Paulo") if c.get("atualizado") else None
+                ate = str(c.get("consentimento_ate") or "")[:10]
+                st.markdown(f"{'🟢' if ok_ else '🟠'} **{c['nome']}**: {c['n_acoes']} ações"
+                            + (f" · dados da corretora de {quando:%d/%m %H:%M}" if quando is not None else "")
+                            + (f" · autorização até {ate[8:10]}/{ate[5:7]}/{ate[:4]}" if ate else ""))
+                if not ok_:
+                    st.warning(("A autorização do Meu Pluggy venceu ou caiu: entre em meu.pluggy.ai e reconecte "
+                                "a corretora; se o itemId mudar, troque nos Secrets.")
+                               if c.get("erro") in ("USER_AUTHORIZATION_EXPIRED", "INVALID_CREDENTIALS")
+                               or st_ == "LOGIN_ERROR" else
+                               f"A conexão está com status {st_}: a Pluggy tenta de novo sozinha.")
+            fora = info.get("fora") or {}
+            if fora:
+                st.caption("Ficaram de fora (o app analisa só ações): "
+                           + ", ".join(f"{n} {k}" for k, n in sorted(fora.items(), key=lambda x: -x[1])) + ".")
+            if info.get("so_app"):
+                st.caption("Só no app (não vieram da corretora conectada; ficam como estão): "
+                           + ", ".join(info["so_app"]) + ".")
+        c1, c2 = st.columns(2)
+        if c1.button("🔄 Atualizar agora", key="of_agora", width="stretch"):
+            try:
+                for iid in cfg["item_ids"]:
+                    ofn.atualizar_item(ofn.chave(cfg["client_id"], str(st.secrets["pluggy"]["client_secret"]),
+                                                 cfg["api"]), iid, cfg["api"])
+                st.toast("Pedi à corretora os dados mais novos; em alguns minutos eles chegam.")
+            except ofn.ErroOF:
+                pass
+            st.session_state["of_rodada"] = st.session_state.get("of_rodada", 0) + 1
+            _of_sincronizar(cfg, forcar=True)
+            st.rerun()
+        if c2.button("Desconectar este aparelho", key="of_sair", width="stretch"):
+            st.session_state["of_ok"] = False
+            st.session_state["of_desligado"] = True          # o cookie antigo ainda vem nesta sessão
+            st.session_state.pop("of_info", None)
+            _of_cookie(None)
+            st.toast("Este aparelho não atualiza mais pelo Open Finance (a carteira continua aqui).")
+        st.caption("As posições vêm da sua corretora pela Pluggy, que sincroniza uma vez por dia. Ações novas "
+                   "entram com o preço das compras; quando a corretora não manda o histórico, o preço médio é "
+                   "aproximado e o app avisa para conferir. Ações cadastradas só no app continuam como estão.")
+
+
+_OF_CFG = _of_cfg()
+if _OF_CFG and _of_autorizado(_OF_CFG):
+    _of_sincronizar(_OF_CFG)
 
 painel_topo()
 _status_dados()
