@@ -3904,22 +3904,6 @@ def minha_carteira():
              ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
               "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
 
-    # Saúde da carteira
-    sd = ct.saude(pos, dy_min)
-    if sd["itens"]:
-        st.subheader("🩺 Saúde da carteira")
-        nota_ = sd["nota"]
-        n_ok = sum(1 for x in sd["itens"] if x[0] == "ok")
-        frase = ("Carteira em ordem pelos livros." if nota_ >= 80 else
-                 "Carteira razoável, com pontos a ajustar." if nota_ >= 50 else "Carteira precisa de ajustes.")
-        ic = {"ok": "✅", "alerta": "⚠️", "ruim": "❌"}
-        h = (f'<div class="cxs"><div class="cx-n" style="background:{_cor_nota(nota_)}">{nota_:.0f}<small>de 100</small>'
-             f'</div><div class="cx-t"><b>{frase}</b> {n_ok} de {len(sd["itens"])} itens em ordem. A nota mede '
-             'diversificação, qualidade, renda e sinais de venda, como Graham e Bazin olhariam a carteira.</div></div>'
-             + "".join(f'<div class="cxi"><span>{ic[k_]}</span><div><b>{esc(t_)}</b><small>{esc(x_)}</small></div></div>'
-                       for k_, t_, x_ in sd["itens"]))
-        st.markdown(h, unsafe_allow_html=True)
-
     # Posições
     st.subheader("📋 Suas ações")
     cont = pos["Veredito"].value_counts()
@@ -3940,6 +3924,22 @@ def minha_carteira():
                "acima do valor). **Avaliar venda:** regra de venda de Bazin ou prejuízo. Renda estimada pela média "
                "de dividendos dos últimos 3 anos. **Dados oficiais:** último balanço entregue à CVM, documentos da "
                "CVM dos últimos 30 dias e proventos anunciados na B3, com o valor para a sua quantidade.")
+
+    # Saúde da carteira
+    sd = ct.saude(pos, dy_min)
+    if sd["itens"]:
+        st.subheader("🩺 Saúde da carteira")
+        nota_ = sd["nota"]
+        n_ok = sum(1 for x in sd["itens"] if x[0] == "ok")
+        frase = ("Carteira em ordem pelos livros." if nota_ >= 80 else
+                 "Carteira razoável, com pontos a ajustar." if nota_ >= 50 else "Carteira precisa de ajustes.")
+        ic = {"ok": "✅", "alerta": "⚠️", "ruim": "❌"}
+        h = (f'<div class="cxs"><div class="cx-n" style="background:{_cor_nota(nota_)}">{nota_:.0f}<small>de 100</small>'
+             f'</div><div class="cx-t"><b>{frase}</b> {n_ok} de {len(sd["itens"])} itens em ordem. A nota mede '
+             'diversificação, qualidade, renda e sinais de venda, como Graham e Bazin olhariam a carteira.</div></div>'
+             + "".join(f'<div class="cxi"><span>{ic[k_]}</span><div><b>{esc(t_)}</b><small>{esc(x_)}</small></div></div>'
+                       for k_, t_, x_ in sd["itens"]))
+        st.markdown(h, unsafe_allow_html=True)
 
     # Proventos da carteira
     _ct_rentab(cart, tab_c, dados_c, fund_c)
