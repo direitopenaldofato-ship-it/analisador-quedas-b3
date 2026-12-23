@@ -2447,7 +2447,7 @@ def _quadro_oficial(o, preco, qtd=None):
     if b:
         cor = qd.COR_TOM[b["tom"]]
         if b["prejuizo"]:
-            txt = f'<b style="color:{cor}">prejuízo de {of._bi(-b["lucro_3m"])[1:]}</b> no trimestre'
+            txt = f'<b style="color:{cor}">prejuízo de {of._bi(abs(b["lucro_3m"])).lstrip("−-")}</b> no trimestre'
         else:
             txt = f'lucro de {of._bi(b["lucro_3m"])} no trimestre'
             if pd.notna(b["var_3m"]):
@@ -3060,6 +3060,16 @@ align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;line-
 .cxr .cx-m{position:absolute;top:-5px;width:4px;height:16px;border-radius:2px;transform:translateX(-50%)}
 .cxr .cx-l{position:absolute;transform:translateX(-50%);font-size:.68rem;white-space:nowrap;line-height:1.1;text-align:center}
 .cxr .cx-up{bottom:13px}.cxr .cx-dn{top:13px}.cxr .cx-dn2{top:40px}
+.cxr .cx-c{position:absolute;top:0;height:6px;border-radius:3px;background:rgba(194,59,59,.22)}
+.cxr .cx-m.cx-hj{width:6px;height:20px;top:-7px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.cpg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:10px 0 2px;padding:9px 11px;
+border-radius:12px;background:rgba(128,128,128,.07)}
+.cpg div{line-height:1.25}.cpg .cr{font-size:.72rem}.cpg b{font-size:1.08rem;display:block;margin:1px 0}
+.cpg small{font-size:.72rem;opacity:.7;display:block}
+.cxt{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:14px 0 0;
+font-size:.78rem}.cxt b{font-size:.84rem}
+.cxt i{display:inline-block;width:10px;height:6px;border-radius:2px;margin:0 3px 1px 6px;vertical-align:middle}
+.cxe{font-size:.84rem;line-height:1.45;margin:0 0 6px;text-align:left}
 .cxa{display:flex;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.15);font-size:.86rem;align-items:center}
 .cxa .cx-d{flex:0 0 52px;text-align:center;border-radius:8px;padding:3px 0;font-weight:700;line-height:1.1}
 .cxa .cx-d small{display:block;font-size:.62rem;font-weight:600;opacity:.8}
@@ -3083,13 +3093,19 @@ def _regua_carteira(r) -> str:
             lados["comprar até"] = "cx-up"
         else:
             lados["comprar até"] = "cx-dn2"
-    pts = [("pago", pm_, "#6b7280"), ("hoje", hj, "currentColor")] + ([("comprar até", lim, "#1f8a4c")] if tem_lim else [])
-    h = f'<div class="cxr" style="{"margin-bottom:68px" if lados.get("comprar até") == "cx-dn2" else ""}">'
+    lados["você pagou"] = lados.pop("pago")
+    pts = [("você pagou", pm_, "#6b7280"), ("hoje", hj, "currentColor")] + (
+        [("comprar até", lim, "#1f8a4c")] if tem_lim else [])
+    h = ('<div class="cxt"><b>Preço de 1 ação</b><span>'
+         + ('<i style="background:rgba(31,138,76,.45)"></i>promoção<i style="background:rgba(194,59,59,.35)"></i>caro'
+            if tem_lim else '') + '</span></div>')
+    h += f'<div class="cxr" style="{"margin-bottom:68px" if lados.get("comprar até") == "cx-dn2" else ""}">'
     if tem_lim:
-        h += f'<div class="cx-z" style="left:0;width:{pos(lim):.1f}%"></div>'
+        h += (f'<div class="cx-z" style="left:0;width:{pos(lim):.1f}%"></div>'
+              f'<div class="cx-c" style="left:{pos(lim):.1f}%;right:0"></div>')
     for nome_, v, cor_ in pts:
         x = pos(v)
-        h += (f'<div class="cx-m" style="left:{x:.1f}%;background:{cor_}"></div>'
+        h += (f'<div class="cx-m{" cx-hj" if nome_ == "hoje" else ""}" style="left:{x:.1f}%;background:{cor_}"></div>'
               f'<div class="cx-l {lados[nome_]}" style="left:{min(max(x, 10), 90):.1f}%;color:{cor_}">{nome_}<br><b>'
               f'R$&nbsp;{_br(v)}</b></div>')
     return h + '</div>'
@@ -3111,22 +3127,48 @@ def _cartao_carteira(r, ofi=None) -> str:
          + (" · ✅ Graham" if r.get("Graham ok") else "") + (" · ✅ Bazin" if r.get("Bazin ok") else "") + '</div>')
     if r["Veredito"] != "Sem dados":
         cor = "#1f8a4c" if r["Resultado (R$)"] >= 0 else "#c23b3b"
-        h += (f'<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px">'
-              f'<b style="font-size:1.15rem">R$&nbsp;{_br(r["Valor (R$)"])}</b>'
-              f'<span style="color:{cor};font-weight:700">{"+" if r["Resultado (R$)"] >= 0 else "−"}R$&nbsp;'
-              f'{_br(abs(r["Resultado (R$)"]))} ({_pct(r["Resultado %"], 1)})</span>'
-              f'<span class="cr">{_br(r["Quantidade"], 0)} ações · {_br(r["Peso %"], 0)}% da carteira</span></div>')
+        q_, px_, pm_ = r["Quantidade"], r["Preço (R$)"], r["Preço médio (R$)"]
+        un_ = "ação" if round(q_, 4) == 1 else "ações"
+        sin_ = "+" if r["Resultado (R$)"] >= 0 else "−"
+        h += ('<div class="cpg">'
+              f'<div><span class="cr">Você tem</span><b>{_br(q_, 0)} {un_}</b>'
+              f'<small>{_br(r["Peso %"], 0)}% da carteira</small></div>'
+              f'<div><span class="cr">Valem hoje</span><b>R$&nbsp;{_br(r["Valor (R$)"])}</b>'
+              f'<small>{_br(q_, 0)} × R$&nbsp;{_br(px_)}</small></div>'
+              f'<div><span class="cr">{"Ganho" if sin_ == "+" else "Perda"}</span>'
+              f'<b style="color:{cor}">{sin_}R$&nbsp;{_br(abs(r["Resultado (R$)"]))}</b>'
+              f'<small style="color:{cor};opacity:1">{_pct(r["Resultado %"], 1)}</small>'
+              f'<small>custou R$&nbsp;{_br(r["Custo (R$)"])}</small></div></div>')
         h += _regua_carteira(r)
         lim = r.get("Comprar até (R$)")
+        livros_ = " e ".join(n_ for n_, ok_ in (("Graham", r.get("Graham ok")), ("Bazin", r.get("Bazin ok"))) if ok_)
+        dpm = (px_ / pm_ - 1) * 100 if pm_ else 0
+        pago_ = (f" Você pagou em média R$&nbsp;{_br(pm_)} por ação"
+                 + ("; hoje ela vale praticamente o mesmo." if abs(dpm) < 0.5 else
+                    f"; hoje ela vale {_br(abs(dpm), 1)}% {'mais' if dpm > 0 else 'menos'}."))
         if pd.notna(lim) and lim > 0:
-            dif = (r["Preço (R$)"] / lim - 1) * 100
-            h += (f'<div class="cr">' + (f"Hoje está {abs(dif):.0f}% abaixo do preço máximo "
-                  "de compra: ainda em promoção." if dif <= 0 else f"Hoje está {dif:.0f}% acima do preço máximo de "
-                  "compra: não aumente a posição agora.") + '</div>')
-        cel = [("Renda/ano", f'R$ {_br(r["Dividendos/ano (R$)"], 0)}'),
-               ("Por mês", f'R$ {_br(r["Dividendos/ano (R$)"] / 12, 0)}'),
+            dif = (px_ / lim - 1) * 100
+            quem_ = f"o maior preço que {livros_} aceita{'m' if ' e ' in livros_ else ''} pagar" if livros_ \
+                else "o preço máximo de compra pelos livros"
+            if dif <= 0:
+                txt_ = (f"A parte <b style='color:#1f8a4c'>verde</b> vai até R$&nbsp;{_br(lim)}, {quem_}. "
+                        f"Hoje 1 ação custa R$&nbsp;{_br(px_)}, <b>{abs(dif):.0f}% abaixo</b> desse limite: "
+                        "ainda está em promoção, dá para comprar mais.")
+            else:
+                txt_ = (f"A parte <b style='color:#1f8a4c'>verde</b> vai até R$&nbsp;{_br(lim)}, {quem_}. "
+                        f"Hoje 1 ação custa R$&nbsp;{_br(px_)}, <b style='color:#c23b3b'>{dif:.0f}% acima</b>, na "
+                        "parte vermelha: está cara, não aumente a posição agora.")
+            h += f'<div class="cxe">{txt_}{pago_}</div>'
+        else:
+            h += (f'<div class="cxe">Hoje 1 ação custa R$&nbsp;{_br(px_)}.{pago_} Os livros não dão um preço máximo '
+                  'de compra para esta ação (ela não passa nos critérios de Graham nem de Bazin).</div>')
+        dv_ = r["Dividendos/ano (R$)"] or 0
+        cel = [("Por ano", f'R$ {_br(dv_, 2 if dv_ < 100 else 0)}'),
+               ("Por mês", f'R$ {_br(dv_ / 12, 2 if dv_ / 12 < 100 else 0)}'),
                ("Yield s/ custo", f'{_br(r["Yield s/ custo %"], 1)}%'),
                ("Nota", f'{r["Nota"]:.0f}' if pd.notna(r["Nota"]) else "—")]
+        h += ('<div class="cxt" style="margin:10px 0 -2px"><b>Proventos que você recebe</b>'
+              '<span class="cr">com a quantidade de hoje</span></div>')
         h += '<div class="smd">' + "".join(f'<div><span class="cr">{a_}</span><br><b>{b_}</b></div>'
                                           for a_, b_ in cel) + '</div>'
     if r["Sinais"]:
