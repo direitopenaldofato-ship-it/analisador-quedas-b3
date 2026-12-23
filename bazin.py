@@ -70,15 +70,16 @@ def avaliar(f: dict, preco: float, precos: pd.Series, setor: str, lucro_ok: bool
     tres_ok = all(pd.notna(y) and y >= dy_min for y in ys)
     dois_ult_abaixo = all(pd.notna(y) and y < dy_min for y in ys[-2:])
 
+    _v = lambda x, d=1: f"{x:,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
     criterios = [
         (f"Cash-yield ≥ {dy_min:g}% (12 meses)", bool(pd.notna(dy_atual) and dy_atual >= dy_min),
-         f"{dy_atual:.1f}% sobre o preço atual" if pd.notna(dy_atual) else "sem dados"),
+         f"{_v(dy_atual)}% sobre o preço atual" if pd.notna(dy_atual) else "sem dados"),
         (f"3 últimos anos ≥ {dy_min:g}%", tres_ok,
-         " · ".join(f"{a}: {y:.1f}%" if pd.notna(y) else f"{a}: —" for a, y in zip(anos, ys))),
+         " · ".join(f"{a}: {_v(y)}%" if pd.notna(y) else f"{a}: —" for a, y in zip(anos, ys))),
         ("Dividendos regulares", regular,
-         " · ".join(f"{a}: R$ {d:.2f}" for a, d in zip(anos, divs))),
+         " · ".join(f"{a}: R$ {_v(d, 2)}" for a, d in zip(anos, divs))),
         ("Preço abaixo do preço teto", bool(pd.notna(preco_teto) and preco <= preco_teto),
-         f"teto R$ {preco_teto:.2f} = dividendo médio × {fator:.2f}" if pd.notna(preco_teto) else "sem dividendos"),
+         f"teto R$ {_v(preco_teto, 2)} = dividendo médio × {_v(fator, 2)}" if pd.notna(preco_teto) else "sem dividendos"),
         ("Endividamento não excessivo", endiv_ok,
          "não se aplica a bancos" if fin else
          (f"dívida LP / patrimônio = {'∞' if np.isinf(div_pl) else f'{div_pl:.2f}'} (alerta acima de 1)"

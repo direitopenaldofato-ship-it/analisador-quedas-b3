@@ -31,6 +31,21 @@ def _var(a: float | None, b: float | None) -> float:
     return (a / b - 1) * 100
 
 
+def serie_trimestres(fund: dict, n: int = 8) -> list[tuple[str, float]]:
+    """Lucro de cada um dos últimos `n` trimestres (o 4º trimestre sai do balanço anual menos os 9 meses)."""
+    tr = (fund or {}).get("trimestres") or {}
+    anual = dict(zip((fund or {}).get("anos_lucros") or [], (fund or {}).get("lucros") or []))
+    q = {fim: x["3m"] for fim, x in tr.items() if x.get("3m") is not None}
+    for ano, luc in anual.items():
+        set_ = tr.get(f"{ano}-09-30") or {}
+        if f"{ano}-12-31" not in q and set_.get("ytd") is not None and luc is not None:
+            q[f"{ano}-12-31"] = luc - set_["ytd"]
+    if not q:
+        return []
+    ult = max(f for f in tr) if tr else max(q)
+    return [(qd._trim_nome(f), float(q[f])) for f in sorted(q) if f <= ult][-n:]
+
+
 def balanco(fund_tk: dict) -> dict:
     """Último trimestre entregue à CVM: lucro do trimestre contra o mesmo do ano anterior e lucro de 12 meses."""
     lr = qd.lucro_recente(fund_tk or {})
@@ -47,6 +62,14 @@ def balanco(fund_tk: dict) -> dict:
     else:
         out["tom"] = "neutro"
     out["alta"] = bool(np.isfinite(v) and v >= 5 and not out["prejuizo"])
+    f = fund_tk or {}
+    out["serie"] = serie_trimestres(f)
+    out["anual"] = [(a, float(l_)) for a, l_ in zip(f.get("anos_lucros") or [], f.get("lucros") or [])
+                    if l_ is not None][-5:]
+    pl = f.get("pl")
+    out["patrimonio"] = float(pl) if pl is not None and np.isfinite(pl) and pl > 0 else None
+    ttm = out.get("lucro_ttm")
+    out["roe"] = ttm / out["patrimonio"] * 100 if out["patrimonio"] and ttm is not None else np.nan
     return out
 
 
@@ -81,6 +104,21 @@ def proventos_b3(prov: dict, preco: float, hoje: date) -> dict:
         out["ultimo"] = {"anuncio": ult[4], "data_com": ult[0], "pagamento": ult[3] if len(ult) > 3 else None,
                          "valor": sum(float(i[1]) for i in mesmo),
                          "tipo": " e ".join(dict.fromkeys(i[2] for i in mesmo))}
+    # soma do último ano (ou desde o início dos dados da B3, se for mais curto), por data com
+    ini = max((hoje - timedelta(days=365)).isoformat(), out["desde"] or "")
+    ano = [i for i in itens if ini <= i[0] <= hoje_iso]
+    out["soma_ano"] = sum(float(i[1]) for i in ano)
+    out["yield_ano"] = out["soma_ano"] / preco * 100 if preco and np.isfinite(preco) else np.nan
+    out["datas_ano"] = len({i[0] for i in ano})
+    out["ano_completo"] = not out["desde"] or out["desde"] <= (hoje - timedelta(days=365)).isoformat()
+    por_data: dict = {}
+    for i in itens:
+        x = por_data.setdefault(i[0], {"data_com": i[0], "valor": 0.0, "tipos": [],
+                                       "pagamento": i[3] if len(i) > 3 else None})
+        x["valor"] += float(i[1])
+        if i[2] not in x["tipos"]:
+            x["tipos"].append(i[2])
+    out["hist"] = [dict(x, tipo=" e ".join(x.pop("tipos"))) for _, x in sorted(por_data.items(), reverse=True)][:6]
     fut = sorted({i[0] for i in itens if i[0] > hoje_iso})
     if fut:
         dc = fut[0]

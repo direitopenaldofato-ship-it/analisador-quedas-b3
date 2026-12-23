@@ -2468,9 +2468,26 @@ details.pmx .pmxh{font-size:.72rem;font-weight:700;opacity:.6;text-transform:upp
 .pml small{display:block;font-size:.7rem;opacity:.7;white-space:normal}
 .pmo{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
 .pmo .pmo-v{margin-left:auto;text-align:right;white-space:nowrap}.pmo a.tk{white-space:nowrap;flex:none}
-.ofq{margin:6px 0 0;font-size:.82rem;line-height:1.45;border:1px solid rgba(59,111,214,.25);border-radius:8px;
-padding:6px 9px;text-align:left}.ofq>div{margin:3px 0}.ofq a{text-decoration:none;font-weight:600}
-.ofq .ofh{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.03em;margin:0 0 2px}
+.ofq{margin:8px 0 0;font-size:.86rem;line-height:1.45;border:1.5px solid rgba(59,111,214,.3);border-radius:12px;
+padding:10px 12px;text-align:left;background:rgba(59,111,214,.03)}.ofq a{text-decoration:none;font-weight:600}
+.ofq .ofh{font-size:.74rem;font-weight:800;opacity:.65;text-transform:uppercase;letter-spacing:.03em;margin:0 0 4px;
+display:flex;justify-content:space-between}
+.ofq .ofsec{border-top:1px solid rgba(128,128,128,.18);padding-top:8px;margin-top:8px}
+.ofq .ofsec:first-of-type{border-top:none;padding-top:0}
+.ofq .oft{font-weight:700;font-size:.9rem;margin-bottom:3px}
+.ofq .ofbig{font-size:1.05rem;font-weight:800}
+.ofb{display:flex;align-items:flex-end;gap:3px;height:76px;margin:8px 0 2px}
+.ofb .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.ofb .c i{display:block;width:78%;border-radius:3px 3px 0 0;min-height:2px}
+.ofb .c .v{font-size:.6rem;opacity:.75;white-space:nowrap;margin-bottom:1px}
+.ofb .c .n{font-size:.6rem;opacity:.6;margin-top:2px;white-space:nowrap}
+.ofg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin:6px 0 2px}
+.ofg div{font-size:.72rem;opacity:.75;line-height:1.25}.ofg b{display:block;font-size:.92rem;opacity:1;color:inherit}
+.ofk{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 4px}.ofk span{border-radius:7px;padding:1px 7px;font-size:.74rem;
+font-weight:700;background:rgba(128,128,128,.12)}
+.ofl{margin:5px 0;padding:5px 0 0;border-top:1px dashed rgba(128,128,128,.2)}.ofl:first-of-type{border-top:none}
+.ofl .dt{font-size:.74rem;opacity:.6;margin-right:4px}
+.ofh2{display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0;border-bottom:1px solid rgba(128,128,128,.12)}
 .ofs{display:inline-block;font-size:.62rem;font-weight:800;border-radius:5px;padding:0 4px;background:rgba(59,111,214,.14);
 color:#3b6fd6;vertical-align:1px}
 .ofn{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.85rem;text-align:left}
@@ -2502,52 +2519,131 @@ _DM = lambda iso: f"{iso[8:10]}/{iso[5:7]}"
 
 
 def _quadro_oficial(o, preco, qtd=None):
-    """Quadro do cartão com o que a CVM e a B3 dizem da empresa: balanço, documentos e proventos."""
+    """Quadro do cartão com o que a CVM e a B3 dizem da empresa: lucro trimestre a trimestre, comunicados e
+    proventos."""
     from html import escape as esc
     if not o:
         return ""
-    lin = []
+    curto = lambda v: of._bi(v).replace("R$ ", "")
+    reais = lambda v: "R$ " + (_br(v, 4).rstrip("0").rstrip(",") if v < 1 else _br(v, 2))
+    sec = []
     b = o.get("balanco") or {}
     if b:
         cor = qd.COR_TOM[b["tom"]]
+        h = (f'<div class="oft">📊 Lucro <span class="ofs">CVM</span> '
+             f'<span style="font-weight:400;opacity:.7">· balanço do {b["trimestre"]}</span></div>')
         if b["prejuizo"]:
-            txt = f'<b style="color:{cor}">prejuízo de {of._bi(abs(b["lucro_3m"])).lstrip("−-")}</b> no trimestre'
+            h += (f'<div><span class="ofbig" style="color:{cor}">Prejuízo de {curto(abs(b["lucro_3m"]))}</span> '
+                  f'no trimestre</div>')
         else:
-            txt = f'lucro de {of._bi(b["lucro_3m"])} no trimestre'
+            h += f'<div><span class="ofbig">{curto(b["lucro_3m"])}</span> no trimestre'
             if pd.notna(b["var_3m"]):
-                txt += (f', <b style="color:{cor}">{_pct(b["var_3m"], 0)}</b> contra {b["nome_ant"]}')
-        if b.get("lucro_ttm") is not None and pd.notna(b.get("var_ttm")):
-            txt += f' · 12 meses: {of._bi(b["lucro_ttm"])} ({_pct(b["var_ttm"], 0)})'
-        lin.append(f'📊 <span class="ofs">CVM</span> <b>Balanço {b["trimestre"]}:</b> {txt}')
+                h += (f' · <b style="color:{cor}">{_pct(b["var_3m"], 0)}</b> contra o {b["nome_ant"]}')
+            h += '</div>'
+        ser = b.get("serie") or []
+        if len(ser) >= 3:
+            mx = max(abs(v_) for _, v_ in ser) or 1
+            ult_n, ant_n = ser[-1][0], b.get("nome_ant")
+            cols = ""
+            for nm, v_ in ser:
+                c_ = ("#c23b3b" if v_ < 0 else (cor if b["tom"] != "neutro" else "#3b6fd6") if nm == ult_n
+                      else "#8a8f98" if nm == ant_n
+                      else "rgba(59,111,214,.45)")
+                cols += (f'<div class="c"><span class="v">{curto(v_)}</span>'
+                         f'<i style="height:{max(abs(v_) / mx * 52, 2):.0f}px;background:{c_}"></i>'
+                         f'<span class="n" style="{"font-weight:800;opacity:.9" if nm == ult_n else ""}">{nm}</span></div>')
+            h += f'<div class="ofb">{cols}</div>'
+            h += (f'<div style="font-size:.72rem;opacity:.65">Lucro de cada trimestre. Em cinza, o mesmo trimestre do '
+                  f'ano anterior, para comparar.</div>')
+        cel = []
+        if b.get("lucro_ttm") is not None:
+            cel.append(("Últimos 12 meses", curto(b["lucro_ttm"])
+                        + (f' <span style="font-weight:600;font-size:.76rem">({_pct(b["var_ttm"], 0)})</span>'
+                           if pd.notna(b.get("var_ttm")) else "")))
+        if pd.notna(b.get("roe")):
+            cel.append(("ROE 12 meses", f'{_br(b["roe"], 1)}%'))
+        if b.get("patrimonio"):
+            cel.append(("Patrimônio", curto(b["patrimonio"])))
+        if cel:
+            h += '<div class="ofg">' + "".join(f'<div>{a_}<b>{b_}</b></div>' for a_, b_ in cel) + '</div>'
+        an = b.get("anual") or []
+        if an:
+            h += ('<div style="font-size:.76rem;opacity:.8;margin-top:3px"><b>Lucro por ano:</b> '
+                  + " · ".join(f'{a_} <span style="color:{"#c23b3b" if v_ < 0 else "inherit"}">{curto(v_)}</span>'
+                               for a_, v_ in an) + '</div>')
+        if pd.notna(b.get("roe")):
+            h += (f'<div style="font-size:.76rem;opacity:.8">ROE = lucro de 12 meses sobre o patrimônio. Graham e '
+                  f'Bazin preferem empresas que ganham bem sobre o próprio capital (acima de ~10%).</div>')
+        sec.append(h)
     d = o.get("docs") or {}
-    if d.get("n"):
-        top = d["itens"][0]
-        cor = qd.COR_TOM[top["tom"]]
-        resumo_ = (f'{d["n"]} documento{"s" if d["n"] > 1 else ""}'
-                   + (f', <b style="color:{qd.COR_TOM["ruim"]}">{d["ruins"]} negativo{"s" if d["ruins"] > 1 else ""}</b>'
-                      if d["ruins"] else "")
-                   + (f', {d["atencao"]} pede{"m" if d["atencao"] > 1 else ""} leitura' if d["atencao"] else ""))
-        lin.append(f'📄 <span class="ofs">CVM</span> <b>30 dias:</b> {resumo_}. '
-                   f'<a href="{esc(top["link"])}" target="_blank" style="color:{cor}">{esc(top["tema"])}: '
-                   f'{esc((top["assunto"] or top["tipo"])[:70])}</a> ({_DM(top["data"])})' + _resumo_doc(top, 170))
-    elif d:
-        lin.append('📄 <span class="ofs">CVM</span> <b>30 dias:</b> nenhum comunicado relevante.')
+    if d:
+        h = '<div class="oft">📄 Comunicados <span class="ofs">CVM</span> <span style="font-weight:400;opacity:.7">· últimos 30 dias</span></div>'
+        if d.get("n"):
+            ch = [(f'{d["n"]} documento{"s" if d["n"] > 1 else ""}', "inherit")]
+            if d["ruins"]:
+                ch.append((f'{d["ruins"]} negativo{"s" if d["ruins"] > 1 else ""}', qd.COR_TOM["ruim"]))
+            if d["atencao"]:
+                ch.append((f'{d["atencao"]} pede{"m" if d["atencao"] > 1 else ""} leitura', qd.COR_TOM["atencao"]))
+            if d.get("bons"):
+                ch.append((f'{d["bons"]} positivo{"s" if d["bons"] > 1 else ""}', qd.COR_TOM["bom"]))
+            h += '<div class="ofk">' + "".join(f'<span style="color:{c_}">{esc(t_)}</span>' for t_, c_ in ch) + '</div>'
+            vistos, mostra = set(), []
+            for x in d["itens"]:
+                k_ = (x["assunto"] or x["tipo"]).strip().lower()
+                if k_ not in vistos:
+                    vistos.add(k_)
+                    mostra.append(x)
+                if len(mostra) == 3:
+                    break
+            for j_, x in enumerate(mostra):
+                cor = qd.COR_TOM[x["tom"]]
+                h += (f'<div class="ofl"><span class="dt">{_DM(x["data"])}</span>'
+                      f'<b style="color:{cor}">{esc(x["tema"])}</b><br>'
+                      f'<a href="{esc(x["link"])}" target="_blank">{esc((x["assunto"] or x["tipo"])[:90])} ›</a>'
+                      + _resumo_doc(x, 220 if j_ == 0 else 120) + '</div>')
+            resto = d["n"] - len(mostra)
+            if resto > 0:
+                h += (f'<div style="font-size:.76rem;opacity:.7">+ {resto} outro{"s" if resto > 1 else ""} '
+                      f'(repetidos ou menos importantes) na análise completa.</div>')
+        else:
+            h += '<div>Nenhum comunicado relevante: só documentos de rotina.</div>'
+        sec.append(h)
     p_ = o.get("b3") or {}
-    if p_.get("proxima"):
-        x = p_["proxima"]
-        lin.append(f'💵 <span class="ofs">B3</span> <b>Data com {_DM(x["data_com"])}:</b> {esc(x["tipo"])} de '
-                   f'R$ {_br(x["valor"], 4).rstrip("0").rstrip(",")} por ação ({_br(x["yield"], 2)}% do preço)'
-                   + (f', paga {_DM(x["pagamento"])}' if x.get("pagamento") else "")
-                   + (f' · <b>você recebe R$&nbsp;{_br(x["valor"] * qtd)}</b>' if qtd else ' · ainda dá tempo'))
-    elif p_.get("ultimo"):
-        x = p_["ultimo"]
-        lin.append(f'💵 <span class="ofs">B3</span> <b>Último provento:</b> {esc(x["tipo"])} de '
-                   f'R$ {_br(x["valor"], 4).rstrip("0").rstrip(",")}, anunciado em {_DM(x["anuncio"])} '
-                   f'(data com {_DM(x["data_com"])})')
-    if not lin:
+    if p_:
+        h = '<div class="oft">💵 Proventos <span class="ofs">B3</span></div>'
+        if p_.get("proxima"):
+            x = p_["proxima"]
+            h += (f'<div style="background:rgba(31,138,76,.1);border-radius:8px;padding:5px 8px;margin:2px 0 5px">'
+                  f'<b style="color:#1f8a4c">Próxima data com: {_DM(x["data_com"])}</b> · {esc(x["tipo"])} de '
+                  f'{reais(x["valor"])} por ação ({_br(x["yield"], 2)}% do preço)'
+                  + (f', paga {_DM(x["pagamento"])}' if x.get("pagamento") else "")
+                  + (f'<br><b>Você recebe R$&nbsp;{_br(x["valor"] * qtd)}</b>' if qtd else
+                     '<br>Quem tiver a ação até essa data recebe.') + '</div>')
+        if p_.get("soma_ano"):
+            per_ = "Últimos 12 meses" if p_.get("ano_completo") else f'Desde {_DM(p_["desde"])}'
+            cel = [(per_, f'{reais(p_["soma_ano"])}<span style="font-weight:600;font-size:.72rem"> /ação</span>'),
+                   ("Rendeu", f'{_br(p_["yield_ano"], 1)}% do preço' if pd.notna(p_.get("yield_ano")) else "—"),
+                   ("Pagamentos", f'{p_["datas_ano"]} data{"s" if p_["datas_ano"] > 1 else ""} com')]
+            h += '<div class="ofg">' + "".join(f'<div>{a_}<b>{b_}</b></div>' for a_, b_ in cel) + '</div>'
+            if qtd:
+                h += (f'<div style="font-size:.82rem">Com suas {_br(qtd, 0)} ações: '
+                      f'<b>R$&nbsp;{_br(p_["soma_ano"] * qtd)}</b> no período.</div>')
+            if not p_.get("ano_completo"):
+                h += ('<div style="font-size:.72rem;opacity:.65">A B3 só traz os proventos a partir dessa data; o '
+                      'ano completo está na análise.</div>')
+        hist = p_.get("hist") or []
+        if hist:
+            h += ('<div style="margin-top:5px;font-size:.74rem;font-weight:700;opacity:.65">ÚLTIMOS ANÚNCIOS</div>'
+                  + "".join(f'<div class="ofh2"><span>Data com {_DM(x["data_com"])} · {esc(x["tipo"])}</span>'
+                            f'<span><b>{reais(x["valor"])}</b>'
+                            + (f' <span style="opacity:.6">pago {_DM(x["pagamento"])}</span>' if x.get("pagamento") else "")
+                            + '</span></div>' for x in hist[:4]))
+        sec.append(h)
+    if not sec:
         return ""
-    return ('<div class="ofq"><div class="ofh">🏛️ Dados oficiais</div>' + "".join(f"<div>{l_}</div>" for l_ in lin)
-            + '</div>')
+    return ('<div class="ofq"><div class="ofh"><span>🏛️ Dados oficiais</span>'
+            '<span style="font-weight:600;text-transform:none">CVM e B3</span></div>'
+            + "".join(f'<div class="ofsec">{x}</div>' for x in sec) + '</div>')
 
 
 def _cartao_promo(pos, r, novas_, desde=None, cart_q=None, ofi=None):
