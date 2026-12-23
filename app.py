@@ -2396,6 +2396,11 @@ text-align:center}.pmnt span{display:block;font-size:.6rem;font-weight:600;opaci
 position:relative}.mira .bb span{position:absolute;left:0;top:0;height:8px;border-radius:4px;background:#b7791f}
 .mira .q{width:92px;text-align:right;flex:none}
 .sl.nova{background:#7c3aed}.sl.um{background:#59b36b}.sl.promo{background:#d07a00}
+.pmc{display:flex;flex-wrap:wrap;gap:4px 5px;margin:6px 0 2px}
+.pmc span{display:inline-block;border-radius:7px;padding:2px 8px;font-size:.76rem;font-weight:600;line-height:1.35}
+details.pmx{margin-top:6px}details.pmx>summary{font-size:.86rem;font-weight:600;color:#3b6fd6;cursor:pointer;
+padding:4px 0;list-style-position:inside}
+details.pmx .pmxh{font-size:.72rem;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.03em;margin:8px 0 2px}
 .pmi{margin:6px 0 0;font-size:.84rem;line-height:1.5;background:rgba(128,128,128,.07);border-radius:8px;padding:5px 9px}
 .pml{width:100%;border-collapse:collapse;font-size:.86rem}
 .pml td{border:none;border-bottom:1px solid rgba(128,128,128,.15);padding:7px 3px;text-align:right;white-space:nowrap}
@@ -2503,42 +2508,83 @@ def _cartao_promo(pos, r, novas_, desde=None, cart_q=None, ofi=None):
          f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>{nt}</div>'
          f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(r["Setor"])}</div>'
          f'<div style="display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px">{selo}</div>')
-    rg = pm.regua(r["Preço (R$)"], r["Comprar até (R$)"], r["Mín. 52s (R$)"], r["Máx. 52s (R$)"])
-    h += ('<div class="rg"><div class="tr"></div>'
-          + (f'<div class="ok" style="width:{rg["ate"]:.1f}%"></div><div class="lm" style="left:{rg["ate"]:.1f}%"></div>'
-             if pd.notna(rg["ate"]) else "")
-          + (f'<div class="mx" style="left:{rg["max"]:.1f}%"></div>' if pd.notna(rg["max"]) else "")
-          + f'<div class="rgpt" title="Preço de hoje" style="left:{rg["preco"]:.1f}%"></div></div>'
-          f'<div class="rgl"><span><i style="background:#3b6fd6"></i>hoje R$ {_br(r["Preço (R$)"])}</span>'
-          f'<span><i style="background:#1f8a4c;border-radius:1px"></i>comprar até R$ {_br(r["Comprar até (R$)"])}</span>'
-          f'<span><i style="background:#8a8f98;border-radius:1px"></i>máx. 52s R$ {_br(r["Máx. 52s (R$)"])}</span></div>')
-    cel = [("Folga", _pct(r["Folga %"], 0)),
-           ("Yield 3a", f'{_br(r["DY médio 3a %"], 1)}%' if pd.notna(r["DY médio 3a %"]) else "—"),
+    px_, lim_, mx_ = r["Preço (R$)"], r["Comprar até (R$)"], r["Máx. 52s (R$)"]
+    pm_ = next((c_.get("pm") for c_ in st.session_state.get("cart", []) if c_.get("t") == tk), None)
+    pts_ = [("hoje", px_, "currentColor"), ("comprar até", lim_, "#1f8a4c")]
+    if pm_:
+        pts_.append(("você pagou", pm_, "#6b7280"))
+    pts_.append(("máx. 52s", mx_, "#8a8f98"))
+    h += _regua_precos(pts_, lim_)
+    quem_ = {"Graham + Bazin": "o menor entre o número de Graham e o preço teto de Bazin (os dois livros aprovam)",
+             "Graham": "o maior preço que Graham aceita pagar (número de Graham)",
+             "Bazin": "o maior preço que Bazin aceita pagar (preço teto)"}.get(r["Selo"], "o preço máximo dos livros")
+    txt_ = (f"A parte <b style='color:#1f8a4c'>verde</b> vai até R$&nbsp;{_br(lim_)}, {quem_}. Hoje 1 ação custa "
+            f"R$&nbsp;{_br(px_)}: o preço ainda pode subir <b>{_br(r['Folga %'], 0)}%</b> e continuar em promoção.")
+    if pd.notna(r["Da máx. 52s %"]) and r["Da máx. 52s %"] < -1:
+        txt_ += f" Está {_br(abs(r['Da máx. 52s %']), 0)}% abaixo da máxima de 52 semanas."
+    if pm_:
+        d_pm = (px_ / pm_ - 1) * 100
+        txt_ += (f" Você pagou R$&nbsp;{_br(pm_)}"
+                 + (", quase o mesmo." if abs(d_pm) < 0.5 else f"; hoje vale {_br(abs(d_pm), 1)}% "
+                    f"{'mais' if d_pm > 0 else 'menos'}."))
+    h += f'<div class="cxe">{txt_}</div>'
+    cel = [("Pode subir", _pct(r["Folga %"], 0)),
+           ("Dividendos", f'{_br(r["DY médio 3a %"], 1)}%' if pd.notna(r["DY médio 3a %"]) else "—"),
            ("P/L", _br(r["P/L"], 1) if pd.notna(r["P/L"]) and r["P/L"] > 0 else "—"),
            ("Da máxima", _pct(r["Da máx. 52s %"], 0))]
     h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
                                       for a_, b_ in cel) + '</div>'
-    info_ = _info_promo(tk, r, desde or {}, cart_q)
-    if info_:
-        h += '<div class="pmi">' + "".join(f"<div>{esc(x)}</div>" for x in info_) + '</div>'
-    h += _quadro_oficial((ofi or {}).get(tk), r["Preço (R$)"])
-    h += '<ul class="mt" style="margin:6px 0 0;padding-left:1.1rem;font-size:.85rem;opacity:.88">' + "".join(
-        f"<li>{esc(x)}</li>" for x in r["Motivos"]) + '</ul>'
+    # resumo em etiquetas: balanço (CVM), comunicados (CVM), proventos (B3), por que caiu e carteira
+    o_ = (ofi or {}).get(tk) or {}
+    chips = []
+    b_ = o_.get("balanco") or {}
+    if b_:
+        if b_.get("prejuizo"):
+            chips.append(("#c23b3b", f"📊 Prejuízo no {b_['trimestre']}"))
+        elif pd.notna(b_.get("var_3m")):
+            chips.append((qd.COR_TOM[b_["tom"]], f"📊 Lucro {b_['trimestre']} {_pct(b_['var_3m'], 0)}"))
+    d_ = o_.get("docs") or {}
+    if d_.get("ruins"):
+        chips.append(("#c23b3b", f"📄 {d_['ruins']} comunicado{'s' if d_['ruins'] > 1 else ''} negativo"
+                                 f"{'s' if d_['ruins'] > 1 else ''}"))
+    elif d_.get("atencao"):
+        chips.append(("#d07a00", f"📄 {d_['atencao']} comunicado{'s' if d_['atencao'] > 1 else ''} para ler"))
+    p_ = o_.get("b3") or {}
+    if p_.get("proxima"):
+        chips.append(("#1f8a4c", f"💵 {p_['proxima']['tipo']}: data com {_DM(p_['proxima']['data_com'])}"))
     q_ = _queda(tk)
     if q_:
+        chips.append(({"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_["tom"]],
+                      f"🔍 Caiu: {q_['curto']}"))
+    if cart_q:
+        chips.append(("#3b6fd6", f"📂 Você tem {ofn.qtd(cart_q)}"))
+    if chips:
+        h += '<div class="pmc">' + "".join(f'<span style="color:{c_};background:{c_}1a">{esc(t_)}</span>'
+                                           for c_, t_ in chips) + '</div>'
+    # detalhes recolhidos
+    det = ""
+    info_ = _info_promo(tk, r, desde or {}, None)
+    if info_:
+        det += '<div class="pmi">' + "".join(f"<div>{esc(x)}</div>" for x in info_) + '</div>'
+    det += ('<div class="pmxh">Por que está na lista</div><ul style="margin:2px 0 0;padding-left:1.1rem;'
+            'font-size:.85rem">' + "".join(f"<li>{esc(x)}</li>" for x in r["Motivos"]) + '</ul>')
+    det += _quadro_oficial(o_, px_)
+    if q_:
         cor_q = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_["tom"]]
-        h += (f'<div style="margin-top:6px;font-size:.86rem">🔍 Por que caiu: <b style="color:{cor_q}">'
-              f'{esc(q_["curto"])}</b>' + ((f' · {len(q_["fatos"])} fatos relevantes' if len(q_["fatos"]) > 1 else ' · 1 fato relevante')
-                                           if q_["fatos"] else "") + '</div>')
+        det += (f'<div style="margin-top:6px;font-size:.86rem">🔍 Por que caiu: <b style="color:{cor_q}">'
+                f'{esc(q_["curto"])}</b>' + ((f' · {len(q_["fatos"])} fatos relevantes' if len(q_["fatos"]) > 1
+                                              else ' · 1 fato relevante') if q_["fatos"] else "") + '</div>')
     try:
         pr_ = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
         at_ = pr_.get("atencao") or []
     except Exception:
         at_ = []
     if at_:
-        h += ('<details><summary>⚠️ Pontos de atenção</summary><ul style="margin:6px 0 0;padding-left:1.1rem;'
-              'font-size:.86rem">' + "".join(f"<li>{esc(x)}</li>" for x in at_[:4]) + '</ul></details>')
-    h += f'<div style="margin-top:6px;font-size:.88rem"><a class="tk" href="{link_acao(tk)}" target="_self">Abrir análise completa ›</a></div>'
+        det += ('<div class="pmxh">⚠️ Pontos de atenção</div><ul style="margin:2px 0 0;padding-left:1.1rem;'
+                'font-size:.86rem">' + "".join(f"<li>{esc(x)}</li>" for x in at_[:4]) + '</ul>')
+    h += (f'<details class="pmx"><summary>Critérios, dados oficiais e pontos de atenção'
+          f'{f" ({len(at_)})" if at_ else ""}</summary>{det}</details>')
+    h += f'<div style="margin-top:4px;font-size:.88rem"><a class="tk" href="{link_acao(tk)}" target="_self">Abrir análise completa ›</a></div>'
     return h + '</div>'
 
 
@@ -2559,17 +2605,23 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
     so_imp = st.toggle("Só o que pede atenção", value=False, key=key)
     if so_imp:
         ev = [e for e in ev if e["tom"] in ("ruim", "atencao")]
-    n_max = 12
-    h = ""
-    for e in ev[:n_max]:
-        cor = qd.COR_TOM[e["tom"]]
-        txt = esc(e["texto"][:110])
-        txt = f'<a href="{esc(e["link"])}" target="_blank">{txt}</a>' if e.get("link") else txt
-        h += (f'<div class="ofn"><span class="dt">{_DM(e["data"])}</span><span class="tx">'
-              f'<a class="tk" href="{link_acao(e["ticker"])}" target="_self"><b>{esc(e["ticker"])} ›</b></a> '
-              f'<span class="ofs">{e["fonte"]}</span> <span class="tm" style="color:{cor};background:{cor}1f">'
-              f'{esc(e["tema"])}</span><br>{txt}{_resumo_doc(e)}</span></div>')
-    st.markdown(PM_CSS + h, unsafe_allow_html=True)
+    n_vis, n_max = 5, 30
+
+    def _ev_html(lista):
+        h = ""
+        for e in lista:
+            cor = qd.COR_TOM[e["tom"]]
+            txt = esc(e["texto"][:110])
+            txt = f'<a href="{esc(e["link"])}" target="_blank">{txt}</a>' if e.get("link") else txt
+            h += (f'<div class="ofn"><span class="dt">{_DM(e["data"])}</span><span class="tx">'
+                  f'<a class="tk" href="{link_acao(e["ticker"])}" target="_self"><b>{esc(e["ticker"])} ›</b></a> '
+                  f'<span class="ofs">{e["fonte"]}</span> <span class="tm" style="color:{cor};background:{cor}1f">'
+                  f'{esc(e["tema"])}</span><br>{txt}{_resumo_doc(e)}</span></div>')
+        return h
+    st.markdown(PM_CSS + _ev_html(ev[:n_vis]), unsafe_allow_html=True)
+    if len(ev) > n_vis:
+        with st.expander(f"Ver mais {min(len(ev), n_max) - n_vis} novidade{'s' if min(len(ev), n_max) - n_vis > 1 else ''}"):
+            st.markdown(PM_CSS + _ev_html(ev[n_vis:n_max]), unsafe_allow_html=True)
     if not ev:
         st.caption(f"Nada que peça atenção nos últimos {dias} dias.")
     elif len(ev) > n_max:
@@ -2682,14 +2734,15 @@ def acoes_em_promocao():
             st.caption("**Quanto mais para cima e para a direita, melhor:** mais dividendos e mais espaço até o preço "
                        "máximo de compra. O tamanho da bolinha é a nota; a cor, qual livro aprova.")
         else:
+            st.markdown(CX_CSS, unsafe_allow_html=True)
             st.markdown(SM_CSS + "".join(_cartao_promo(i + 1, r, novas_, desde_, cart_q.get(r["Ticker"]), ofi)
                                          for i, (_, r) in enumerate(ind.iterrows())), unsafe_allow_html=True)
-            st.caption("**Régua:** o ponto azul é o preço de hoje; a faixa verde vai até o preço máximo de compra "
-                       "(**comprar até**); o traço cinza é a máxima de 52 semanas. **Folga** é quanto o preço ainda "
-                       "pode subir até o limite. **Nota** é o raio-X de 0 a 100 da análise individual. 🕒 desde "
-                       "quando a ação está na lista (pelos alertas diários). **Dados oficiais:** último balanço trimestral e "
-                "documentos entregues à CVM nos últimos 30 dias (o mais importante primeiro; toque para abrir o "
-                "documento) e proventos anunciados na B3.")
+            st.caption("**Pode subir:** quanto o preço ainda pode subir até o limite dos livros. **Dividendos:** "
+                       "média dos últimos 3 anos sobre o preço de hoje. **Nota:** o raio-X de 0 a 100 da análise "
+                       "individual. **Etiquetas:** último balanço na CVM (lucro contra o mesmo trimestre do ano "
+                       "anterior), comunicados à CVM nos últimos 30 dias que pedem leitura, próxima data com "
+                       "anunciada na B3 e o motivo da queda. Toque em “Critérios, dados oficiais e pontos de "
+                       "atenção” para ver os detalhes de cada ação.")
 
     # ---- Novidades oficiais ----
     if ofi:
@@ -3059,7 +3112,7 @@ align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;line-
 .cxr .cx-z{position:absolute;top:0;height:8px;border-radius:4px 0 0 4px;background:rgba(31,138,76,.55)}
 .cxr .cx-m{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;transform:translateX(-50%)}
 .cxr .cx-l{position:absolute;transform:translateX(-50%);font-size:.68rem;white-space:nowrap;line-height:1.1;text-align:center}
-.cxr .cx-up{bottom:13px}.cxr .cx-dn{top:13px}.cxr .cx-dn2{top:40px}
+.cxr .cx-up{bottom:13px}.cxr .cx-dn{top:13px}.cxr .cx-dn2{top:40px}.cxr .cx-up2{bottom:40px}
 .cxr .cx-c{position:absolute;top:0;height:8px;border-radius:0 4px 4px 0;background:rgba(194,59,59,.6)}
 .cxr .cx-m.cx-hj{width:6px;height:20px;top:-6px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .cpg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:10px 0 2px;padding:9px 11px;
@@ -3109,6 +3162,44 @@ def _regua_carteira(r) -> str:
         x = pos(v)
         h += (f'<div class="cx-m{" cx-hj" if nome_ == "hoje" else ""}" style="left:{x:.1f}%;background:{cor_}"></div>'
               f'<div class="cx-l {lados[nome_]}" style="left:{min(max(x, 10), 90):.1f}%;color:{cor_}">{nome_}<br><b>'
+              f'R$&nbsp;{_br(v)}</b></div>')
+    return h + '</div>'
+
+
+def _regua_precos(pontos, lim=None) -> str:
+    """Régua "Preço de 1 ação": faixa verde até o limite de compra dos livros, vermelha acima dele, e marcas
+    (nome, valor, cor). Os rótulos se distribuem em cima e embaixo sem se sobrepor."""
+    pontos = [(n_, float(v), c_) for n_, v, c_ in pontos if pd.notna(v) and v > 0]
+    tem_lim = lim is not None and pd.notna(lim) and lim > 0
+    vs = [v for _, v, _ in pontos] + ([lim] if tem_lim else [])
+    if not vs:
+        return ""
+    lo, hi = min(vs) * 0.9, max(vs) * 1.1
+    if tem_lim:
+        hi = max(hi, lim + (lim - lo) / 3)
+    pos = lambda v: (v - lo) / (hi - lo) * 100 if hi > lo else 50
+    filas = {"cx-up": [], "cx-dn": [], "cx-up2": [], "cx-dn2": []}
+    lado = {}
+    for nome_, v, _ in pontos:                       # na ordem dada: os primeiros ficam mais perto da barra
+        x = pos(v)
+        for f_ in filas:
+            if all(abs(x - x2) >= 24 for x2 in filas[f_]):
+                filas[f_].append(x); lado[nome_] = f_; break
+        else:
+            lado[nome_] = "cx-dn2"
+    estilo = (f'margin-top:{66 if filas["cx-up2"] else 40 if filas["cx-up"] else 16}px;'
+              f'margin-bottom:{68 if filas["cx-dn2"] else 40 if filas["cx-dn"] else 16}px')
+    h = ('<div class="cxt"><b>Preço de 1 ação</b><span>'
+         + ('<i style="background:rgba(31,138,76,.55)"></i>promoção<i style="background:rgba(194,59,59,.6)"></i>caro'
+            if tem_lim else '') + '</span></div>')
+    h += f'<div class="cxr" style="{estilo}">'
+    if tem_lim:
+        h += (f'<div class="cx-z" style="left:0;width:{pos(lim):.1f}%"></div>'
+              f'<div class="cx-c" style="left:{pos(lim):.1f}%;right:0"></div>')
+    for nome_, v, cor_ in pontos:
+        x = pos(v)
+        h += (f'<div class="cx-m{" cx-hj" if nome_ == "hoje" else ""}" style="left:{x:.1f}%;background:{cor_}"></div>'
+              f'<div class="cx-l {lado[nome_]}" style="left:{min(max(x, 10), 90):.1f}%;color:{cor_}">{nome_}<br><b>'
               f'R$&nbsp;{_br(v)}</b></div>')
     return h + '</div>'
 
