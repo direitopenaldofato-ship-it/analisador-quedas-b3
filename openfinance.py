@@ -24,6 +24,20 @@ NOMES_TIPO = {"REAL_ESTATE_FUND": "fundos imobiliários", "ETF": "ETFs", "FIXED_
               "OPTION": "opções", "TREASURY": "Tesouro Direto"}
 
 
+SINGULAR = {"fundos imobiliários": "fundo imobiliário", "ETFs": "ETF", "fundos": "fundo", "opções": "opção",
+            "derivativos": "derivativo"}
+
+
+def qtd(n: float, um: str = "ação", varios: str = "ações") -> str:
+    """'1 ação', '7 ações'."""
+    return f"{ct._br(n, 0)} {um if round(n, 4) == 1 else varios}"
+
+
+def tipos_texto(c: dict) -> str:
+    """{'fundos imobiliários': 1, 'Tesouro Direto': 3} -> '3 Tesouro Direto, 1 fundo imobiliário'."""
+    return ", ".join(f"{n} {SINGULAR.get(k, k) if n == 1 else k}" for k, n in sorted(c.items(), key=lambda x: -x[1]))
+
+
 class ErroOF(Exception):
     """Erro da Pluggy com uma frase que pode ir para a tela."""
 
@@ -198,8 +212,12 @@ def ignorados(invs: list[dict]) -> Counter:
     for i in invs:
         if eh_acao(i) or (i.get("status") or "").upper() == "TOTAL_WITHDRAWAL":
             continue
-        c[NOMES_TIPO.get(i.get("subtype") or "", NOMES_TIPO.get(i.get("type") or "", "outros"))] += 1
+        c[tipo_de(i)] += 1
     return c
+
+
+def tipo_de(inv: dict) -> str:
+    return NOMES_TIPO.get(inv.get("subtype") or "", NOMES_TIPO.get(inv.get("type") or "", "outros"))
 
 
 def _q(v: float) -> float:
@@ -216,6 +234,9 @@ def reconciliar(cart: list[dict], of_pos: dict[str, dict]) -> tuple[list[dict], 
     """
     novo, mud = [], []
     vistos = set()
+    def un(tk, n):
+        return qtd(n, "cota", "cotas") if of_pos.get(tk, {}).get("cotas") else qtd(n)
+
     for c in cart:
         t = c["t"]
         p = of_pos.get(t)
@@ -225,7 +246,7 @@ def reconciliar(cart: list[dict], of_pos: dict[str, dict]) -> tuple[list[dict], 
         vistos.add(t)
         q_of, q_ap = _q(p["q"]), _q(c["q"])
         if q_of <= 0:
-            mud.append(f"{t}: vendeu tudo ({ct._br(q_ap, 0)} ações), saiu da carteira")
+            mud.append(f"{t}: vendeu tudo ({un(t, q_ap)}), saiu da carteira")
             continue
         if q_of == q_ap:
             novo.append(c)
@@ -238,15 +259,15 @@ def reconciliar(cart: list[dict], of_pos: dict[str, dict]) -> tuple[list[dict], 
             pm = (q_ap * c["pm"] + extra * px) / q_of
             d = ct.data_media(c.get("d"), q_ap * c["pm"], d_, extra * px) if c.get("d") else c.get("d")
             novo.append({**c, "q": q_of, "pm": round(pm, 4), **({"d": d} if d else {})})
-            mud.append(f"{t}: comprou {ct._br(extra, 0)} ações (agora {ct._br(q_of, 0)})")
+            mud.append(f"{t}: comprou {un(t, extra)} (agora {ct._br(q_of, 0)})")
         else:
             novo.append({**c, "q": q_of})
-            mud.append(f"{t}: vendeu {ct._br(q_ap - q_of, 0)} ações (agora {ct._br(q_of, 0)})")
+            mud.append(f"{t}: vendeu {un(t, q_ap - q_of)} (agora {ct._br(q_of, 0)})")
     for t, p in of_pos.items():
         if t in vistos or _q(p["q"]) <= 0 or not p.get("pm"):
             continue
         novo.append({"t": t, "q": _q(p["q"]), "pm": round(p["pm"], 4), **({"d": p["d"]} if p.get("d") else {})})
-        mud.append(f"{t}: entrou {ct._br(p['q'], 0)} ações"
+        mud.append(f"{t}: entrou {qtd(p['q'])}"
                    + ("" if p.get("fonte") == "operações" else
                       f" (preço médio pelo {p.get('fonte')}: confira)"))
     return novo, mud
@@ -262,7 +283,7 @@ def buscar(client_id: str, client_secret: str, item_ids: list[str], api: str = A
     import requests
     s = requests.Session()
     key = chave(client_id, client_secret, api, s)
-    conexoes, todas, fora = [], [], Counter()
+    conexoes, todas, outros, fora = [], [], [], Counter()
     for iid in item_ids:
         it = item(key, iid, api, s)
         invs = investimentos(key, iid, api, s)
@@ -274,9 +295,13 @@ def buscar(client_id: str, client_secret: str, item_ids: list[str], api: str = A
                 tr = inv.get("transactions") or []
             todas.append(posicao(inv, tr))
         fora += ignorados(invs)
+        for inv in invs:                    # FIIs, ETFs e BDRs com código: atualizados só se já estão na carteira
+            if not eh_acao(inv) and ticker_de(inv) and inv.get("type") in ("EQUITY", "ETF"):
+                outros.append({**posicao(inv, []), "cotas": True, "tipo": tipo_de(inv)})
         conexoes.append({"id": iid, "nome": ((it.get("connector") or {}).get("name") or "Conexão"),
                          "status": it.get("status"), "execucao": it.get("executionStatus"),
                          "atualizado": it.get("lastUpdatedAt") or it.get("updatedAt"),
                          "consentimento_ate": it.get("consentExpiresAt"),
-                         "erro": ((it.get("error") or {}).get("code")), "n_acoes": len(acoes)})
-    return {"pos": juntar_posicoes(todas), "fora": dict(fora), "conexoes": conexoes}
+                         "erro": ((it.get("error") or {}).get("code")), "n_acoes": sum(1 for i in acoes if (_num(i.get("quantity")) or 0) > 0)})
+    return {"pos": juntar_posicoes(todas), "outros": juntar_posicoes(outros), "fora": dict(fora),
+            "conexoes": conexoes}

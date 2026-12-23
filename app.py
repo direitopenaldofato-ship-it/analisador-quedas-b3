@@ -5040,6 +5040,16 @@ elif st.session_state.get("dlg_tk") in dados:
 OF_COOKIE = "qb3_of"
 
 
+def _tz_aparelho():
+    """Fuso do aparelho (o navegador informa); Brasília se não vier."""
+    try:
+        tz = st.context.timezone
+        pd.Timestamp.now(tz=tz)
+        return tz or "America/Sao_Paulo"
+    except Exception:
+        return "America/Sao_Paulo"
+
+
 def _of_cfg():
     """Credenciais do Meu Pluggy nos Secrets do Streamlit (ou None). Nunca saem do servidor."""
     try:
@@ -5100,17 +5110,26 @@ def _of_sincronizar(cfg, forcar=False):
     st.session_state["of_feito"] = True
     with st.spinner("Atualizando a carteira pelo Open Finance…"):
         d = _of_dados(cfg["client_id"], cfg["item_ids"], cfg["api"], st.session_state.get("of_rodada", 0))
-    agora = pd.Timestamp.now(tz="America/Sao_Paulo")
+    agora = pd.Timestamp.now(tz=_tz_aparelho())
     if d.get("erro"):
         st.session_state["of_info"] = {"hora": agora, "erro": d["erro"]}
         return
-    novo, mud = ofn.reconciliar(st.session_state.get("cart", []), d["pos"])
+    cart_ = st.session_state.get("cart", [])
+    tem = {c["t"] for c in cart_}
+    extra = {t: p for t, p in (d.get("outros") or {}).items() if t in tem}   # FII/ETF que você já acompanha
+    novo, mud = ofn.reconciliar(cart_, {**d["pos"], **extra})
     if mud:
         _salvar_carteira(novo)
         st.toast("🔗 Carteira atualizada pelo Open Finance: " + "; ".join(mud[:3])
                  + (f" e mais {len(mud) - 3}" if len(mud) > 3 else ""))
-    st.session_state["of_info"] = {"hora": agora, "mud": mud, "fora": d["fora"], "conexoes": d["conexoes"],
-                                   "so_app": sorted({c["t"] for c in novo} - set(d["pos"]))}
+    fora = dict(d["fora"])
+    for p_ in extra.values():                        # o que foi atualizado não conta como "ficou de fora"
+        if fora.get(p_.get("tipo"), 0) > 0:
+            fora[p_["tipo"]] -= 1
+    fora = {k: n for k, n in fora.items() if n > 0}
+    st.session_state["of_info"] = {"hora": agora, "mud": mud, "fora": fora, "conexoes": d["conexoes"],
+                                   "so_app": sorted({c["t"] for c in novo} - set(d["pos"]) - set(extra)),
+                                   "extra": sorted(extra)}
 
 
 def _of_painel():
@@ -5181,9 +5200,9 @@ def _of_painel():
             for c in info.get("conexoes") or []:
                 st_ = (c.get("status") or "").upper()
                 ok_ = st_ in ("UPDATED", "UPDATING", "")
-                quando = pd.Timestamp(c["atualizado"]).tz_convert("America/Sao_Paulo") if c.get("atualizado") else None
+                quando = pd.Timestamp(c["atualizado"]).tz_convert(_tz_aparelho()) if c.get("atualizado") else None
                 ate = str(c.get("consentimento_ate") or "")[:10]
-                st.markdown(f"{'🟢' if ok_ else '🟠'} **{c['nome']}**: {c['n_acoes']} ações"
+                st.markdown(f"{'🟢' if ok_ else '🟠'} **{c['nome']}**: {ofn.qtd(c['n_acoes'])} na carteira"
                             + (f" · dados da corretora de {quando:%d/%m %H:%M}" if quando is not None else "")
                             + (f" · autorização até {ate[8:10]}/{ate[5:7]}/{ate[:4]}" if ate else ""))
                 if not ok_:
@@ -5193,9 +5212,11 @@ def _of_painel():
                                or st_ == "LOGIN_ERROR" else
                                f"A conexão está com status {st_}: a Pluggy tenta de novo sozinha.")
             fora = info.get("fora") or {}
+            if info.get("extra"):
+                st.caption("Também atualizados, porque você já os acompanha no app: " + ", ".join(info["extra"]) + ".")
             if fora:
-                st.caption("Ficaram de fora (o app analisa só ações): "
-                           + ", ".join(f"{n} {k}" for k, n in sorted(fora.items(), key=lambda x: -x[1])) + ".")
+                st.caption("Não entram na carteira (o app analisa ações; fundos imobiliários e ETFs só são "
+                           "atualizados se você já os cadastrou): " + ofn.tipos_texto(fora) + ".")
             if info.get("so_app"):
                 st.caption("Só no app (não vieram da corretora conectada; ficam como estão): "
                            + ", ".join(info["so_app"]) + ".")
