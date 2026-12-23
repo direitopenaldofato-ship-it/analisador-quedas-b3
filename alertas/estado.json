@@ -1,86 +1,86 @@
 {
- "atualizado": "2026-12-22T22:27-03:00",
+ "atualizado": "2026-12-23T18:19-03:00",
  "universo": "BESST",
  "lista": {
   "ABCB4": {
    "ticker": "ABCB4",
    "selo": "Graham + Bazin",
-   "preco": 23.06,
-   "da_max_52s": -22.7,
-   "margem_graham": 127.7,
+   "preco": 23.72,
+   "da_max_52s": -20.5,
+   "margem_graham": 121.4,
    "preco_teto_bazin": 33.89,
-   "margem_bazin": 46.9,
-   "dy_3a": 8.8
+   "margem_bazin": 42.9,
+   "dy_3a": 8.6
   },
   "CMIG4": {
    "ticker": "CMIG4",
    "selo": "Graham + Bazin",
-   "preco": 11.04,
-   "da_max_52s": -20.1,
-   "margem_graham": 79.2,
+   "preco": 10.88,
+   "da_max_52s": -21.2,
+   "margem_graham": 81.8,
    "preco_teto_bazin": 22.07,
-   "margem_bazin": 99.9,
-   "dy_3a": 12.0
+   "margem_bazin": 102.8,
+   "dy_3a": 12.2
   },
   "BBAS3": {
    "ticker": "BBAS3",
    "selo": "Graham",
-   "preco": 14.5,
-   "da_max_52s": -47.4,
-   "margem_graham": 156.7,
+   "preco": 14.47,
+   "da_max_52s": -47.5,
+   "margem_graham": 157.2,
    "preco_teto_bazin": 29.25,
-   "margem_bazin": 101.7,
+   "margem_bazin": 102.1,
    "dy_3a": 12.1
   },
   "BBDC3": {
    "ticker": "BBDC3",
    "selo": "Graham",
-   "preco": 12.94,
-   "da_max_52s": -35.3,
-   "margem_graham": 141.9,
+   "preco": 13.04,
+   "da_max_52s": -34.8,
+   "margem_graham": 139.0,
    "preco_teto_bazin": 21.42,
-   "margem_bazin": 65.5,
+   "margem_bazin": 64.2,
    "dy_3a": 9.9
   },
   "BBDC4": {
    "ticker": "BBDC4",
    "selo": "Graham",
-   "preco": 14.06,
-   "da_max_52s": -38.3,
-   "margem_graham": 122.6,
+   "preco": 14.19,
+   "da_max_52s": -37.8,
+   "margem_graham": 119.7,
    "preco_teto_bazin": 23.56,
-   "margem_bazin": 67.6,
-   "dy_3a": 10.1
+   "margem_bazin": 66.0,
+   "dy_3a": 10.0
   },
   "ITSA4": {
    "ticker": "ITSA4",
    "selo": "Graham",
-   "preco": 12.7,
-   "da_max_52s": -23.2,
-   "margem_graham": 43.6,
+   "preco": 12.79,
+   "da_max_52s": -22.7,
+   "margem_graham": 42.6,
    "preco_teto_bazin": 15.92,
-   "margem_bazin": 25.4,
+   "margem_bazin": 24.5,
    "dy_3a": 7.5
   },
   "EGIE3": {
    "ticker": "EGIE3",
    "selo": "Graham",
-   "preco": 25.99,
-   "da_max_52s": -32.3,
-   "margem_graham": 27.8,
+   "preco": 26.13,
+   "da_max_52s": -32.0,
+   "margem_graham": 26.6,
    "preco_teto_bazin": 29.33,
-   "margem_bazin": 12.9,
-   "dy_3a": 6.8
+   "margem_bazin": 12.3,
+   "dy_3a": 6.7
   },
   "ITUB4": {
    "ticker": "ITUB4",
    "selo": "Graham",
-   "preco": 38.86,
-   "da_max_52s": -23.0,
-   "margem_graham": 14.5,
+   "preco": 39.24,
+   "da_max_52s": -22.3,
+   "margem_graham": 13.0,
    "preco_teto_bazin": 42.81,
-   "margem_bazin": 10.2,
-   "dy_3a": 6.6
+   "margem_bazin": 9.1,
+   "dy_3a": 6.5
   }
  }
 }
