@@ -4617,6 +4617,15 @@ PF_CSS = """<style>
 .pfx .pp .tg{display:inline-block;font-size:.68rem;font-weight:700;border-radius:8px;padding:0 6px;margin-right:6px;
 background:rgba(128,128,128,.15);vertical-align:middle}
 .pfx .pp .ps{float:right;font-size:.7rem;letter-spacing:1px;margin-left:6px}
+.pfx .pp .ac{font-size:.8rem;margin-top:4px;padding:4px 8px;border-radius:8px;background:rgba(208,122,0,.08)}
+.pfx .pp .fo{font-size:.68rem;opacity:.55;margin-top:3px}
+.pfx .tm{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0 2px}
+.pfx .tm div{border:1px solid rgba(128,128,128,.2);border-radius:10px;padding:6px 8px;font-size:.78rem;line-height:1.3}
+.pfx .tm div b{display:block;font-size:.84rem;margin-bottom:2px}
+.pfx .tm div .n{float:right;font-size:.74rem;font-weight:700}
+.pfx .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pfx .lv div{border-radius:10px;padding:7px 9px;font-size:.8rem;line-height:1.35;background:rgba(128,128,128,.07)}
+.pfx .lv div b{display:block;margin-bottom:2px}
 </style>"""
 _PF_ICONE = {"Lucro": "💼", "Solidez": "🏦", "Dividendos": "💵", "Preço": "🏷️", "Mercado": "🎭", "Notícias": "📰"}
 
@@ -4628,7 +4637,9 @@ def _pf_item(p, cor):
     return (f'<div class="pp" style="border-color:{cor}"><span class="ps" style="color:{cor}" '
             f'title="peso para os livros">{peso}</span><div class="tt"><span class="tg">{_PF_ICONE.get(p["tema"], "")} '
             f'{p["tema"]}</span>{esc(p["titulo"])}</div><div class="wh">'
-            f'{esc(_re.sub(r"(\d)\.(\d)", r"\1,\2", p["porque"]))}</div></div>')
+            f'{esc(_re.sub(r"(\d)\.(\d)", r"\1,\2", p["porque"]))}</div>'
+            + (f'<div class="ac">👀 <b>Acompanhe:</b> {esc(p["acomp"])}</div>' if p.get("acomp") else "")
+            + (f'<div class="fo">Fonte: {esc(p["fonte"])}</div>' if p.get("fonte") else "") + '</div>')
 
 
 def pontos_fortes_atencao(tk):
@@ -4639,9 +4650,14 @@ def pontos_fortes_atencao(tk):
     par_ = tab[GRUPO == GRUPO.get(idx_)] if GRUPO.get(idx_) is not None else tab.iloc[0:0]
     plp = par_["P/L"][par_["P/L"] > 0] if "P/L" in par_ else pd.Series(dtype=float)
     setor_ = {"P/L": float(plp.median()) if len(plp) else np.nan, "n": len(plp)}
+    try:
+        prox_ = of.proventos_b3(do.proventos(tk), float(l_["Preço (R$)"]), pd.Timestamp.today().date()).get("proxima")
+    except Exception:
+        prox_ = None
+    bons_ = [d_ for d_ in (e_ or {}).get("todos_docs", []) if d_.get("tom") == "bom" and d_.get("tema") != "Dividendos e JCP"]
     pf = pc.pontos(l_, aval[tk], avb[tk], fund.get(tk, {}), qd.lucro_recente(fund.get(tk, {})), setor_,
                    (e_ or {}).get("negativos", []), (e_ or {}).get("partes", {}).get("Própria empresa", np.nan),
-                   taxa_rf, dy_min)
+                   taxa_rf, dy_min, {"prox": prox_, "bons": bons_})
     nf, na = len(pf["fortes"]), len(pf["atencao"])
     tot = (pf["peso_f"] + pf["peso_a"]) or 1
     c = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b"}[pf["saldo"][0]]
@@ -4659,14 +4675,37 @@ def pontos_fortes_atencao(tk):
     if mi:
         h += '<div class="mi">' + "".join(f'<b>{a}</b><span>{esc(b)}</span>' for a, b in mi) + '</div>'
     h += '</div>'
+    # placar por tema
+    if pf.get("temas"):
+        cor_t = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b"}
+        rot_t = {"bom": "a favor", "atencao": "dividido", "ruim": "contra"}
+        h += ('<div class="hd" style="margin-top:4px">🗂️ Por tema</div><div class="tm">'
+              + "".join(f'<div style="border-left:4px solid {cor_t[t_["tom"]]}"><span class="n" style="color:{cor_t[t_["tom"]]}">'
+                        f'{rot_t[t_["tom"]]}</span><b>{_PF_ICONE.get(t_["tema"], "")} {t_["tema"]}</b>'
+                        f'<span style="color:#1f8a4c">✅ {t_["fortes"]}</span> · <span style="color:#d07a00">⚠️ {t_["atencao"]}</span>'
+                        f'<span style="display:block;opacity:.75;margin-top:3px">{esc(t_["resumo"])}</span></div>' for t_ in pf["temas"])
+              + '</div>')
+    # o que cada livro olharia primeiro
+    def _livro(pal):
+        f_ = [p for p in pf["fortes"] if any(k in p["porque"] + p["titulo"] for k in pal)]
+        a_ = [p for p in pf["atencao"] if any(k in p["porque"] + p["titulo"] for k in pal)]
+        return len(f_), len(a_), (a_[0]["titulo"] if a_ else f_[0]["titulo"] if f_ else "")
+    gf, ga, gt = _livro(("Graham",))
+    bf, ba, bt = _livro(("Bazin", "ividend"))
+    h += ('<div class="lv">'
+          f'<div><b>📘 Graham</b><span style="color:#1f8a4c">✅ {gf}</span> · <span style="color:#d07a00">⚠️ {ga}</span>'
+          f'<br>{"Olharia primeiro: " + esc(gt) if gt else "Nada específico."}</div>'
+          f'<div><b>📗 Bazin</b><span style="color:#1f8a4c">✅ {bf}</span> · <span style="color:#d07a00">⚠️ {ba}</span>'
+          f'<br>{"Olharia primeiro: " + esc(bt) if bt else "Nada específico."}</div></div>')
     if pf["fortes"]:
         h += '<div class="hd">✅ Pontos fortes</div>' + "".join(_pf_item(p, "#1f8a4c") for p in pf["fortes"])
     if pf["atencao"]:
         h += '<div class="hd">⚠️ Pontos de atenção</div>' + "".join(_pf_item(p, "#d07a00") for p in pf["atencao"])
     h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
-    st.caption("●●● = pesa muito para Graham ou Bazin · ●○○ = pesa pouco. O saldo soma os pesos. Comparação com o setor "
-               "pela mediana das ações do mesmo grupo no app.")
+    st.caption("●●● = pesa muito para Graham ou Bazin · ●○○ = pesa pouco. O saldo soma os pesos. 👀 Acompanhe = o que "
+               "precisa mudar para o ponto de atenção sair da lista. Comparação com o setor pela mediana das ações do "
+               "mesmo grupo no app.")
 
 
 RV_CSS = """<style>

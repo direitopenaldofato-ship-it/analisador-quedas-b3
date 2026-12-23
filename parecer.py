@@ -332,14 +332,22 @@ def livros(l: pd.Series, av: dict, bv: dict, taxa_rf: float, dy_min: float) -> d
                       "criterios": criterios_b, "venda": venda, "renda": renda, "licao": lic_b}}
 
 
+FONTE_TEMA = {"Lucro": "CVM", "Solidez": "CVM", "Dividendos": "B3 e CVM", "Preço": "cotação e CVM",
+              "Mercado": "cotação", "Notícias": "CVM"}
+ORDEM_TEMAS = ["Lucro", "Solidez", "Dividendos", "Preço", "Mercado", "Notícias"]
+
+
 def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, negativos: list,
-           propria: float, taxa_rf: float, dy_min: float) -> dict:
-    """Pontos fortes e de atenção por tema, com o porquê de cada um e um peso (3 = o que mais pesa para os livros)."""
+           propria: float, taxa_rf: float, dy_min: float, extra: dict | None = None) -> dict:
+    """Pontos fortes e de atenção por tema, com o porquê de cada um, um peso (3 = o que mais pesa para os livros),
+    a fonte do dado e, nos pontos de atenção, o que acompanhar para o ponto sair da lista."""
     preco = float(l["Preço (R$)"])
+    extra = extra or {}
     P = []                                  # (forte?, tema, título, porquê, peso)
 
-    def add(forte, tema, tit, porque, peso):
-        P.append({"forte": forte, "tema": tema, "titulo": tit, "porque": porque, "peso": peso})
+    def add(forte, tema, tit, porque, peso, acomp=None, fonte=None):
+        P.append({"forte": forte, "tema": tema, "titulo": tit, "porque": porque, "peso": peso,
+                  "acomp": acomp, "fonte": fonte or FONTE_TEMA.get(tema, "")})
 
     d = {n.split(". ", 1)[-1]: (v, t) for n, v, t in av["_defensivo"]}
     b = {n[:4]: (v, t) for n, v, t in bv["_bazin"]}
@@ -357,13 +365,24 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
         q, q0 = lr["3m"], lr["3m_ant"]
         if q <= 0:
             add(False, "Lucro", f"Prejuízo no {lr['nome']}",
-                "Sem lucro, o número de Graham e os dividendos futuros ficam em risco.", 3)
+                "Sem lucro, o número de Graham e os dividendos futuros ficam em risco.", 3,
+                "o próximo balanço: se voltar o lucro, este ponto sai da lista.")
         elif q0 > 0 and q < q0 * 0.8:
             add(False, "Lucro", f"Lucro do {lr['nome']} caiu {_p((1 - q / q0) * 100, 0)} contra o {lr['nome_ant']}",
-                "Se a queda continuar, o valor calculado pelos livros e os dividendos cairão junto com o preço.", 3)
+                "Se a queda continuar, o valor calculado pelos livros e os dividendos cairão junto com o preço.", 3,
+                "o próximo balanço: veja se a queda foi um trimestre ruim ou o começo de uma tendência.")
         elif q0 > 0 and q > q0 * 1.1:
             add(True, "Lucro", f"Lucro do {lr['nome']} cresceu {_p((q / q0 - 1) * 100, 0)} contra o {lr['nome_ant']}",
                 "O balanço mais recente reforça o valor da empresa: a base dos dividendos está crescendo.", 2)
+    if lr.get("ttm") is not None and lr.get("ttm_ant") and lr["ttm_ant"] > 0 and lr["ttm"] > 0:
+        vt = (lr["ttm"] / lr["ttm_ant"] - 1) * 100
+        if vt >= 10:
+            add(True, "Lucro", f"Lucro dos últimos 12 meses subiu {_p(vt, 0)}",
+                "Somando os 4 últimos trimestres, a empresa ganha mais que um ano antes: o valor acompanha.", 2)
+        elif vt <= -20:
+            add(False, "Lucro", f"Lucro dos últimos 12 meses caiu {_p(abs(vt), 0)}",
+                "Não é só um trimestre: o ano inteiro foi pior, e o número de Graham cai junto.", 2,
+                "os próximos 2 balanços: Graham quer ver o lucro se estabilizar antes de confiar no valor.")
     v, t = d.get("Crescimento dos lucros", (None, ""))
     pct_c = t.split()[0] if t and t[0] in "+-" else ""
     if v is True:
@@ -381,7 +400,8 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
                     "Cada real dos acionistas gera bastante lucro, o que sustenta dividendos e crescimento.", 1)
             elif roe < 8:
                 add(False, "Lucro", f"Rentabilidade baixa: lucra só {_p(roe, 0)} do patrimônio por ano",
-                    f"Menos do que a renda fixa ({_p(taxa_rf, 0)}): o patrimônio rende pouco nas mãos da empresa.", 1)
+                    f"Menos do que a renda fixa ({_p(taxa_rf, 0)}): o patrimônio rende pouco nas mãos da empresa.", 1,
+                    "o ROE nos próximos balanços: melhora quando o lucro cresce mais que o patrimônio.")
 
     # ---- Solidez ----
     v, t = d.get("Tamanho adequado", (None, ""))
@@ -394,7 +414,7 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
     if v is False or ve is False:
         add(False, "Solidez", "Dívida alta para o patrimônio" if ve is False else "Folga financeira apertada",
             f"{_maiusc(te if ve is False else t)}. Graham e Bazin evitam empresas endividadas: em crise, a dívida "
-            "vem antes do dividendo.", 2)
+            "vem antes do dividendo.", 2, "a dívida nos próximos balanços da CVM: precisa cair ou o lucro crescer.")
     elif v is True:
         add(True, "Solidez", "Finanças sólidas", f"{_maiusc(t)}.", 2)
 
@@ -416,11 +436,39 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
             f"É o coração do método de Bazin: {t3.replace('.', ',')}.", 3)
     elif v3 is False:
         add(False, "Dividendos", f"Não rendeu {dy_min:g}% em todos os 3 últimos anos",
-            f"Bazin exige os três: {t3.replace('.', ',')}.", 2)
+            f"Bazin exige os três: {t3.replace('.', ',')}.", 2,
+            f"os proventos do ano: ao preço de hoje, {dy_min:g}% são {_r(preco * dy_min / 100)} por ação no ano.")
     divs = bv.get("_divs") or []
+    anos_d = bv.get("_anos") or []
     if len(divs) >= 2 and divs[-2] > 0 and divs[-1] < divs[-2] * 0.8:
-        add(False, "Dividendos", f"Dividendo por ação caiu {_p((1 - divs[-1] / divs[-2]) * 100, 0)} em {bv['_anos'][-1]}",
-            "Se a queda se repetir no próximo ano, Bazin venderia.", 2)
+        add(False, "Dividendos", f"Dividendo por ação caiu {_p((1 - divs[-1] / divs[-2]) * 100, 0)} em {anos_d[-1]}",
+            "Se a queda se repetir no próximo ano, Bazin venderia.", 2,
+            "os anúncios de proventos na B3: dois anos seguidos de queda é o sinal de venda de Bazin.")
+    if len(divs) >= 5 and divs[-5] > 0 and divs[-1] > 0:
+        gd = (divs[-1] / divs[-5] - 1) * 100
+        if gd >= 30:
+            add(True, "Dividendos", f"Dividendo por ação cresceu {_p(gd, 0)} em 4 anos ({anos_d[-5]} a {anos_d[-1]})",
+                "Bazin gosta de empresas cujo dividendo cresce: a renda de quem tem a ação sobe sem novo aporte.", 1)
+        elif gd <= -30 and not (divs[-2] > 0 and divs[-1] < divs[-2] * 0.8):
+            add(False, "Dividendos", f"Dividendo por ação caiu {_p(abs(gd), 0)} em 4 anos ({anos_d[-5]} a {anos_d[-1]})",
+                "A renda vem encolhendo ano a ano: olhe se o lucro acompanha ou se a empresa mudou a política.", 1)
+    lpa = l.get("LPA (R$)")
+    dy12_ = bv.get("DY 12m %")
+    if _ok(lpa) and lpa > 0 and _ok(dy12_) and dy12_ > 0:
+        payout = dy12_ / 100 * preco / lpa * 100
+        if payout > 100:
+            add(False, "Dividendos", f"Pagou mais do que lucrou nos últimos 12 meses (payout de {_p(payout, 0)})",
+                "Dividendo acima do lucro sai do caixa ou de dívida e não se sustenta por muito tempo.", 2,
+                "o próximo anúncio de proventos: o mais provável é o dividendo voltar para perto do lucro.")
+        elif 25 <= payout <= 90:
+            add(True, "Dividendos", f"O dividendo cabe no lucro (payout de {_p(payout, 0)})",
+                "A empresa paga uma parte do que ganha e guarda o resto: o dividendo tem base para continuar.", 1)
+    prox = extra.get("prox")
+    if prox and prox.get("valor"):
+        add(True, "Dividendos", f"Provento anunciado: data com em {prox['data_com'][8:10]}/{prox['data_com'][5:7]}",
+            f"{prox.get('tipo', 'Provento')} de {_r(prox['valor'])} por ação"
+            + (f" ({_p(prox['yield'], 2)} do preço)" if _ok(prox.get("yield")) else "")
+            + ". Quem tiver a ação até essa data recebe.", 1, fonte="B3")
     dy12 = bv.get("DY 12m %")
     if _ok(dy12) and dy12 < dy_min and v3 is not False:
         add(False, "Dividendos", f"Rendeu só {_p(dy12)} nos últimos 12 meses",
@@ -433,11 +481,13 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
             "Há margem de segurança: o desconto protege contra erros de cálculo e contra o azar.", 3)
     elif _ok(ng):
         add(False, "Preço", f"Preço {_distancia(preco, ng)} do número de Graham ({_r(ng)})",
-            "Sem margem de segurança: mesmo uma boa empresa pode ser um mau investimento a este preço.", 2)
+            "Sem margem de segurança: mesmo uma boa empresa pode ser um mau investimento a este preço.", 2,
+            f"o preço: a margem de segurança de Graham aparece abaixo de {_r(ng)}.")
     teto = bv.get("Preço teto Bazin (R$)")
     if _ok(teto) and preco > teto:
         add(False, "Preço", f"Acima do preço teto de Bazin ({_r(teto)})",
-            f"Comprando hoje, o dividendo médio renderia menos de {dy_min:g}% ao ano.", 1)
+            f"Comprando hoje, o dividendo médio renderia menos de {dy_min:g}% ao ano.", 1,
+            f"o preço: abaixo de {_r(teto)} o dividendo médio volta a render {dy_min:g}%.")
     elif _ok(teto) and bv.get("Bazin aprovada"):
         add(True, "Preço", f"Abaixo do preço teto de Bazin ({_r(teto)})",
             f"Comprando hoje, o dividendo médio rende mais de {dy_min:g}% ao ano.", 2)
@@ -449,11 +499,26 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
                 "Pelo lucro, a ação custa menos que as concorrentes.", 1)
         elif pl_ >= m * 1.25:
             add(False, "Preço", f"P/L de {_p(pl_, 1)[:-1]}, mais caro que o setor ({_p(m, 1)[:-1]})",
-                "Pelo lucro, a ação custa mais que as concorrentes: o mercado já espera muito dela.", 1)
+                "Pelo lucro, a ação custa mais que as concorrentes: o mercado já espera muito dela.", 1,
+                f"o preço: fica em linha com o setor perto de {_r(preco * m / pl_)}.")
+    pvp = l.get("P/VPA")
+    if _ok(pvp) and pvp > 0:
+        if pvp < 1:
+            add(True, "Preço", f"Custa menos que o patrimônio (P/VPA de {_p(pvp, 2)[:-1]})",
+                "Cada R$ 1 de patrimônio da empresa sai por menos de R$ 1 na bolsa. Graham aceita até 1,5.", 1)
+        elif pvp > 3:
+            add(False, "Preço", f"Custa {_p(pvp, 1)[:-1]} vezes o patrimônio (P/VPA)",
+                "Graham pede P/VPA até 1,5 (ou P/L × P/VPA até 22,5): o preço depende de lucros futuros altos.", 1)
+    v6, t6 = d.get("P/L moderado", (None, ""))
+    if v6 is False and t6:
+        add(False, "Preço", "P/L médio de 3 anos acima de 15",
+            f"{_maiusc(t6)}. Graham não paga mais de 15 vezes o lucro médio dos últimos anos.", 1)
     premio, ly = l["Prêmio sobre renda fixa %"], l["Rendimento dos lucros %"]
     if _ok(premio) and premio < 0:
         add(False, "Preço", f"Os lucros rendem {_p(ly)}, menos que a renda fixa ({_p(taxa_rf)})",
-            "Graham: se um bom título paga mais, a ação precisa de um motivo forte para valer o risco.", 2)
+            "Graham: se um bom título paga mais, a ação precisa de um motivo forte para valer o risco.", 2,
+            (f"o preço: os lucros passam a render mais que a renda fixa abaixo de {_r(lpa / (taxa_rf / 100))}."
+             if _ok(lpa) and lpa > 0 else None))
 
     # ---- Mercado e notícias ----
     da_max = l["Da máx. 52s %"]
@@ -463,10 +528,16 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
             "O Sr. Mercado está deprimido com uma empresa que passa nos livros: é a chance que Graham descreve.", 1)
     for doc in negativos[:1]:
         add(False, "Notícias", f"{doc['tema']} ({doc['data'][8:10]}/{doc['data'][5:7]})",
-            f"“{(doc['assunto'] or doc['tipo'])[:90]}”. Leia o documento antes de decidir.", 3)
+            f"“{(doc['assunto'] or doc['tipo'])[:90]}”. Leia o documento antes de decidir.", 3,
+            "o documento na CVM (link no “Por que caiu?”) e os comunicados seguintes da empresa.")
+    for doc in (extra.get("bons") or [])[:1]:
+        nm_ = doc["tema"] if doc["tema"] in ("Rating elevado", "Recompra de ações") else f"{doc['tema']}: desfecho favorável"
+        add(True, "Notícias", f"{nm_} ({doc['data'][8:10]}/{doc['data'][5:7]})",
+            f"“{(doc['assunto'] or doc['tipo'])[:90]}”.", 1)
     if _ok(propria) and propria <= -8:
         add(False, "Mercado", f"Caiu {abs(propria):.0f} pontos a mais que o setor",
-            "A queda é da própria empresa, não do mercado: descubra o motivo antes de ver promoção.", 2)
+            "A queda é da própria empresa, não do mercado: descubra o motivo antes de ver promoção.", 2,
+            "o “Por que caiu?” acima: ele separa o que é do mercado, do setor e da empresa.")
 
     fortes = sorted([p for p in P if p["forte"]], key=lambda p: -p["peso"])
     aten = sorted([p for p in P if not p["forte"]], key=lambda p: -p["peso"])
@@ -479,7 +550,17 @@ def pontos(l: pd.Series, av: dict, bv: dict, fund: dict, lr: dict, setor: dict, 
         saldo = ("ruim", "Os pontos de atenção pesam bem mais")
     else:
         saldo = ("atencao", "Forças e riscos equilibrados")
-    return {"fortes": fortes, "atencao": aten, "peso_f": sf, "peso_a": sa, "saldo": saldo}
+    temas = []
+    for tm in ORDEM_TEMAS:
+        f_ = [p for p in fortes if p["tema"] == tm]
+        a_ = [p for p in aten if p["tema"] == tm]
+        if not f_ and not a_:
+            continue
+        pf_, pa_ = sum(p["peso"] for p in f_), sum(p["peso"] for p in a_)
+        tom = "bom" if pf_ > pa_ * 1.5 else "ruim" if pa_ > pf_ * 1.5 else "atencao"
+        temas.append({"tema": tm, "fortes": len(f_), "atencao": len(a_), "tom": tom,
+                      "resumo": (f_[0] if tom == "bom" or not a_ else a_[0])["titulo"]})
+    return {"fortes": fortes, "atencao": aten, "peso_f": sf, "peso_a": sa, "saldo": saldo, "temas": temas}
 
 
 def _maiusc(t: str) -> str:
