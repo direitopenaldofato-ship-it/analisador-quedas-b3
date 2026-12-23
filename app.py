@@ -5044,8 +5044,10 @@ def _of_cfg():
     """Credenciais do Meu Pluggy nos Secrets do Streamlit (ou None). Nunca saem do servidor."""
     try:
         c = st.secrets.get("pluggy")
-    except Exception:
+    except Exception as e:                       # Secrets com erro de digitação (ex.: aspas curvas do iPhone)
+        st.session_state["of_cfg_erro"] = type(e).__name__
         return None
+    st.session_state.pop("of_cfg_erro", None)
     if not c or not c.get("client_id") or not c.get("client_secret") or not c.get("item_ids"):
         return None
     ids = c["item_ids"]
@@ -5118,6 +5120,11 @@ def _of_painel():
     aberto = bool(info.get("erro") or info.get("mud"))
     with st.expander("🔗 Open Finance: atualização automática", expanded=aberto):
         if not cfg:
+            if st.session_state.get("of_cfg_erro"):
+                st.error("Os **Secrets** do app têm um erro de digitação e não puderam ser lidos. O mais comum no "
+                         "iPhone são as **aspas curvas** (“ ”) no lugar das retas (\"): copie o modelo abaixo pelo "
+                         "botão de copiar e troque só o que está entre as aspas, ou desligue Ajustes → Geral → "
+                         "Teclado → Pontuação Inteligente antes de colar.")
             st.markdown(
                 "A carteira pode se atualizar **sozinha** com o que está na sua corretora, pelo **Open Finance**, "
                 "usando o **Meu Pluggy** (gratuito para uso pessoal). Você autoriza o acesso no app da sua corretora "

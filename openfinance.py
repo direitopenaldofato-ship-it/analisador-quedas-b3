@@ -155,13 +155,17 @@ def posicao(inv: dict, trans: list[dict]) -> dict:
     """
     q = _num(inv.get("quantity")) or 0.0
     c = custo_por_operacoes(trans)
-    out = {"t": ticker_de(inv), "q": q, "d": c["d"], "ult_compra": c["ult_compra"], "valor": _num(inv.get("value"))}
+    out = {"t": ticker_de(inv), "q": q, "d": c["d"], "ult_compra": c["ult_compra"],
+           "valor": _num(inv.get("value")) or ((_num(inv.get("amount")) or 0) / q if q > 0 else None)}
     if q > 0 and c["pm"] and abs(c["q"] - q) <= max(0.5, q * 0.005):
         out.update(pm=c["pm"], fonte="operações")
     elif q > 0 and (_num(inv.get("amountOriginal")) or 0) > 0:
         out.update(pm=_num(inv["amountOriginal"]) / q, fonte="valor aplicado")
-    else:
-        out.update(pm=_num(inv.get("value")), fonte="preço de hoje")
+    else:                                       # sem histórico: preço de hoje (value, ou amount ÷ quantidade)
+        px = _num(inv.get("value"))
+        if not px and q > 0:
+            px = (_num(inv.get("amount")) or _num(inv.get("balance")) or 0) / q or None
+        out.update(pm=px, fonte="preço de hoje")
     if (inv.get("status") or "").upper() == "TOTAL_WITHDRAWAL":
         out["q"] = 0.0
     return out
