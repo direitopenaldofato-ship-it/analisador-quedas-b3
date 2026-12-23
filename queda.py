@@ -256,13 +256,17 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
         elif dv[-1] >= dv[-2]:
             numeros.append(("bom", f"Dividendos mantidos ou maiores em {an_d[-1]}"))
     ruins = [t for c, t in numeros if c == "ruim"]
+    lucro_ruim = [t for c, t in numeros if c == "ruim" and ("ucro" in t or "rejuízo" in t)]
+    lucro_bom = [t for c, t in numeros if c == "bom" and ("ucro" in t or "lucro" in t)]
+    misto = bool(ruins) and not lucro_ruim and bool(lucro_bom)      # o lucro vai bem; só os dividendos caíram
+    _low = lambda t: t[:1].lower() + t[1:]
 
     # veredito: primeiro, quanto da queda é só da empresa; depois, se os números explicam
     propria = partes["Própria empresa"]
     aprovada = aprovada_graham or aprovada_bazin
     origem = "o mercado todo" if partes["Setor"] > -5 else "o setor"
     do_origem = "do mercado todo" if origem == "o mercado todo" else "do setor"
-    mais = f"{_br(abs(propria), 0)} pontos a mais que o setor"
+    mais = f"{_br(abs(propria), 0)} pontos a mais que o {'setor' if pd.notna(q_setor) else 'Ibovespa'}"
     if pd.isna(q_acao) or q_acao > -5:
         tom, titulo = "neutro", "A ação não caiu de forma relevante"
         frase = f"Variação de {_br(q_acao)}% {txt_jan}."
@@ -272,16 +276,23 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
         frase = f"A queda veio {do_origem}, não da empresa, que segue aprovada pelos livros."
         licao = "É o tipo de queda que Graham via como oportunidade: o preço caiu, o valor não."
     elif propria > -8 and ruins:
-        tom, titulo = "atencao", f"Caiu junto com {origem}, mas os números pioraram"
-        frase = f"A queda veio {do_origem}, mas os resultados da empresa também pioraram."
+        tom, titulo = "atencao", (f"Caiu junto com {origem}, com sinais mistos nos números" if misto else
+                                  f"Caiu junto com {origem}, mas os números pioraram")
+        frase = (f"A queda veio {do_origem}. {_maiusc(_low(lucro_bom[0]))}, mas {_low(ruins[0])}." if misto else
+                 f"A queda veio {do_origem}, mas {_low(ruins[0])}.")
         licao = "Graham pede para conferir se o preço baixo compensa os resultados menores."
     elif propria > -8:
         tom, titulo = "neutro", "Queda do mercado ou do setor"
         frase = f"A queda veio {do_origem}, mas a ação não passa hoje nos critérios dos livros."
         licao = "Preço menor não basta: sem passar nos critérios, não é promoção."
+    elif ruins and misto:
+        tom, titulo = "atencao", "Queda própria, com sinais mistos nos números"
+        frase = f"A ação caiu {mais}. {_maiusc(_low(lucro_bom[0]))}, mas {_low(ruins[0])}."
+        licao = ("Graham olharia o lucro, que segue de pé; Bazin olharia os dividendos, que caíram. Veja se o corte "
+                 "dos dividendos é passageiro (investimento, dívida) ou uma nova política da empresa.")
     elif ruins:
         tom, titulo = "ruim", "A queda tem motivo nos números da empresa"
-        frase = f"A ação caiu {mais}, e os resultados pioraram."
+        frase = f"A ação caiu {mais}, e {_low(ruins[0])}."
         licao = ("Para Graham, quando o valor da empresa cai junto com o preço, não há promoção: confira se a margem "
                  "de segurança ainda existe.")
     elif negativos:
@@ -308,9 +319,8 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
     emp = ["passa nos critérios " + ("de Graham e de Bazin" if aprovada_graham and aprovada_bazin else
                                      "de Graham" if aprovada_graham else "de Bazin") if aprovada
            else "não passa hoje nos critérios dos livros"]
-    if numeros:
-        emp.append(numeros[0][1][0].lower() + numeros[0][1][1:] if numeros[0][1][:5] != "Lucro" else
-                   "l" + numeros[0][1][1:])
+    for _, t_ in numeros[:3]:
+        emp.append(_low(t_))
     itens.append(("🏢 Empresa", _maiusc("; ".join(emp)) + "."))
     if div_pct >= 1 and pd.notna(total) and pd.notna(q_acao) and q_acao <= -5:
         itens.append(("💵 Dividendos", f"{_br(div_pct)}% do preço foi pago aos acionistas no período. Somando esse "
@@ -346,6 +356,20 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
     conferir.append(("txt", "Quem já tem a ação: não venda só porque o preço caiu. Graham e Bazin decidem pelo valor "
                             "e pelos dividendos da empresa, não pela cotação."))
 
+    # quando caiu: mês a mês (semana a semana se a janela for curta), ação contra o Ibovespa
+    freq = "ME" if len(fj) > 45 else "W-FRI"
+
+    def _periodos(x):
+        x = x[x.index >= ini].dropna()
+        if len(x) < 2:
+            return pd.Series(dtype=float)
+        fim = x.resample(freq).last().dropna()
+        base = pd.concat([pd.Series([float(x.iloc[0])], index=[x.index[0] - pd.Timedelta(days=1)]), fim])
+        return (base.pct_change().dropna() * 100)
+    m_acao = _periodos(f)
+    m_ibov = _periodos(ibov) if ibov is not None and len(ibov) else pd.Series(dtype=float)
+    periodos = [(d, float(v), float(m_ibov.get(d, np.nan))) for d, v in m_acao.items()]
+
     if tom == "atencao":
         curto = "mercado, mas números piores" if propria > -8 else "queda própria, investigue"
     elif tom == "ruim" and negativos and not ruins:
@@ -358,4 +382,6 @@ def explicar(tk: str, fech: pd.Series, ibov: pd.Series | None, pares: dict[str, 
             "div_recente": div_recente, "piores": piores, "docs": na_jan, "fatos": fatos, "numeros": numeros,
             "total": total, "serie": serie, "pares_lista": pares_lista, "negativos": negativos, "temas": temas,
             "todos_docs": todos_jan, "conferir": conferir, "lucro": lr,
-            "tom": tom, "titulo": titulo, "resumo": resumo, "frase": frase, "itens": itens, "curto": curto}
+            "tom": tom, "titulo": titulo, "resumo": resumo, "frase": frase, "itens": itens, "curto": curto,
+            "misto": misto, "periodos": periodos, "por_mes": freq == "ME", "p_ini": p_ini,
+            "pregoes": len(fj), "desde_max": "máxima" in txt_jan}

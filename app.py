@@ -3000,6 +3000,20 @@ QD_CSS = """<style>
 .qdd .h{font-weight:700}.qdd a{text-decoration:none}
 .qdl{margin:4px 0;padding-left:0;list-style:none;font-size:.86rem;text-align:left}.qdl li{margin:5px 0}
 .qdl .dt{opacity:.65;font-size:.78rem;margin-right:4px}
+.qdg{border:1px solid rgba(128,128,128,.22);border-radius:12px;padding:4px 11px;margin:10px 0;text-align:left}
+.qdg .hd{font-weight:800;font-size:.95rem;padding:6px 0 2px}
+.qdg .r{display:grid;grid-template-columns:1.5rem 1fr;gap:4px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.12);
+font-size:.86rem;line-height:1.45}.qdg .r:last-child{border-bottom:none}
+.qdg .r .t{font-weight:700}.qdg .r .t i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 5px 1px 0}
+.qdw{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 3px}
+.qdw span{display:block;height:100%}
+.qdk{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.76rem;opacity:.85;margin-bottom:4px}
+.qdk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.qdv{width:100%;border-collapse:collapse;font-size:.85rem;margin:4px 0}
+.qdv td,.qdv th{padding:6px 4px;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.qdv td{white-space:nowrap}.qdv td:first-child{white-space:normal}
+.qdv th{font-size:.72rem;font-weight:600;opacity:.65}.qdv td:first-child,.qdv th:first-child{text-align:left}
+.qdx{font-size:.86rem;line-height:1.5;margin:6px 0;text-align:left}
 </style>"""
 _MEMO_QUEDA: dict = {}
 
@@ -3009,6 +3023,16 @@ def _queda(tk):
         try:
             g_ = GRUPO.get(tab.index[tab["Ticker"] == tk][0]) if tk in set(tab["Ticker"]) else None
             pares = {t: dados[t]["Close"] for t in tab.loc[GRUPO == g_, "Ticker"] if t in dados} if g_ else {}
+            if len(pares) < 3:
+                # ação fora do universo do menu (ex.: da carteira): compara com as empresas do setor dela
+                st_ = next((n_ for n_, v_ in a.SETORES.items() if tk in v_), None)
+                if st_:
+                    try:
+                        d_p, _ = carregar(tuple(sorted(a.SETORES[st_])))
+                        pares = {t: d_p[t]["Close"] for t in d_p if "Close" in d_p[t]}
+                        g_ = st_
+                    except Exception:
+                        pass
             l_ = tab.set_index("Ticker").loc[tk]
             docs, _ = do.documentos(tk)
             _MEMO_QUEDA[tk] = qd.explicar(tk, dados[tk]["Close"], ibov_hist(), pares, fund.get(tk, {}), docs,
@@ -3080,6 +3104,220 @@ def _grafico_queda(tk, e):
                "ver o assunto.")
 
 
+_COR_TOM_QD = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#8a8f98"}
+
+
+def _qd_diagnostico(tk, e):
+    """Quadro com cada causa possível da queda (mercado, setor, empresa, lucro, dividendos, CVM) e o peso de cada uma."""
+    from html import escape as esc
+    p_ = e["partes"]
+    linhas = []
+    # peso das causas: só as partes que puxaram para baixo
+    neg = {k: -min(v, 0) for k, v in p_.items()}
+    tot = sum(neg.values())
+    cores = {"Ibovespa": "#8a8f98", "Setor": "#d07a00", "Própria empresa": "#c23b3b"}
+    nomes = {"Ibovespa": "Mercado", "Setor": "Setor", "Própria empresa": "Própria empresa"}
+    peso = ""
+    if tot >= 1:
+        peso = ('<div class="qdw">' + "".join(f'<span style="width:{v / tot * 100:.1f}%;background:{cores[k]}"></span>'
+                                             for k, v in neg.items() if v > 0) + '</div><div class="qdk">'
+                + "".join(f'<span><i style="background:{cores[k]}"></i>{nomes[k]} {v / tot * 100:.0f}%</span>'
+                          for k, v in neg.items() if v > 0)
+                + "".join(f'<span>{nomes[k]} ajudou ({_pct(v, 0)})</span>' for k, v in p_.items() if v >= 1)
+                + '</div>')
+    ib, se_, pr = e["ibov"], e["setor"], p_["Própria empresa"]
+    if pd.notna(ib):
+        linhas.append(("🌎", "Mercado", "ruim" if ib <= -5 else "bom" if ib >= 0 else "neutro",
+                       f"O Ibovespa variou {_pct(ib, 0)} no mesmo período."
+                       + (" Quando o mercado todo cai, o motivo costuma ser juros, dólar ou humor dos investidores, "
+                          "não a empresa." if ib <= -5 else "")))
+    if pd.notna(se_):
+        dif = se_ - (ib if pd.notna(ib) else 0)
+        linhas.append(("🏭", "Setor", "ruim" if dif <= -5 else "bom" if dif >= 3 else "neutro",
+                       f"Mediana de {e['n_pares']} ações de {esc(e['setor_nome'])}: {_pct(se_, 0)}, "
+                       f"{_br(abs(dif), 0)} pontos {'pior' if dif < 0 else 'melhor'} que o Ibovespa."))
+    else:
+        linhas.append(("🏭", "Setor", "neutro", "Poucas ações do setor no app para comparar: a parte do setor fica "
+                                                "junto com a do mercado."))
+    ref_ = "setor" if pd.notna(se_) else "Ibovespa"
+    if pr <= -8:
+        txt_p = (f"Caiu {_br(abs(pr), 0)} pontos além do {ref_}: boa parte do motivo é da própria empresa. É aqui "
+                 "que valem os números e os comunicados abaixo.")
+    elif pr >= 3:
+        txt_p = f"Foi {_br(pr, 0)} pontos melhor que o {ref_}: a empresa segurou melhor."
+    else:
+        txt_p = f"Caiu parecido com o {ref_} (diferença de {_br(abs(pr), 0)} pontos): o motivo não parece ser a empresa."
+    linhas.append(("🏢", "Só da empresa", "ruim" if pr <= -8 else "bom" if pr >= 3 else "neutro", txt_p))
+    luc = [(c_, t_) for c_, t_ in e["numeros"] if "ucro" in t_ or "rejuízo" in t_]
+    div = [(c_, t_) for c_, t_ in e["numeros"] if "ividend" in t_]
+    if luc:
+        tm = "ruim" if any(c_ == "ruim" for c_, _ in luc) else "bom" if all(c_ == "bom" for c_, _ in luc) else "neutro"
+        linhas.append(("📊", "Lucro (CVM)", tm, "; ".join(esc(t_) for _, t_ in luc) + "."))
+    else:
+        linhas.append(("📊", "Lucro (CVM)", "neutro", "Sem balanço trimestral recente na CVM para comparar."))
+    dtx = [esc(t_) for _, t_ in div]
+    if e["div_pct"] >= 0.5 and pd.notna(e["total"]):
+        dtx.append(f"no período, {_br(e['div_pct'], 1)}% do preço foi pago aos acionistas; com esse dinheiro, o "
+                   f"resultado real foi {_pct(e['total'], 1)} e não {_pct(e['acao'], 1)}")
+    if dtx:
+        td = "ruim" if any(c_ == "ruim" for c_, _ in div) else "bom" if div else "neutro"
+        linhas.append(("💵", "Dividendos (B3)", td, _maiusc_html("; ".join(dtx)) + "."))
+    nd, nn = len(e["todos_docs"]), len(e["negativos"])
+    nf = len(e["fatos"])
+    if nd:
+        top = ", ".join(k.lower() for k, _ in sorted(e["temas"].items(), key=lambda x: -x[1])[:3]).replace("jcp", "JCP")
+        tc = "ruim" if nn else "atencao" if nf else "neutro"
+        linhas.append(("📑", "Comunicados (CVM)", tc,
+                       f"{nd} documento{'s' if nd > 1 else ''} no período"
+                       + (f", <b style='color:#c23b3b'>{nn} negativo{'s' if nn > 1 else ''}</b>" if nn else "")
+                       + (f", {nf} fato{'s' if nf > 1 else ''} relevante{'s' if nf > 1 else ''}" if nf else "")
+                       + (f". Assuntos: {esc(top)}." if top else ".")))
+    else:
+        linhas.append(("📑", "Comunicados (CVM)", "neutro", "Nenhum fato relevante ou comunicado no período: se houve "
+                                                           "notícia, ela não veio da empresa."))
+    h = (f'<div class="qdg"><div class="hd">🧭 Diagnóstico da queda</div>'
+         f'<div class="cr">Queda de {_pct(e["acao"], 0)} {esc(e["janela"])}. Quanto pesou cada causa:</div>{peso}')
+    for ic, rot, tm, tx in linhas:
+        h += (f'<div class="r"><span>{ic}</span><div><span class="t"><i style="background:{_COR_TOM_QD[tm]}"></i>'
+              f'{rot}</span><br>{tx}</div></div>')
+    return h + '</div>'
+
+
+def _maiusc_html(t):
+    return t[:1].upper() + t[1:]
+
+
+def _qd_quando(tk, e):
+    """Mês a mês (ou semana a semana): quando a queda aconteceu, contra o Ibovespa."""
+    pr = e.get("periodos") or []
+    if len(pr) < 2:
+        return ""
+    meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+    rot = (lambda d: f"{meses[d.month - 1]}/{d:%y}") if e.get("por_mes") else (lambda d: f"sem. {d:%d/%m}")
+    mx = max([abs(v) for _, v, _ in pr] + [abs(i) for _, _, i in pr if pd.notna(i)] + [1])
+    h = (f'<div style="margin-top:10px;font-weight:700">📅 Quando caiu: {"mês a mês" if e.get("por_mes") else "semana a semana"}</div>'
+         '<div class="qdp" style="grid-template-columns:4.2rem 1fr 6.6rem">')
+    for d, v, i in pr:
+        w = abs(v) / mx * 50
+        cor = "#c23b3b" if v < 0 else "#1f8a4c"
+        pos = f"right:50%;width:{w:.1f}%" if v < 0 else f"left:50%;width:{w:.1f}%"
+        h += (f'<span>{rot(d)}</span><div class="bx"><i style="{pos};background:{cor}"></i>'
+              f'<i style="left:50%;width:1px;background:rgba(128,128,128,.6)"></i></div>'
+              f'<b style="color:{cor}">{_pct(v, 1)}<span class="cr" style="font-weight:400;display:block;font-size:.7rem;color:#8a8f98">'
+              + (f'Ibov {_pct(i, 1)}' if pd.notna(i) else "") + '</span></b>')
+    h += '</div>'
+    pior = min(pr, key=lambda x: x[1])
+    if pior[1] < 0:
+        h += (f'<div class="cr">O pior {"mês" if e.get("por_mes") else "período"} foi {rot(pior[0])} ({_pct(pior[1], 1)})'
+              + (f", com o Ibovespa em {_pct(pior[2], 1)}" if pd.notna(pior[2]) else "")
+              + ('. Veja os piores pregões e os documentos dessa época logo abaixo.' if e["piores"] else '.') + '</div>')
+    return h
+
+
+def _qd_valor(tk, e, l_):
+    """O que sobrou de valor: preço, P/L e dividendos antes e depois da queda, e os preços dos livros."""
+    if l_ is None:
+        return ""
+    px = l_["Preço (R$)"]
+    p0 = e.get("p_ini")
+    if not p0 or pd.isna(px):
+        return ""
+    fat = p0 / px
+    lin = [("Preço", f"R$ {_br(p0, 2)}", f"R$ {_br(px, 2)}")]
+    pl_ = l_.get("P/L")
+    if pd.notna(pl_) and pl_ > 0:
+        lin.append(("P/L (anos de lucro para pagar o preço)", _br(pl_ * fat, 1), _br(pl_, 1)))
+    dy_ = l_.get("DY 12m %")
+    if pd.notna(dy_) and dy_ > 0:
+        lin.append(("Dividendos de 12 meses sobre o preço", f"{_br(dy_ / fat, 1)}%", f"{_br(dy_, 1)}%"))
+    pvp = l_.get("P/VPA")
+    if pd.notna(pvp) and pvp > 0:
+        lin.append(("P/VPA", _br(pvp * fat, 2), _br(pvp, 2)))
+    h = ('<div style="margin-top:12px;font-weight:700">💰 O que sobrou de valor</div>'
+         '<table class="qdv"><tr><th></th><th>Antes da queda</th><th>Hoje</th></tr>'
+         + "".join(f'<tr><td>{a_}</td><td>{b_}</td><td><b>{c_}</b></td></tr>' for a_, b_, c_ in lin) + '</table>')
+    tx = []
+    lr = e.get("lucro") or {}
+    t, t0 = lr.get("ttm"), lr.get("ttm_ant")
+    vp = e["acao"]
+    if t is not None and t0 and t0 > 0 and t > 0:
+        vl = (t / t0 - 1) * 100
+        if vl >= vp + 10:
+            tx.append(f"O preço caiu {_br(abs(vp), 0)}%, mas o lucro de 12 meses {'subiu' if vl >= 0 else 'caiu só'} "
+                      f"{_br(abs(vl), 0)}%: <b>o preço caiu mais que o lucro</b>. A ação ficou mais barata em relação ao "
+                      "que a empresa ganha, o que Graham veria como oportunidade se o lucro se sustentar.")
+        elif vl <= vp - 10:
+            tx.append(f"O lucro de 12 meses caiu {_br(abs(vl), 0)}%, mais que o preço ({_br(abs(vp), 0)}%): "
+                      "<b>apesar da queda, a ação não ficou mais barata</b> em relação ao que a empresa ganha.")
+        else:
+            tx.append(f"Preço ({_pct(vp, 0)}) e lucro de 12 meses ({_pct(vl, 0)}) andaram parecido: a ação está "
+                      "tão barata ou cara quanto antes, em relação ao lucro.")
+    elif t is not None and t <= 0:
+        tx.append("A empresa teve prejuízo nos últimos 12 meses: sem lucro, o preço menor não traz margem de segurança.")
+    ng, tb = l_.get("Nº de Graham (R$)"), l_.get("Preço teto Bazin (R$)")
+    liv = []
+    if pd.notna(ng) and ng > 0:
+        liv.append(f"nº de Graham R$ {_br(ng, 2)} ({'preço abaixo' if px <= ng else 'preço ' + _br((px / ng - 1) * 100, 0) + '% acima'})")
+    if pd.notna(tb) and tb > 0:
+        liv.append(f"preço teto de Bazin R$ {_br(tb, 2)} ({'preço abaixo' if px <= tb else 'preço ' + _br((px / tb - 1) * 100, 0) + '% acima'})")
+    if liv:
+        tx.append("Pelos livros: " + "; ".join(liv) + ".")
+    tx.append(f"Para voltar ao preço de antes da queda, a ação precisa subir {_pct(rk.recuperacao(vp), 0)}.")
+    return h + "".join(f'<div class="qdx">{x}</div>' for x in tx) + (
+        '<div class="cr">“Antes da queda” usa o preço do início do período com o lucro, o patrimônio e os dividendos '
+        'de hoje: mostra só o efeito do preço.</div>')
+
+
+def _qd_historia(tk, e):
+    """A ação já caiu assim antes? O que aconteceu nos 3 meses seguintes."""
+    if tk not in dados:
+        return ""
+    c = dados[tk]["Close"]
+    n = None if e.get("desde_max") else 21
+    rar = rk.raridade(c, n)
+    dp = rk.depois(c, n)
+    if not rar and not dp:
+        return ""
+    h = '<div style="margin-top:12px;font-weight:700">🔁 Já caiu assim antes?</div>'
+    o_que = "longe da máxima de 52 semanas" if n is None else "em queda num mês"
+    if rar:
+        if rar["pior_que"] >= 99.5:
+            h += (f'<div class="qdx">É a situação mais fraca desde {rar["desde"]:%m/%Y}: nunca esteve tão {o_que} no '
+                  'histórico do app.</div>')
+        elif rar["pior_que"] >= 80:
+            h += (f'<div class="qdx">Situação rara: em {rar["pior_que"]:.0f}% dos dias desde {rar["desde"]:%m/%Y} a ação '
+                  f'estava melhor que hoje. O pior momento foi {_pct(rar["pior"], 0)} em {rar["data_pior"]:%d/%m/%Y}.</div>')
+        else:
+            h += (f'<div class="qdx">Não é rara: em {100 - rar["pior_que"]:.0f}% dos dias desde {rar["desde"]:%m/%Y} a '
+                  f'ação já esteve assim ou pior ({o_que}). O pior momento foi {_pct(rar["pior"], 0)} em '
+                  f'{rar["data_pior"]:%d/%m/%Y}.</div>')
+    if dp and dp.get("n", 0) >= 3:
+        h += (f'<div class="qdx">Das <b>{dp["n"]} vezes</b> em que esteve assim, <b>{dp["positivos"]}</b> terminaram os '
+              f'3 meses seguintes em alta. Mediana: {_pct(dp["mediana"], 0)} (melhor {_pct(dp["melhor"], 0)}, pior '
+              f'{_pct(dp["pior"], 0)}).</div>')
+    elif dp and dp.get("n"):
+        h += f'<div class="qdx">Só aconteceu {dp["n"]} vez{"es" if dp["n"] > 1 else ""} antes: pouco para tirar conclusão.</div>'
+    elif dp is not None and "n" in dp:
+        h += '<div class="qdx">Não há casos parecidos no histórico para comparar o que veio depois.</div>'
+    return h + ('<div class="cr">O passado não garante o futuro: Graham lembra que só o valor da empresa sustenta a '
+                'recuperação do preço.</div>')
+
+
+def _qd_confianca(tk, e):
+    """Quanto dá para confiar no diagnóstico: quais fontes de dados estavam disponíveis."""
+    itens = [("Ibovespa no período", pd.notna(e["ibov"])),
+             ("3 ou mais ações do setor para comparar", e["n_pares"] >= 3),
+             ("Balanço trimestral na CVM", (e.get("lucro") or {}).get("3m") is not None),
+             ("Documentos da CVM do período", bool(do.documentos(tk)[1])),
+             ("Histórico de dividendos", bool(e["numeros"]) and any("ividend" in t_ for _, t_ in e["numeros"]))]
+    ok = sum(1 for _, v in itens if v)
+    nivel, cor = (("alta", "#1f8a4c") if ok >= 5 else ("média", "#d07a00") if ok >= 3 else ("baixa", "#c23b3b"))
+    falta = [n_ for n_, v in itens if not v]
+    return (f'<div class="qdx" style="margin-top:10px">🎯 <b>Confiança do diagnóstico: <span style="color:{cor}">'
+            f'{nivel}</span></b> ({ok} de {len(itens)} fontes)'
+            + (f'. Faltou: {", ".join(falta).lower()}.' if falta else '.') + '</div>')
+
+
 def por_que_caiu(tk):
     from html import escape as esc
     e = _queda(tk)
@@ -3089,32 +3327,13 @@ def por_que_caiu(tk):
         return
     caixa = {"bom": st.success, "ruim": st.error, "atencao": st.warning, "neutro": st.info}
     icone = {"bom": "🟢", "ruim": "🔴", "atencao": "🟡", "neutro": "⚪"}
-    caixa[e["tom"]](f"**{icone[e['tom']]} {e['titulo']}**\n\n{e['resumo']}")
-
+    lic_ = next((t_ for r_, t_ in e["itens"] if "Graham" in r_), "")
+    caixa[e["tom"]]((f"**{icone[e['tom']]} {e['titulo']}**\n\n{e['frase']}"
+                     + (f"\n\n📘 {lic_}" if lic_ else "")).replace("$", "\\$"))
+    l_ = tab.set_index("Ticker").loc[tk] if tk in set(tab["Ticker"]) else None
+    st.markdown(QD_CSS + _qd_diagnostico(tk, e), unsafe_allow_html=True)
     _grafico_queda(tk, e)
-
-    # de onde veio a queda
-    p_ = e["partes"]
-    mx = max([abs(v) for v in p_.values()] + [abs(e["acao"]), 1])
-    linhas = [("Ação", e["acao"])] + list(p_.items())
-    h = QD_CSS + f'<div class="cr">Queda {esc(e["janela"])}, separada em partes:</div><div class="qdp">'
-    for nome_, v_ in linhas:
-        w = abs(v_) / mx * 50
-        cor = "#c23b3b" if v_ < 0 else "#1f8a4c"
-        pos = f"right:50%;width:{w:.1f}%" if v_ < 0 else f"left:50%;width:{w:.1f}%"
-        rot = {"Ação": f"<b style='text-align:left'>{tk}</b>", "Ibovespa": "Ibovespa",
-               "Setor": "Setor além do Ibov.", "Própria empresa": "Só da empresa"}[nome_]
-        h += (f'<span>{rot}</span><div class="bx"><i style="{pos};background:{cor}"></i>'
-              f'<i style="left:50%;width:1px;background:rgba(128,128,128,.6)"></i></div>'
-              f'<b style="color:{cor}">{_pct(v_, 0)}</b>')
-    h += '</div>'
-    sub = []
-    if e["div_pct"] >= 0.5 and pd.notna(e["total"]):
-        sub.append(f'Com os dividendos recebidos ({_br(e["div_pct"], 1)}% do preço), o resultado real foi '
-                   f'{_pct(e["total"], 0)}')
-    if sub:
-        h += '<div class="cr">' + " · ".join(sub) + '</div>'
-    st.markdown(h, unsafe_allow_html=True)
+    st.markdown(_qd_quando(tk, e), unsafe_allow_html=True)
 
     # o setor, ação por ação
     if len(e["pares_lista"]) >= 3:
@@ -3157,11 +3376,7 @@ def por_que_caiu(tk):
             h += '</div>'
         st.markdown(h, unsafe_allow_html=True)
 
-    # números
-    if e["numeros"]:
-        st.markdown('<div style="margin-top:10px;font-weight:700">Os números da empresa</div><ul class="qdl">' + "".join(
-            f'<li>{"✅" if c_ == "bom" else "⚠️" if c_ == "ruim" else "➖"} {esc(t_)}</li>' for c_, t_ in e["numeros"])
-            + '</ul>', unsafe_allow_html=True)
+    st.markdown(_qd_valor(tk, e, l_) + _qd_historia(tk, e), unsafe_allow_html=True)
 
     # o que conferir
     if e["conferir"]:
@@ -3197,9 +3412,10 @@ def por_que_caiu(tk):
                    "atualizados todo dia de madrugada" + (f"; documentos até {ult_[8:10]}/{ult_[5:7]}" if ult_ else "")
                    + "). O assunto é identificado pelas palavras do título. Toque para abrir o documento na CVM; o "
                    "resumo é tirado do próprio texto do documento.")
+    st.markdown(_qd_confianca(tk, e), unsafe_allow_html=True)
     st.caption("A conta separa a queda em partes somadas: o Ibovespa, o quanto o setor caiu além dele e o quanto a "
-               "empresa caiu além do setor. Lucros trimestrais dos balanços (ITR) entregues à CVM. Notícias da imprensa "
-               "não entram: só o que a empresa informou oficialmente.")
+               "empresa caiu além do setor. Lucros trimestrais dos balanços (ITR) entregues à CVM; dividendos da B3 e "
+               "dos balanços. Notícias da imprensa não entram: só o que a empresa informou oficialmente.")
 
 
 def panorama_quedas():
