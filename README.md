@@ -91,24 +91,6 @@ App (Streamlit) que varre as ações do Ibovespa, mostra quais estão caindo e d
 - Veredito (parece o Sr. Mercado, queda do mercado ou do setor, queda própria, notícia negativa ou motivo nos números)
   e a lista do que conferir antes de decidir. Na aba Ranking, o panorama de por que as ações estão caindo.
 
-### Explicação da IA (CVM e B3)
-
-Nos cartões, a linha **🔍 Por que caiu** abre uma janela com a explicação escrita por IA (Claude, da Anthropic).
-A IA recebe só os dados que o app já reuniu (preços, balanços e comunicados entregues à CVM, com os resumos dos
-documentos, e os proventos da B3) e escreve: o que aconteceu com o preço, o que a CVM mostra, o que a B3 mostra, a
-leitura pelos livros e o que conferir antes de decidir. Cada explicação fica guardada por 6 horas e há um limite de
-60 explicações novas por dia (o app é público).
-
-Para ligar, crie uma chave da API em platform.claude.com (o uso é pago) e cole nos Secrets do Streamlit:
-
-```toml
-[anthropic]
-api_key = "sua-chave"
-# limite_dia = 60
-```
-
-Sem a chave, a janela mostra a leitura automática do app.
-
 ## Minha carteira
 - Cadastre cada compra (ação, quantidade, preço pago); o app soma as quantidades e calcula o preço médio (`carteira.py`).
 - Patrimônio, resultado, variação do dia, dividendos estimados por ano e por mês e yield sobre o custo.
