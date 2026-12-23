@@ -3055,13 +3055,13 @@ align-items:center;justify-content:center;font-weight:800;font-size:1.4rem;line-
 .cxs .cx-n small{font-size:.55rem;font-weight:600;opacity:.9}.cxs .cx-t{font-size:.9rem;line-height:1.4}
 .cxi{display:flex;gap:9px;padding:7px 2px;border-top:1px solid rgba(128,128,128,.15);align-items:flex-start}
 .cxi b{display:block;font-size:.92rem}.cxi small{display:block;font-size:.82rem;opacity:.8;line-height:1.38}
-.cxr{position:relative;height:6px;border-radius:3px;background:rgba(128,128,128,.18);margin:40px 6px 40px}
-.cxr .cx-z{position:absolute;top:0;height:6px;border-radius:3px;background:rgba(31,138,76,.35)}
-.cxr .cx-m{position:absolute;top:-5px;width:4px;height:16px;border-radius:2px;transform:translateX(-50%)}
+.cxr{position:relative;height:8px;border-radius:4px;background:rgba(128,128,128,.18);margin:40px 6px 40px}
+.cxr .cx-z{position:absolute;top:0;height:8px;border-radius:4px 0 0 4px;background:rgba(31,138,76,.55)}
+.cxr .cx-m{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;transform:translateX(-50%)}
 .cxr .cx-l{position:absolute;transform:translateX(-50%);font-size:.68rem;white-space:nowrap;line-height:1.1;text-align:center}
 .cxr .cx-up{bottom:13px}.cxr .cx-dn{top:13px}.cxr .cx-dn2{top:40px}
-.cxr .cx-c{position:absolute;top:0;height:6px;border-radius:3px;background:rgba(194,59,59,.22)}
-.cxr .cx-m.cx-hj{width:6px;height:20px;top:-7px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.cxr .cx-c{position:absolute;top:0;height:8px;border-radius:0 4px 4px 0;background:rgba(194,59,59,.6)}
+.cxr .cx-m.cx-hj{width:6px;height:20px;top:-6px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .cpg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:10px 0 2px;padding:9px 11px;
 border-radius:12px;background:rgba(128,128,128,.07)}
 .cpg div{line-height:1.25}.cpg .cr{font-size:.72rem}.cpg b{font-size:1.08rem;display:block;margin:1px 0}
@@ -3083,6 +3083,8 @@ def _regua_carteira(r) -> str:
     tem_lim = pd.notna(lim) and lim > 0
     vs = [pm_, hj] + ([lim] if tem_lim else [])
     lo, hi = min(vs) * 0.9, max(vs) * 1.1
+    if tem_lim:                       # a faixa "caro" (acima do limite) ocupa pelo menos ~1/4 da régua
+        hi = max(hi, lim + (lim - lo) / 3)
     pos = lambda v: (v - lo) / (hi - lo) * 100 if hi > lo else 50
     # hoje em cima; pago embaixo; o máximo de compra embaixo, ou em cima, ou numa segunda linha se não couber
     lados = {"hoje": "cx-up", "pago": "cx-dn"}
@@ -3097,7 +3099,7 @@ def _regua_carteira(r) -> str:
     pts = [("você pagou", pm_, "#6b7280"), ("hoje", hj, "currentColor")] + (
         [("comprar até", lim, "#1f8a4c")] if tem_lim else [])
     h = ('<div class="cxt"><b>Preço de 1 ação</b><span>'
-         + ('<i style="background:rgba(31,138,76,.45)"></i>promoção<i style="background:rgba(194,59,59,.35)"></i>caro'
+         + ('<i style="background:rgba(31,138,76,.55)"></i>promoção<i style="background:rgba(194,59,59,.6)"></i>caro'
             if tem_lim else '') + '</span></div>')
     h += f'<div class="cxr" style="{"margin-bottom:68px" if lados.get("comprar até") == "cx-dn2" else ""}">'
     if tem_lim:
