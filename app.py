@@ -1808,6 +1808,15 @@ background:#3b6fd6;border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6;padding:0}
 .bzcal i{display:inline-block;width:11px;height:11px;border-radius:50%}
 .bzcal tr.tot td{font-weight:800;border-bottom:none;padding-top:7px}
 .bzcal tr.tot td.vz{color:#c23b3b}
+.bzv{border-radius:12px;padding:10px 13px;margin:4px 0 12px;font-size:.9rem;line-height:1.5;text-align:left}
+.bzv .n{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px}.bzv .n div{line-height:1.2}
+.bzv .n b{font-size:1.15rem;display:block}.bzv .n small{font-size:.72rem;opacity:.7}
+.bzg{margin:12px 0 2px;font-size:.8rem;font-weight:800;letter-spacing:.02em;display:flex;gap:6px;align-items:center}
+.bzg small{font-weight:500;opacity:.65;letter-spacing:0}
+.bzr{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:8px 0 8px 10px;border-left:3px solid;
+border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem;text-align:left}
+.bzr .v{text-align:right;white-space:nowrap}.bzr .v small,.bzr .d{font-size:.76rem;opacity:.75}
+.bzr .d{grid-column:1/-1;line-height:1.4}.bzr .d b{opacity:1}
 .bzme{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
 .bzme .bzme-v{margin-left:auto;text-align:right;white-space:nowrap}
 .bzme .bzme-st{display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;color:#fff;margin-top:3px}
@@ -1864,7 +1873,7 @@ def _bz_hoje(tab, ab, info, ag):
 
 
 def _bz_minha(tab, info, ag):
-    """Ações da carteira do usuário pela ótica de Bazin."""
+    """Ações da carteira do usuário pela ótica de Bazin, agrupadas pelo que ele faria com cada uma."""
     from html import escape as esc
     cart = st.session_state.get("cart", [])
     if not cart:
@@ -1872,7 +1881,10 @@ def _bz_minha(tab, info, ag):
     st.subheader("📂 Sua carteira pela ótica de Bazin")
     t_ = tab.set_index("Ticker")
     vd_ = set(dv.venderia(tab)["Ticker"])
-    linhas, renda, custo, venda, fora = [], 0.0, 0.0, [], []
+    reais = lambda v: f"R$&nbsp;{_br(v, 2 if abs(v) < 100 else 0)}"
+    pct_ = lambda v: f"{_br(v, 1)}%" if pd.notna(v) else "—"
+    grupos = {"comprar": [], "manter": [], "vender": [], "sem": []}
+    renda, custo, fora = 0.0, 0.0, []
     for c in sorted(cart, key=lambda x: -x["q"] * x["pm"]):
         tk = c["t"]
         if tk not in t_.index:
@@ -1884,41 +1896,83 @@ def _bz_minha(tab, info, ag):
         renda += r_ano
         custo += c["q"] * c["pm"]
         yoc = dm / c["pm"] * 100 if pd.notna(dm) and c["pm"] else np.nan
+        dy12, dy3 = l["DY 12m %"], l["DY médio 3a %"]
+        teto = l.get("Preço teto Bazin (R$)")
         if tk in vd_:
-            st_, cor_ = "Bazin venderia", "#c23b3b"
-            venda.append(tk)
+            g_ = "vender"
+            pq = (f"O dividendo, sobre o preço de hoje, ficou abaixo de {dy_min:g}% por 2 anos: a regra de venda "
+                  "de Bazin.")
         elif l["Bazin aprovada"]:
-            st_, cor_ = "manter e pode comprar mais", "#1f8a4c"
-        elif pd.notna(l["Margem Bazin %"]) and l["Margem Bazin %"] < 0:
-            st_, cor_ = "manter, mas acima do teto", "#b7791f"
-        elif pd.notna(l["DY médio 3a %"]) and l["DY médio 3a %"] > 0:
-            st_, cor_ = f"manter; não passa: {_bz_falha(tk) or 'algum critério'}", "#b7791f"
+            g_ = "comprar"
+            pq = (f"Paga mais de {dy_min:g}% ao ano há 3 anos e o preço (R$&nbsp;{_br(l['Preço (R$)'])}) está abaixo "
+                  f"do teto" + (f" de R$&nbsp;{_br(teto)}." if pd.notna(teto) and teto > 0 else "."))
+        elif pd.notna(dy3) and dy3 > 0:
+            g_ = "manter"
+            motivos = []
+            for nome, ok, _ in avb.get(tk, {}).get("_bazin") or []:
+                if ok is not False:
+                    continue
+                if nome.startswith("Cash-yield"):
+                    motivos.append(f"nos últimos 12 meses pagou só {pct_(dy12)} (o mínimo é {dy_min:g}%)")
+                elif nome.startswith("3 últimos"):
+                    motivos.append(f"em algum dos 3 últimos anos pagou menos de {dy_min:g}%")
+                elif nome.startswith("Preço abaixo"):
+                    motivos.append("o preço passou do teto" + (f" de R$&nbsp;{_br(teto)}" if pd.notna(teto) and teto > 0
+                                                               else ""))
+                elif nome.startswith("Dividendos regulares"):
+                    motivos.append("houve ano sem dividendo")
+                elif nome.startswith("Endividamento"):
+                    motivos.append("a dívida está alta")
+                elif nome.startswith("Empresa com lucro"):
+                    motivos.append("a empresa teve prejuízo")
+                else:
+                    motivos.append(esc(nome.lower()))
+            pq = ("Não comprar mais agora: " + "; ".join(motivos) + "." if motivos else
+                  "Não passa em todos os critérios de Bazin hoje: não comprar mais agora.")
         else:
-            st_, cor_ = "não paga dividendos", "#6b7280"
+            g_ = "sem"
+            pq = "Não pagou dividendos nos últimos anos: fica fora do método de Bazin."
         prox = ag[(ag["Ticker"] == tk) & ag["Ainda dá tempo"]].sort_values("Data com")
-        pr_txt = (f' · 💰 data com {prox.iloc[0]["Data com"]:%d/%m}: você recebe '
-                  f'R$ {_br(prox.iloc[0]["Valor (R$)"] * c["q"])}' if len(prox) else "")
-        linhas.append(
-            f'<div class="bzme"><div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
-            f'<span class="cr">{_br(c["q"], 0)} ações</span><br><span class="bzme-st" style="background:{cor_}">'
-            f'{esc(st_)}</span><div class="cr" style="font-size:.76rem;margin-top:2px">yield: 12 meses '
-            f'{_br(l["DY 12m %"], 1) + "%" if pd.notna(l["DY 12m %"]) else "—"} · média 3 anos '
-            f'{_br(l["DY médio 3a %"], 1) + "%" if pd.notna(l["DY médio 3a %"]) else "—"}'
-            f'{esc(pr_txt)}</div></div><div class="bzme-v"><b>R$ {_br(r_ano, 0)}/ano</b><br><span class="cr">'
-            f'{_br(yoc, 1) + "% sobre o que pagou" if pd.notna(yoc) else ""}</span></div></div>')
-    if not linhas:
+        if len(prox):
+            pq += (f" 💰 Data com {prox.iloc[0]['Data com']:%d/%m}: você recebe "
+                   f"<b>{reais(prox.iloc[0]['Valor (R$)'] * c['q'])}</b>.")
+        grupos[g_].append(
+            f'<div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
+            f'<span class="cr">{ofn.qtd(c["q"])}</span></div>'
+            f'<div class="v"><b>{reais(r_ano)}</b> por ano</div>'
+            f'<div class="cr" style="font-size:.76rem">rende {pct_(dy12)} hoje · {pct_(dy3)} na média de 3 anos</div>'
+            f'<div class="v"><small>{pct_(yoc)} sobre o que pagou</small></div>'
+            f'<div class="d">{pq}</div>')
+    n_ok = sum(len(v) for v in grupos.values())
+    if not n_ok:
         st.caption("As ações da sua carteira não estão no universo analisado (mude o filtro do menu).")
         return
-    cartoes([("Renda estimada", f"R$ {_br(renda, 0)}/ano", f"R$ {_br(renda / 12, 0)} por mês, em média", "verde"),
-             ("Yield sobre o custo", f"{_br(renda / custo * 100, 1)}%" if custo else "—",
-              "dividendo médio de 3 anos ÷ o que você pagou", None),
-             ("Bazin venderia", f"{len(venda)}", ", ".join(venda) if venda else "nenhuma",
-              "vermelho" if venda else None)])
-    st.markdown(BZT_CSS + "".join(linhas), unsafe_allow_html=True)
-    st.caption("**Yield sobre o custo** é o que a ação rende sobre o preço que você pagou: quem comprou barato "
-               "recebe mais. Bazin não vende porque a ação subiu acima do teto; só quando o yield, sobre o preço de "
-               "hoje, fica abaixo do mínimo por 2 anos ou a empresa piora."
-               + (f" Fora da análise: {', '.join(fora)}." if fora else ""))
+    yoc_t = renda / custo * 100 if custo else np.nan
+    nv, nc, nm = len(grupos["vender"]), len(grupos["comprar"]), len(grupos["manter"])
+    cor = "#c23b3b" if nv else "#1f8a4c"
+    frase = (f"<b>{'Bazin venderia ' + str(nv) + (' ação' if nv == 1 else ' ações') if nv else 'Bazin manteria todas'}"
+             f".</b> " + (f"{nc} passa{'m' if nc > 1 else ''} em todos os critérios e pode{'m' if nc > 1 else ''} "
+                          f"receber mais dinheiro. " if nc else "")
+             + (f"{nm} {'fica' if nm == 1 else 'ficam'} na carteira, mas sem comprar mais por enquanto. " if nm else "")
+             + ("Bazin não vende porque o preço subiu: só quando o dividendo cai abaixo do mínimo por 2 anos ou a "
+                "empresa piora." if not nv else ""))
+    h = (f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}"><div class="n">'
+         f'<div><small>Renda por ano</small><b>{reais(renda)}</b><small>{reais(renda / 12)} por mês</small></div>'
+         f'<div><small>Sobre o que pagou</small><b>{pct_(yoc_t)}</b><small>mínimo de Bazin: {dy_min:g}%</small></div>'
+         f'<div><small>Ações</small><b>{n_ok}</b><small>na análise</small></div></div>{frase}</div>')
+    cab = {"comprar": ("✅ Pode comprar mais", "#1f8a4c", "passa em todos os critérios"),
+           "manter": ("🟡 Manter, sem comprar mais", "#b7791f", "falta algum critério"),
+           "vender": ("🔴 Bazin venderia", "#c23b3b", "regra de venda"),
+           "sem": ("⚪ Sem dividendos", "#6b7280", "fora do método")}
+    for g_ in ("vender", "comprar", "manter", "sem"):
+        if grupos[g_]:
+            tit, cor_, sub = cab[g_]
+            h += f'<div class="bzg" style="color:{cor_}">{tit} · {len(grupos[g_])} <small>{sub}</small></div>'
+            h += "".join(f'<div class="bzr" style="border-left-color:{cor_}">{x}</div>' for x in grupos[g_])
+    st.markdown(BZT_CSS + h, unsafe_allow_html=True)
+    st.caption("**Por ano:** sua quantidade × o dividendo médio dos últimos 3 anos. **Rende hoje:** dividendo ÷ "
+               "preço de hoje. **Sobre o que pagou:** dividendo ÷ o seu preço médio (quem comprou barato recebe mais)."
+               + (f" Fora da análise (não são ações do universo escolhido): {', '.join(fora)}." if fora else ""))
 
 
 def _bz_teto(tab):
