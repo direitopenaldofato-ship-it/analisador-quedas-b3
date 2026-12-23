@@ -5072,7 +5072,13 @@ _pedida = st.query_params.get("acao")
 if _pedida:
     del st.query_params["acao"]
     if _pedida in dados and _pedida in set(tab["Ticker"]):
-        abrir_analise(_pedida)
+        if st.session_state.get("cart_auth"):
+            abrir_analise(_pedida)
+        else:
+            # Sessão nova: a carteira guardada no aparelho chega logo em seguida e faz o app rodar de novo. Abrir
+            # a janela agora faria ela aparecer, sumir nessa nova execução e voltar (Streamlit 1.69). Ela abre
+            # na execução seguinte, pelo "dlg_tk" abaixo.
+            st.session_state["dlg_tk"] = _pedida
     else:
         st.session_state.pop("dlg_tk", None)
         st.toast(f"{_pedida} não está no universo analisado agora.")
