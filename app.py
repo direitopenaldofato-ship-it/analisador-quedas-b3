@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+import contextlib
 import importlib
 
 import analise as a
@@ -3363,12 +3364,8 @@ def _cartao_carteira(r, ofi=None) -> str:
     from html import escape as esc
     tk = r["Ticker"]
     nome_ = nome_empresa(tk)
-    if tk in set(tab["Ticker"]):
-        lk = f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>'
-    elif any(tk in v_ for v_ in a.SETORES.values()):
-        lk = f'<a class="tk" href="?acao={tk}&todos=1" target="_self"><b>{esc(tk)} ›</b></a>'
-    else:
-        lk = f'<b class="tk">{esc(tk)}</b>'
+    # ações fora do universo do menu também abrem a análise (são carregadas só para a janela)
+    lk = f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>'
     h = (f'<div class="sm"><div class="smh">{lk}'
          f'<span class="vd" style="background:{ct.COR[r["Veredito"]]}">{esc(r["Veredito"])}</span></div>'
          f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(str(r["Setor"]))}'
@@ -4747,9 +4744,53 @@ def _fechou_analise():
     st.session_state.pop("dlg_tk", None)
 
 
+def _dados_fora(tk: str):
+    """Dados de uma ação fora do universo do menu (ex.: uma ação da carteira fora dos setores do BESST).
+    Devolve (dados, tabela, fundamentos, graham, bazin) ou None se não houver cotação."""
+    try:
+        d2, t2 = carregar((tk,))
+        if t2.empty or tk not in d2:
+            return None
+        f2 = fundamentos((tk,), VERSAO_DADOS, do.versao())
+        t2, a2, b2 = pl.combinar(t2, d2, f2, taxa_rf, receita_min, dy_min)
+        return d2, t2, f2, a2, b2
+    except Exception:
+        return None
+
+
+def _analisavel(tk: str) -> bool:
+    return bool(tk) and (tk in set(tab["Ticker"]) and tk in dados or _dados_fora(tk) is not None)
+
+
+@contextlib.contextmanager
+def _universo_com(tk: str):
+    """Durante a análise individual, inclui a ação no universo se ela estiver fora dele (as outras abas não
+    mudam: tudo volta ao normal no fim)."""
+    global dados, tab, fund, aval, avb, NOTAS, GRUPO
+    if tk in set(tab["Ticker"]) and tk in dados:
+        yield
+        return
+    x = _dados_fora(tk)
+    if x is None:
+        yield
+        return
+    antes = (dados, tab, fund, aval, avb, NOTAS, GRUPO)
+    d2, t2, f2, a2, b2 = x
+    try:
+        dados, fund = {**dados, **d2}, {**fund, **f2}
+        tab = pd.concat([tab, t2], ignore_index=True)
+        aval, avb = {**aval, **a2}, {**avb, **b2}
+        NOTAS = pd.concat([NOTAS, fi.tabela_notas(t2, taxa_rf, dy_min)])
+        GRUPO = se.grupos(tab, a.BESST if so_besst else None)
+        yield
+    finally:
+        dados, tab, fund, aval, avb, NOTAS, GRUPO = antes
+
+
 @st.dialog("Análise individual", width="large", on_dismiss=_fechou_analise)
 def _janela_analise(tk: str):
-    analise_individual(tk, "_dlg")
+    with _universo_com(tk):
+        analise_individual(tk, "_dlg")
 
 
 _DLG_NESTA_EXECUCAO = []
@@ -5417,7 +5458,7 @@ def ao_tocar(ev, df: pd.DataFrame, nome: str):
 _pedida = st.query_params.get("acao")
 if _pedida:
     del st.query_params["acao"]
-    if _pedida in dados and _pedida in set(tab["Ticker"]):
+    if _analisavel(_pedida):
         if st.session_state.get("cart_auth"):
             abrir_analise(_pedida)
         else:
@@ -5428,7 +5469,7 @@ if _pedida:
     else:
         st.session_state.pop("dlg_tk", None)
         st.toast(f"{_pedida} não está no universo analisado agora.")
-elif st.session_state.get("dlg_tk") in dados:
+elif st.session_state.get("dlg_tk") and _analisavel(st.session_state["dlg_tk"]):
     abrir_analise(st.session_state["dlg_tk"])           # continua aberta numa nova execução (ex.: carteira carregou)
 
 
