@@ -4918,6 +4918,42 @@ def quedas_por_setor():
              ("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", nl,
               ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None)])
 
+    # ---- leitura dos setores ----
+    prom = set(pl.indicadas(tab)["Ticker"]) if len(tab) else set()
+    cart_ = {c_["t"]: c_["q"] for c_ in st.session_state.get("cart", [])}
+    pior_ = res.iloc[0]
+    itens_ = []
+    if pior_["var"] < 0:
+        gen_ = pior_["caindo"] >= 75
+        itens_.append(f'<li><b>{esc(pior_["Setor"])}</b> é o setor que mais caiu ({_pct(pior_["var"], 1)} {esc(nl)}'
+                      + (f', {_br(abs(pior_["vs_ibov"]), 1)} p.p. pior que o Ibovespa' if pd.notna(pior_["vs_ibov"])
+                         and pior_["vs_ibov"] < 0 else "") + '). '
+                      + ("A queda é geral no setor: o motivo costuma ser o setor ou o mercado, não uma empresa."
+                         if gen_ else "A queda se concentra em poucas empresas: vale ver o que aconteceu com elas.")
+                      + '</li>')
+    else:
+        itens_.append(f'<li>Nenhum setor caiu {esc(nl)}: com tudo subindo, promoções ficam raras.</li>')
+    olhar = [(r_["Setor"], [t_ for t_, *_ in r_["acoes"] if t_ in prom]) for _, r_ in res.iterrows()
+             if r_["var"] < 0]
+    olhar = [(s_, ts) for s_, ts in olhar if ts]
+    if olhar:
+        itens_.append('<li><b style="color:#1f8a4c">Onde olhar:</b> setores em queda com ações em promoção pelos '
+                      'livros: ' + "; ".join(f'{esc(s_)} (' + ", ".join(
+                          f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts) + ')'
+                          for s_, ts in olhar) + '.</li>')
+    if cart_:
+        exp_ = []
+        for _, r_ in res.iterrows():
+            meus = [t_ for t_, *_ in r_["acoes"] if t_ in cart_]
+            if meus:
+                exp_.append(f'{esc(r_["Setor"])} {_pct(r_["var"], 1)} ({", ".join(meus)})')
+        if exp_:
+            itens_.append('<li><b style="color:#3b6fd6">Sua carteira:</b> ' + "; ".join(exp_) + '.</li>')
+    cor_ = "#c23b3b" if pior_["var"] < 0 and pior_["caindo"] >= 75 else "#3b6fd6"
+    st.markdown(SM_CSS, unsafe_allow_html=True)
+    st.markdown(f'<div class="rkv" style="background:{cor_}10;border-left:4px solid {cor_}">'
+                f'<b>📌 Leitura dos setores · {esc(nl)}</b><ul>{"".join(itens_)}</ul></div>', unsafe_allow_html=True)
+
     # ---- barras por setor com a linha do Ibovespa ----
     fig = go.Figure(go.Bar(x=res["var"], y=res["Setor"], orientation="h",
                            marker_color=["#c23b3b" if x < 0 else "#2e9e5b" for x in res["var"]],
@@ -4925,9 +4961,9 @@ def quedas_por_setor():
                            hovertemplate="%{y}: %{x:+.1f}% (mediana)<extra></extra>"))
     if pd.notna(ib_var):
         fig.add_vline(x=ib_var, line_dash="dash", line_color="#3b6fd6",
-                      annotation_text=f"Ibovespa {_pct(ib_var, 1)}", annotation_position="top",
-                      annotation_font_color="#3b6fd6")
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=30, b=10), xaxis_ticksuffix="%",
+                      annotation_text=f"Ibovespa {_pct(ib_var, 1)}", annotation_position="bottom",
+                      annotation_font_color="#3b6fd6", annotation_yshift=-18)
+    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=40, b=34), xaxis_ticksuffix="%",
                       title=f"Variação mediana por setor · {nl}", showlegend=False)
     mostrar(fig, 40 * len(res) + 100, 34 * len(res) + 90)
     st.caption("Mediana das ações de cada setor (uma ação muito fora da curva não distorce). A linha azul é o "
@@ -4952,32 +4988,39 @@ def quedas_por_setor():
                                 else f'+{_br(r["vs_ibov"], 1)} p.p.') if pd.notna(r["vs_ibov"]) else "—"),
                ("Em queda", f'{r["caindo"]:.0f}%'), ("Sob MM200", f'{r["abaixo_mm200"]:.0f}%'),
                ("Yield", f'{_br(r["dy"], 1)}%' if pd.notna(r["dy"]) else "—"),
-               ("P/L", _br(r["pl"], 1) if pd.notna(r["pl"]) else "—"),
-               ("P/VPA", _br(r["pvpa"], 2) if pd.notna(r["pvpa"]) else "—"),
-               ("Margem", _pct(r["margem"], 0) if pd.notna(r["margem"]) else "—"),
-               ("Pior", f'{r["pior"]} {_pct(r["pior_v"], 0)}')]
+               ("P/L", _br(r["pl"], 1) if pd.notna(r["pl"]) else "—")]
+        cel = [c_ for c_ in cel if c_[0] in ("vs Ibovespa", "Em queda", "Yield", "P/L")]
+        cel = [("Caíram", f'{round(r["caindo"] / 100 * r["n"]):.0f} de {r["n"]}') if a_ == "Em queda" else
+               ("Dividendos", b_) if a_ == "Yield" else (a_, b_) for a_, b_ in cel]
         h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
                                           for a_, b_ in cel) + '</div>'
-        bad = []
-        if r["aprovadas"]:
-            bad.append((f'{len(r["aprovadas"])} aprovada{"s" if len(r["aprovadas"]) > 1 else ""} pelos livros', "#1f8a4c"))
-        if r["deprimidas"]:
-            bad.append((f'{len(r["deprimidas"])} no Sr. Mercado deprimido', "#3b6fd6"))
-        if r["caindo"] >= 75 and r["var"] < 0:
-            bad.append(("Queda generalizada", "#c23b3b"))
-        if bad:
-            h += '<div class="smb">' + "".join(f'<span style="color:{c_}">{esc(t_)}</span>' for t_, c_ in bad) + '</div>'
+        h += (f'<div class="smsub">Pior: <b>{esc(r["pior"])}</b> {_pct(r["pior_v"], 1)} · Melhor: '
+              f'<b>{esc(r["melhor"])}</b> {_pct(r["melhor_v"], 1)}</div>')
+        lk_ = lambda ts: ", ".join(f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts)
+        em_prom = [t_ for t_, *_ in r["acoes"] if t_ in prom]
+        meus = [t_ for t_, *_ in r["acoes"] if t_ in cart_]
+        if em_prom:
+            h += f'<div class="rkq">🏷️ <b style="color:#1f8a4c">Em promoção pelos livros:</b> {lk_(em_prom)}</div>'
+        elif r["aprovadas"]:
+            h += (f'<div class="rkq">✅ <b>Aprovadas pelos livros</b> (mas acima do preço máximo): '
+                  f'{lk_(r["aprovadas"])}</div>')
+        if meus:
+            h += f'<div class="rkq" style="color:#3b6fd6">📂 <b>Você tem:</b> {lk_(meus)}</div>'
         lt = se.leitura(r, nl, dy_min)
         if lt:
-            h += f'<div class="smsub" style="margin-top:4px">{esc(lt)}</div>'
-        h += ('<details><summary>Ações do setor</summary><div style="margin-top:6px">'
+            h += f'<div class="smsub" style="margin-top:4px">{esc(lt[0].upper() + lt[1:])}</div>'
+        h += ('<details><summary>Ações do setor e mais números</summary><div style="margin-top:6px">'
+              + f'<div class="smsub" style="margin-bottom:6px">P/VPA mediano '
+              f'{_br(r["pvpa"], 2) if pd.notna(r["pvpa"]) else "—"} · margem de Graham mediana '
+              f'{_pct(r["margem"], 0) if pd.notna(r["margem"]) else "—"} · '
+              f'{r["abaixo_mm200"]:.0f}% das ações abaixo da média de 200 dias</div>'
               + se.barras_acoes(r["acoes"], link_acao)
               + '<div class="smsub">★ aprovada por Graham ou Bazin · toque no ticker para abrir a análise</div>'
               '</div></details></div>')
     st.markdown(h, unsafe_allow_html=True)
-    st.caption("**Em queda** = parcela das ações do setor que caíram no período. **Sob MM200** = parcela abaixo da "
-               "média de 200 dias. **Margem** = margem de Graham mediana (positiva quando o preço está abaixo do nº "
-               "de Graham). Yield, P/L e P/VPA são medianas do setor.")
+    st.caption("**vs Ibovespa:** quanto o setor foi melhor (+) ou pior (−) que o índice, em pontos percentuais. "
+               "**Dividendos** e **P/L** são medianas do setor. **Em promoção:** ações aprovadas por Graham ou Bazin "
+               "e abaixo do preço máximo de compra. Toque num ticker para abrir a análise.")
 
     # ---- rotação setorial ----
     st.subheader("🔄 Rotação setorial")
