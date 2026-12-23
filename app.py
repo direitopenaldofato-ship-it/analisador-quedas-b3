@@ -1323,6 +1323,11 @@ box-shadow:0 0 0 2px #fff}
 .sl{background:#1f8a4c;color:#fff;border-radius:999px;padding:1px 10px;font-size:.8rem}.nv{background:#d07a00}
 .smd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px;margin:6px 0}
 .smb{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rkm{display:flex;gap:2px;justify-content:flex-end;margin:3px 0 1px}.rkm i{width:9px;height:5px;border-radius:2px;
+background:rgba(128,128,128,.22)}
+.rkq{margin:6px 0 2px;font-size:.86rem;line-height:1.4;text-align:left}
+.rkv{border-radius:12px;padding:10px 13px;margin:4px 0 10px;font-size:.9rem;line-height:1.5;text-align:left}
+.rkv ul{margin:4px 0 0;padding-left:1.1rem}.rkv li{margin:2px 0}
 .smb span{border-radius:999px;padding:1px 9px;font-size:.78rem;border:1px solid currentColor}
 .sm details{margin-top:4px;font-size:.9rem}.sm summary{cursor:pointer;font-weight:600;font-size:.88rem}
 .smst{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0 4px;background:rgba(128,128,128,.15)}
@@ -4673,15 +4678,20 @@ def _cartao_rank(pos, r, per, ib_var, px):
     tk = r["Ticker"]
     v = r[col]
     nome_ = nome_empresa(tk)
+    medidor = ""
     if per == "Pontuação":
-        grande, sub, cor_v = f"{v:.0f}", "de 100", "#c23b3b" if v >= 50 else "#b7791f" if v >= 30 else "#6b7280"
+        cor_v = "#c23b3b" if v >= 50 else "#b7791f" if v >= 30 else "#6b7280"
+        grande = f"{v:.0f}"
+        sub = "queda forte" if v >= 50 else "queda moderada" if v >= 30 else "queda leve"
+        medidor = ('<span class="rkm">' + "".join(
+            f'<i style="background:{cor_v if v >= k_ * 20 else ""}"></i>' for k_ in range(5)) + '</span>')
     else:
         grande, sub, cor_v = _pct(v, 1), rk.NOME_LONGO[per], "#c23b3b" if v < 0 else "#1f8a4c"
     selo = f'<span class="sl">{esc(r["Selo"])}</span>' if r.get("Selo") else ""
     h = (f'<div class="sm"><div class="smh"><span style="opacity:.55;font-weight:700">#{pos}</span>'
          f'<a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a>{selo}'
          f'<span style="margin-left:auto;text-align:right;line-height:1.1"><b style="color:{cor_v};font-size:1.35rem">'
-         f'{grande}</b><br><span class="smsub">{esc(sub)}</span></span></div>'
+         f'{grande}</b>{medidor if medidor else "<br>"}<span class="smsub">{esc(sub)}</span></span></div>'
          f'<div class="cr">{esc(nome_ + " · " if nome_ else "")}{esc(r["Setor"])}</div>')
     if tk in px:
         svg, _ = sm.sparkline(px[tk].iloc[-jan:] if jan else px[tk], np.nan)
@@ -4697,7 +4707,9 @@ def _cartao_rank(pos, r, per, ib_var, px):
     h += '<div class="smd">' + "".join(f'<div><span class="cr">{esc(a_)}</span><br><b>{esc(b_)}</b></div>'
                                       for a_, b_ in cel) + '</div>'
     bad = rk.selos(r)
-    rar = rk.raridade(px[tk], n) if tk in px and per != "Pontuação" else {}
+    n_r = n if per != "Pontuação" else None            # na pontuação: distância da máxima de 52 semanas
+    v_r = v if per not in ("Pontuação", "Da máxima") else np.nan
+    rar = rk.raridade(px[tk], n_r) if tk in px else {}
     if rar and rar["atual"] < 0 and rar["pior_que"] >= 90:
         bad.insert(0, (f'A pior queda do histórico desde {rar["desde"]:%Y}' if rar["pior_que"] >= 99.5 else
                        f'Queda rara: pior que {rar["pior_que"]:.0f}% do histórico desde {rar["desde"]:%Y}',
@@ -4708,25 +4720,45 @@ def _cartao_rank(pos, r, per, ib_var, px):
     if leit:
         bad.append((leit.split(":")[0], cor_l))
     h += '<div class="smb">' + "".join(f'<span style="color:{c_}">{esc(t_)}</span>' for t_, c_ in bad) + '</div>'
+    q_ = _queda(tk)
+    if q_:
+        cq = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#6b7280"}[q_.get("tom", "neutro")]
+        h += (f'<div class="rkq">🔍 <b>Por que caiu:</b> <b style="color:{cq}">{esc(q_["curto"])}</b>'
+              + (f' · {len(q_["fatos"])} fato{"s" if len(q_["fatos"]) > 1 else ""} relevante'
+                 f'{"s" if len(q_["fatos"]) > 1 else ""}' if q_.get("fatos") else "") + '</div>')
+    q_cart = next((c_["q"] for c_ in st.session_state.get("cart", []) if c_.get("t") == tk), None)
+    if q_cart:
+        h += f'<div class="rkq" style="color:#3b6fd6">📂 Você tem {ofn.qtd(q_cart)} desta empresa.</div>'
 
     d = '<details><summary>Quão rara é a queda e o que veio depois</summary><div style="margin-top:6px">'
     if rar:
-        jn = rk.NOME_JANELA.get(n, "janelas") if n else "dias"
-        d += (f'<div>Hoje: {_pct(rar["atual"], 1)}. Desde {rar["desde"]:%m/%Y}, '
-              f'{rar["pior_que"]:.0f}% dos {jn} foram melhores que agora. Pior momento: '
-              f'{_pct(rar["pior"], 1)} em {rar["data_pior"]:%d/%m/%Y}.</div>')
-    dp = rk.depois(px[tk], n) if tk in px and per != "Pontuação" else {}
+        jn = rk.NOME_JANELA.get(n_r, "janelas") if n_r else "dias"
+        d += ((f'<div><b>Distância da máxima de 52 semanas</b> (a pontuação junta vários períodos; aqui vale '
+               f'a queda desde a máxima).</div>' if per == "Pontuação" else "")
+              + (f'<div>Hoje: {_pct(rar["atual"], 1)}. Desde {rar["desde"]:%m/%Y}, quase nunca esteve tão ruim: '
+                 f'o pior momento foi {_pct(rar["pior"], 1)} em {rar["data_pior"]:%d/%m/%Y}.</div>'
+                 if rar["pior_que"] >= 99.5 else
+                 f'<div>Hoje: {_pct(rar["atual"], 1)}. Desde {rar["desde"]:%m/%Y}, em {rar["pior_que"]:.0f}% dos '
+                 f'{jn} a ação estava melhor que agora. Pior momento: {_pct(rar["pior"], 1)} em '
+                 f'{rar["data_pior"]:%d/%m/%Y}.</div>'))
+    dp = rk.depois(px[tk], n_r) if tk in px else {}
     if dp.get("mediana") is not None:
         d += (f'<div style="margin-top:6px"><b>Depois de quedas assim</b> ({dp["n"]} vezes desde '
               f'{px[tk].dropna().index[0]:%Y}), a ação estava, 3 meses depois, mais alta em {dp["positivos"]} delas. '
               f'Resultado mediano: {_pct(dp["mediana"], 1)}; melhor {_pct(dp["melhor"], 0)}, pior '
               f'{_pct(dp["pior"], 0)}.</div>')
+    elif dp and dp["n"] == 0:
+        d += ('<div style="margin-top:6px">Uma queda desse tamanho não tinha acontecido antes no histórico: não há '
+              'casos parecidos para ver o que veio depois.</div>')
     elif dp:
         d += (f'<div style="margin-top:6px">Queda desse tamanho apareceu só {dp["n"]} '
               f'vez{"es" if dp["n"] != 1 else ""} no histórico: pouco para tirar conclusão.</div>')
-    if per not in ("Pontuação",) and v < 0:
+    if pd.notna(v_r) and v_r < 0:
         d += (f'<div style="margin-top:6px">Para voltar ao preço do início do período, precisa subir '
-              f'{_pct(rk.recuperacao(v), 0)}.</div>')
+              f'{_pct(rk.recuperacao(v_r), 0)}.</div>')
+    if pd.notna(r["Da máx. 52s %"]) and r["Da máx. 52s %"] < -1:
+        d += (f'<div style="margin-top:6px">Para voltar à máxima de 52 semanas, precisa subir '
+              f'{_pct(rk.recuperacao(r["Da máx. 52s %"]), 0)}.</div>')
     if leit:
         d += f'<div style="margin-top:6px"><b>Leitura pelos livros:</b> {esc(leit)}.</div>'
     d += ('<div class="smsub" style="margin-top:6px">O passado não garante o futuro: Graham lembra que só o '
@@ -4777,6 +4809,34 @@ def ranking_quedas():
                  ("Piores que o Ibovespa", f"{len(pior_ib)}", "caíram mais que o índice", None,
                   list(pior_ib["Ticker"]))])
 
+    # leitura do dia: das 10 primeiras, quais parecem exagero do mercado e quais têm motivo
+    top10 = t.head(10)
+    lei = {"bom": [], "ruim": [], "atencao": [], "neutro": []}
+    for tk_ in top10["Ticker"]:
+        q_ = _queda(tk_)
+        lei[q_.get("tom", "neutro") if q_ else "neutro"].append(tk_)
+    lst = lambda xs: ", ".join(xs[:5]) + ("…" if len(xs) > 5 else "")
+    itens_ = []
+    if lei["bom"]:
+        itens_.append(f'<li><b style="color:#1f8a4c">{len(lei["bom"])} parece{"m" if len(lei["bom"]) > 1 else ""} '
+                      f'exagero do Sr. Mercado</b> (caíram com o mercado ou o setor, sem notícia ruim): '
+                      f'{lst(lei["bom"])}.</li>')
+    if lei["atencao"]:
+        itens_.append(f'<li><b style="color:#d07a00">{len(lei["atencao"])} pede{"m" if len(lei["atencao"]) > 1 else ""} '
+                      f'leitura</b> (caíram mais que o setor ou têm comunicados): {lst(lei["atencao"])}.</li>')
+    if lei["ruim"]:
+        itens_.append(f'<li><b style="color:#c23b3b">{len(lei["ruim"])} caíra{"m" if len(lei["ruim"]) > 1 else ""} '
+                      f'com motivo</b> (lucro, dividendos ou notícia negativa): {lst(lei["ruim"])}.</li>')
+    if lei["neutro"]:
+        itens_.append(f'<li>{len(lei["neutro"])} sem leitura clara: {lst(lei["neutro"])}.</li>')
+    cor_ = "#1f8a4c" if len(lei["bom"]) >= len(lei["ruim"]) + len(lei["atencao"]) else "#d07a00"
+    st.markdown(SM_CSS, unsafe_allow_html=True)
+    st.markdown(f'<div class="rkv" style="background:{cor_}12;border-left:4px solid {cor_}">'
+                f'<b>📌 Leitura das {len(top10)} maiores quedas:</b><ul>{"".join(itens_)}</ul>'
+                f'<div style="margin-top:4px;font-size:.84rem;opacity:.85">Graham: ação que caiu não está barata só '
+                f'por isso. As que seguem aprovadas pelos livros e ficaram abaixo do preço máximo estão em '
+                f'“Ações em promoção”.</div></div>', unsafe_allow_html=True)
+
     st.subheader(f"Maiores quedas · {rk.NOME_LONGO[per]}" if per != "Pontuação" else "Quedas mais intensas")
     todas = st.toggle(f"Mostrar todas as {len(t)}", value=False, key="rk_todas") if len(t) > 10 else True
     mostra = t if todas else t.head(10)
@@ -4784,7 +4844,9 @@ def ranking_quedas():
                                  for i, (_, r) in enumerate(mostra.iterrows())), unsafe_allow_html=True)
     if per == "Pontuação":
         st.caption("A **pontuação de queda** resume, de 0 a 100, o quanto a ação está apanhando: queda do dia, da "
-                   "semana e do mês, distância da máxima de 52 semanas, RSI e distância da média de 200 dias.")
+                   "semana e do mês, distância da máxima de 52 semanas, RSI e distância da média de 200 dias. "
+                   "**Forte** a partir de 50, **moderada** de 30 a 49. Não é nota de qualidade: uma queda forte pode "
+                   "ser oportunidade ou aviso, e o **Por que caiu** de cada ação ajuda a separar os dois.")
     st.caption("**Queda rara** aparece quando a variação está entre as 10% piores do histórico de 5 anos da própria "
                "ação. Toque no ticker para abrir a análise.")
 
