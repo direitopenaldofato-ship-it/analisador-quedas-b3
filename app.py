@@ -1661,19 +1661,32 @@ def termometro_sr_mercado(dados, tab):
                   '<div class="smgl"><span>Eufórico</span><span>Otimista</span><span>Indeciso</span>'
                   '<span>Pessimista</span><span>Deprimido</span></div>')
     h += f'<div style="text-align:justify">{esc(hm["leitura"])}</div>'
-    k = [("Abaixo da média de 200 dias", f'{hm["abaixo_mm200"]:.0f}%', "das ações analisadas"),
-         ("Queda mediana", f'{_pct(hm["queda_mediana"], 0)}', "desde a máxima de 52 semanas")]
-    if pd.notna(hm["ibov_da_max"]):
-        k.append(("Ibovespa", f'{_pct(hm["ibov_da_max"], 0)}', "desde a máxima de 52 semanas"))
-    if pd.notna(hm["rend_lucros"]):
-        k.append(("Rendimento dos lucros", f'{_br(hm["rend_lucros"], 1)}%',
-                  f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda '
-                  f'fixa ({_br(taxa_rf, 1)}%)'))
-    k.append(("Mais deprimido que", f'{hm["percentil"]:.0f}% dos dias', f'desde {hm["desde"]:%m/%Y}'))
-    h += '<div class="smk">' + "".join(
-        f'<div><span class="cr">{esc(a_)}</span><b>{esc(b_)}</b><span class="smsub">{esc(c_)}</span></div>'
-        for a_, b_, c_ in k) + '</div>'
     st.markdown(h, unsafe_allow_html=True)
+    abaixo = tab.dropna(subset=["vs MM200 %"]).query("`vs MM200 %` < 0").sort_values("vs MM200 %")
+    quedas_ = tab.dropna(subset=["Da máx. 52s %"]).sort_values("Da máx. 52s %")
+    pl_ = tab[tab["P/L"] > 0].assign(EY=lambda d: 100 / d["P/L"]).sort_values("EY", ascending=False)
+    k = [("〰️", "Abaixo da MM200", f'{hm["abaixo_mm200"]:.0f}%', "das ações, na média de 200 dias", "#b7791f",
+          list(abaixo["Ticker"]),
+          {"vals": {r["Ticker"]: f'{_pct(r["vs MM200 %"], 0)} da média' for _, r in abaixo.iterrows()},
+           "vazio": "nenhuma abaixo da média"}),
+         ("📉", "Queda mediana", _pct(hm["queda_mediana"], 0), "desde a máxima de 52 semanas", "#c23b3b",
+          list(quedas_["Ticker"]))]
+    if pd.notna(hm["ibov_da_max"]):
+        nota_ib = ""
+        if ib is not None and len(ib.dropna()):
+            ano_ = ib.dropna().iloc[-252:]
+            nota_ib = f"máxima de {_br(ano_.max(), 0)} em {ano_.idxmax():%d/%m/%y}"
+        k.append(("📊", "Ibovespa", _pct(hm["ibov_da_max"], 0), "desde a máxima de 52 semanas", "#3b6fd6", [],
+                  {"vazio": nota_ib}))
+    if pd.notna(hm["rend_lucros"]):
+        k.append(("💵", "Rendimento dos lucros", f'{_br(hm["rend_lucros"], 1)}%',
+                  f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda fixa '
+                  f'({_br(taxa_rf, 1)}%)', "#1f8a4c" if hm["premio_rf"] >= 0 else "#b7791f", list(pl_["Ticker"]),
+                  {"vals": {r["Ticker"]: f'rende {_br(r["EY"], 1)}%' for _, r in pl_.iterrows()}}))
+    dmx, vmx = hm["maximo"]
+    k.append(("🎭", "Mais deprimido que", f'{hm["percentil"]:.0f}%', f'dos dias desde {hm["desde"]:%m/%Y}', "#7c3aed", [],
+              {"vazio": f"recorde: {vmx:.0f} de 100 em {dmx:%m/%Y}"}))
+    atalhos(k)
     _sm_graham_hoje(tab, hm)
     _sm_depois(hist, hm)
 
@@ -5816,7 +5829,7 @@ letter-spacing:-.01em}
 .at .ls a{display:inline-flex;align-items:baseline;gap:4px;border-radius:10px;padding:3px 9px;font-size:.8rem;font-weight:800;
 text-decoration:none!important;border:1px solid}
 .at .ls a small{font-size:.68rem;font-weight:600;opacity:.75}
-.at .vz{font-size:.72rem;opacity:.55;margin-top:8px}
+.at .vz{font-size:.72rem;opacity:.68;margin-top:8px;line-height:1.3}
 </style>"""
 
 
