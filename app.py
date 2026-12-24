@@ -1465,6 +1465,148 @@ def _sm_depois(hist, hm):
                "pista, não uma previsão. Graham: ninguém sabe o humor de amanhã; o que se controla é o preço que se paga.")
 
 
+DSP_CSS = """<style>
+.dsp{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 12px;margin:8px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.dsp .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.dsp .sb{font-size:.8rem;opacity:.7;line-height:1.45;margin:3px 0 10px}
+.dsp .lgd{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.73rem;margin-bottom:12px}
+.dsp .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dsp .lgd i{display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 1px 2px rgba(0,0,0,.25)}
+.dsp .lgd i.rg{width:11px;height:11px;background:none;box-shadow:none;border:2px solid currentColor}
+.dsp .lgd b{font-size:.9rem;color:#8a8f98;line-height:1}
+.dsp .yt{font-size:.68rem;opacity:.6;margin:0 0 6px}
+.dsp .pl{position:relative;margin:0 4px 30px 34px}
+.dsp .zn{position:absolute;left:0;top:0;border-radius:12px 0 0 0;
+background:linear-gradient(150deg,rgba(37,125,224,.20) 0%,rgba(37,125,224,.05) 100%)}
+.dsp .qz{position:absolute;left:7px;top:7px;font-size:.68rem;font-weight:800;color:#fff;background:#257de0;
+border-radius:10px;padding:2px 9px;z-index:1;white-space:nowrap}
+.dsp .ql{position:absolute;font-size:.64rem;opacity:.55;white-space:nowrap}
+.dsp .gy{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(128,128,128,.22)}
+.dsp .gy.z{border-top:1.5px solid rgba(128,128,128,.55)}
+.dsp .gy span{position:absolute;left:-36px;top:-7px;width:31px;text-align:right;font-size:.64rem;opacity:.6}
+.dsp .gx{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(128,128,128,.14)}
+.dsp .gx.v{border-left:1.5px dashed rgba(128,128,128,.5)}
+.dsp .gx span{position:absolute;bottom:-19px;left:0;transform:translateX(-50%);font-size:.64rem;opacity:.6;white-space:nowrap}
+.dsp .gx.v span{font-weight:800;opacity:.8}
+.dsp .xt{text-align:center;font-size:.68rem;opacity:.6;margin-top:-6px}
+.dsp a.pt{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;display:flex;align-items:center;
+justify-content:center;text-decoration:none!important;color:inherit;z-index:2}
+.dsp a.pt i{display:block;width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.28)}
+.dsp a.pt.s{filter:drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.dsp a.pt.s i{width:19px;height:19px;border-radius:0;box-shadow:none;
+clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.dsp a.pt.c:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;
+opacity:.85}
+.dsp a.lb{position:absolute;font-size:.69rem;font-weight:700;line-height:1;color:inherit;text-decoration:none!important;
+white-space:nowrap;z-index:3;letter-spacing:.01em}
+.dsp a.lb.g{opacity:.55;font-weight:600}
+.dsp .pz{border-top:1px solid rgba(128,128,128,.16);margin-top:4px;padding-top:9px;font-size:.82rem}
+.dsp .pz .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.dsp .pz .ch a{display:inline-block;border:1px solid rgba(37,125,224,.4);background:rgba(37,125,224,.06);border-radius:11px;
+padding:2px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.dsp .pz .ch a small{font-weight:600;opacity:.7;margin-left:3px}
+</style>"""
+
+
+def _sm_dispersao(tab):
+    """Gráfico queda × margem de Graham desenhado em HTML: cada ponto é um link para a análise da ação."""
+    from html import escape as esc
+    m = tab.dropna(subset=["Margem de Graham %", "Da máx. 52s %"]).copy()
+    if m.empty:
+        return
+    m["y"] = m["Margem de Graham %"].clip(-100, 300)
+    tem_c = {c["t"] for c in st.session_state.get("cart", [])}
+    x0_ = float(min(m["Da máx. 52s %"].min(), -25)) - 4
+    x1_ = float(max(m["Da máx. 52s %"].max(), -5)) + 3
+    y0_ = float(min(m["y"].min(), -20)) - 18
+    y1_ = float(max(m["y"].max(), 50)) * 1.08 + 22
+    W, H = (300, 330) if CELULAR else (720, 430)
+    X = lambda v: (v - x0_) / (x1_ - x0_) * 100
+    Y = lambda v: (y1_ - v) / (y1_ - y0_) * 100
+    m["_g"] = np.where(m["Aprovada Graham"], 0, np.where(m["Margem de Graham %"] > 0, 1, 2))
+    COR = ["#257de0", "#f47230", "#b4bcc8"]
+    quad = (m["Da máx. 52s %"] <= -20) & (m["Margem de Graham %"] > 0)
+    rot = quad | m["Bazin aprovada"] | m["Ticker"].isin(tem_c) | (m["_g"] < 2)
+
+    # nomes: a posição que não cobre outro ponto, outro nome nem a etiqueta da área
+    pts = [(X(a_) * W / 100, Y(b_) * H / 100, 14 if t_ in tem_c else 9)
+           for a_, b_, t_ in zip(m["Da máx. 52s %"], m["y"], m["Ticker"])]
+    caixas, pos = [(0, 175, 0, 26)], {}
+
+    def custo(b):
+        a0, a1, b0, b1 = b
+        c = sum(1 for px_, py_, r_ in pts if a0 - r_ < px_ < a1 + r_ and b0 - r_ < py_ < b1 + r_)
+        c += sum(3 for c0, c1, d0, d1 in caixas if a0 < c1 and c0 < a1 and b0 < d1 and d0 < b1)
+        c += 5 * (a0 < -30 or a1 > W + 2 or b0 < 0 or b1 > H)
+        return c
+    for _, r in m[rot].sort_values("y", ascending=False).iterrows():
+        px_, py_ = X(r["Da máx. 52s %"]) * W / 100, Y(r["y"]) * H / 100
+        w_, h_ = len(r["Ticker"]) * 6.6 + 2, 12
+        o = 16 if r["Ticker"] in tem_c else 11
+        cand = [("t", (px_ - w_ / 2, px_ + w_ / 2, py_ - o - h_, py_ - o)),
+                ("r", (px_ + o, px_ + o + w_, py_ - h_ / 2, py_ + h_ / 2)),
+                ("l", (px_ - o - w_, px_ - o, py_ - h_ / 2, py_ + h_ / 2)),
+                ("b", (px_ - w_ / 2, px_ + w_ / 2, py_ + o, py_ + o + h_))]
+        k_, bx = min(cand, key=lambda c_: custo(c_[1]))
+        pos[r["Ticker"]] = (k_, o)
+        caixas.append(bx)
+
+    # eixos
+    passo_y = 50 if (y1_ - y0_) <= 450 else 100
+    ty = [v for v in range(int(np.ceil(y0_ / passo_y)) * passo_y, int(y1_) + 1, passo_y) if y0_ + 8 < v < y1_ - 8]
+    tx = [v for v in range(int(np.ceil(x0_ / 10)) * 10, int(x1_) + 1, 10) if x0_ + 1 < v < x1_ - 1]
+    h = (DSP_CSS + '<div class="dsp"><div class="hd">🎯 Onde estão as pechinchas</div>'
+         '<div class="sb">Cada ponto é uma ação. Quanto mais à <b>esquerda</b>, mais ela caiu; quanto mais <b>alto</b>, '
+         'mais barata está em relação ao número de Graham. Toque num ponto para abrir a análise.</div>'
+         '<div class="lgd">'
+         f'<span><i style="background:{COR[0]}"></i>Aprovada por Graham</span>'
+         f'<span><i style="background:{COR[1]}"></i>Abaixo do nº, reprovada</span>'
+         f'<span><i style="background:{COR[2]}"></i>Sem margem</span>'
+         '<span><b>★</b>também Bazin</span>'
+         + ('<span><i class="rg"></i>sua carteira</span>' if tem_c & set(m["Ticker"]) else "")
+         + '</div><div class="yt">↑ margem de Graham</div>'
+         f'<div class="pl" style="height:{H}px">'
+         f'<div class="zn" style="width:{X(-20):.2f}%;height:{Y(0):.2f}%"></div>'
+         '<div class="qz">✦ Caiu e tem margem</div>'
+         f'<div class="ql" style="right:6px;top:7px">tem margem, caiu pouco</div>'
+         f'<div class="ql" style="left:6px;bottom:6px">caiu sem margem</div>'
+         f'<div class="ql" style="right:6px;bottom:6px">caro, perto da máxima</div>')
+    for v in ty:
+        h += (f'<div class="gy{" z" if v == 0 else ""}" style="top:{Y(v):.2f}%"><span>'
+              f'{"+" if v > 0 else "−" if v < 0 else ""}{abs(v)}%</span></div>')
+    if not any(v == 0 for v in ty):
+        h += f'<div class="gy z" style="top:{Y(0):.2f}%"><span>0%</span></div>'
+    for v in tx:
+        h += (f'<div class="gx{" v" if v == -20 else ""}" style="left:{X(v):.2f}%"><span>'
+              f'{"−" if v < 0 else ""}{abs(v)}%</span></div>')
+    # pontos (cinzas por baixo)
+    for _, r in m.sort_values("_g", ascending=False).iterrows():
+        tk, g_ = r["Ticker"], int(r["_g"])
+        cls = "pt" + (" s" if r["Bazin aprovada"] else "") + (" c" if tk in tem_c else "")
+        tit = (f'{tk} · queda {_br(r["Da máx. 52s %"], 0)}% · margem {_pct(r["Margem de Graham %"], 0)} · '
+               f'{r["Classificação de Graham"]}')
+        h += (f'<a class="{cls}" href="{link_acao(tk)}" target="_self" title="{esc(tit)}" '
+              f'style="left:{X(r["Da máx. 52s %"]):.2f}%;top:{Y(r["y"]):.2f}%"><i style="background:{COR[g_]}"></i></a>')
+        if tk in pos:
+            k_, o = pos[tk]
+            tr = {"t": f"translate(-50%,calc(-100% - {o}px))", "r": f"translate({o}px,-50%)",
+                  "l": f"translate(calc(-100% - {o}px),-50%)", "b": f"translate(-50%,{o}px)"}[k_]
+            h += (f'<a class="lb{" g" if g_ == 2 else ""}" href="{link_acao(tk)}" target="_self" '
+                  f'style="left:{X(r["Da máx. 52s %"]):.2f}%;top:{Y(r["y"]):.2f}%;transform:{tr}">{esc(tk)}</a>')
+    h += '</div><div class="xt">← caiu mais · queda desde a máxima de 52 semanas</div>'
+    if quad.any():
+        n_q = int(quad.sum())
+        h += (f'<div class="pz"><b>{n_q} {"pechincha" if n_q == 1 else "pechinchas"}</b> pelo gráfico: caíram 20% ou '
+              'mais e estão abaixo do nº de Graham.<div class="ch">' + "".join(
+                  f'<a class="tk" href="{link_acao(r_["Ticker"])}" target="_self">{esc(r_["Ticker"])}'
+                  f'<small>{_pct(r_["Margem de Graham %"], 0)}</small></a>'
+                  for _, r_ in m[quad].sort_values("Margem de Graham %", ascending=False).iterrows()) + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.caption("Margem acima de 300% aparece no limite de cima. Sem lucro positivo não há número de Graham: essas ações "
+               "não aparecem no gráfico. Pechincha aqui é candidata a estudo, não ordem de compra.")
+
+
 def termometro_sr_mercado(dados, tab):
     """Humor do mercado hoje, por setor e ao longo do tempo."""
     from html import escape as esc
@@ -7136,78 +7278,9 @@ if aba_graham.open:
         st.markdown(
             "Para Graham, a queda de uma ação **não é sinal de venda nem de compra**. Ela só importa quando abre uma "
             "**margem de segurança**: preço bem abaixo do valor que os lucros e o patrimônio da empresa sustentam. "
-            "Ações que caíram muito e ainda passam nos critérios ficam no canto superior esquerdo do gráfico.")
+            "Ações que caíram muito e ainda têm margem ficam na área azul, no canto de cima à esquerda.")
 
-        m = tab.dropna(subset=["Margem de Graham %"]).copy()
-        m["y"] = m["Margem de Graham %"].clip(-100, 300)
-        tem_c = {c["t"] for c in st.session_state.get("cart", [])}
-        x0_ = float(min(m["Da máx. 52s %"].min(), -25)) - 4
-        x1_ = float(max(m["Da máx. 52s %"].max(), -5)) + 3
-        y0_ = float(min(m["y"].min(), -20)) - 20
-        y1_ = float(max(m["y"].max(), 50)) * 1.15 + 10
-        quad = (m["Da máx. 52s %"] <= -20) & (m["y"] > 0)
-        # rótulos que ficariam um em cima do outro vão para o lado
-        pos_r, usados = {}, []
-        for _, r_ in m.sort_values("y", ascending=False).iterrows():
-            xx, yy = r_["Da máx. 52s %"], r_["y"]
-            perto = any(abs(xx - a_) < 3.5 and abs(yy - b_) < (y1_ - y0_) * .07 for a_, b_ in usados)
-            pos_r[r_["Ticker"]] = "middle left" if perto else "top center"
-            usados.append((xx, yy))
-        fig = go.Figure()
-        for xa, xb, ya, yb, cor_q in ((x0_, -20, 0, y1_, "rgba(31,138,76,.10)"), (x0_, -20, y0_, 0, "rgba(194,59,59,.07)"),
-                                      (-20, x1_, 0, y1_, "rgba(59,111,214,.06)"), (-20, x1_, y0_, 0, "rgba(128,128,128,.06)")):
-            fig.add_shape(type="rect", x0=xa, x1=xb, y0=ya, y1=yb, fillcolor=cor_q, line_width=0, layer="below")
-        for xq, yq, an, txt_q, cor_t in ((x0_, y1_, "left", "Caiu e tem margem", "#1f8a4c"),
-                                         (x1_, y1_, "right", "Tem margem, caiu pouco", "#3b6fd6"),
-                                         (x0_, y0_, "left", "Caiu sem margem: cuidado", "#c23b3b"),
-                                         (x1_, y0_, "right", "Caro e perto da máxima", "#6b7280")):
-            fig.add_annotation(x=xq, y=yq, xanchor=an, yanchor="top" if yq > 0 else "bottom", showarrow=False,
-                               text=f"<b>{txt_q}</b>", font=dict(color=cor_t, size=10 if CELULAR else 12), xshift=4 if an == "left" else -4)
-        for classe, cor in CORES.items():
-            d = m[m["Classificação de Graham"] == classe]
-            if len(d):
-                rotulo = (quad.loc[d.index] | d["Bazin aprovada"] | d["Ticker"].isin(tem_c)) if CELULAR else \
-                    pd.Series(True, index=d.index)
-                fig.add_trace(go.Scatter(
-                    x=d["Da máx. 52s %"], y=d["y"], mode="markers+text",
-                    text=[t_ if r_ else "" for t_, r_ in zip(d["Ticker"], rotulo)],
-                    customdata=np.c_[d["Ticker"], d["Margem de Graham %"].round(0)],
-                    hovertemplate="<b>%{customdata[0]}</b><br>queda %{x:.0f}% · margem %{customdata[1]:.0f}%<extra>"
-                                  + classe + "</extra>",
-                    textposition=[pos_r.get(t_, "top center") for t_ in d["Ticker"]],
-                    textfont=dict(size=9, color=cor), name=classe,
-                    marker=dict(size=[16 if b_ else 11 for b_ in d["Bazin aprovada"]], color=cor, opacity=.9,
-                                line=dict(width=1, color="#fff"),
-                                symbol=["star" if b_ else "circle" for b_ in d["Bazin aprovada"]])))
-        mc = m[m["Ticker"].isin(tem_c)]
-        if len(mc):
-            fig.add_trace(go.Scatter(x=mc["Da máx. 52s %"], y=mc["y"], mode="markers", name="Na sua carteira",
-                                     customdata=np.c_[mc["Ticker"], mc["Margem de Graham %"].round(0)],
-                                     hovertemplate="<b>%{customdata[0]}</b> (sua)<extra></extra>",
-                                     marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(width=2, color="#3b6fd6"))))
-        fig.add_hline(y=0, line_dash="dot", line_color="rgba(80,80,80,.6)")
-        fig.add_vline(x=-20, line_dash="dot", line_color="rgba(80,80,80,.6)")
-        fig.add_annotation(x=x1_, y=0, xanchor="right", yanchor="bottom", showarrow=False, xshift=-4,
-                           text="preço = nº de Graham", font=dict(size=9, color="#6b7280"))
-        fig.add_annotation(x=-20, y=y1_ * .86, xanchor="left", showarrow=False, xshift=3,
-                           text="queda de 20%", font=dict(size=9, color="#6b7280"))
-        fig.update_layout(xaxis=dict(title="Queda desde a máxima de 52 semanas (%)", range=[x0_, x1_], ticksuffix="%"),
-                          yaxis=dict(title="Margem de Graham (%)", range=[y0_, y1_], ticksuffix="%"),
-                          margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation="h", y=-0.2), hovermode="closest")
-        mostrar(fig, 560, 560, clique="sr_disp", tk_de="customdata", leg_y=-0.2)
-        n_q = int(quad.sum())
-        if n_q:
-            from html import escape as _e2
-            st.markdown(SMX_CSS + '<div class="smx" style="padding:9px 12px"><div style="font-size:.86rem"><b>'
-                        f'{n_q} {"ação" if n_q == 1 else "ações"} no canto verde</b> (caíram 20% ou mais e estão abaixo '
-                        'do nº de Graham):</div><div class="ch">' + "".join(
-                            f'<a class="tk" href="{link_acao(r_["Ticker"])}" target="_self">{_e2(r_["Ticker"])}'
-                            f'<small>{_pct(r_["Margem de Graham %"], 0)}</small></a>'
-                            for _, r_ in m[quad].sort_values("Margem de Graham %", ascending=False).iterrows())
-                        + '</div></div>', unsafe_allow_html=True)
-        st.caption("★ = também aprovada por Bazin (dividendos ≥ 6% por 3 anos). Círculo azul = ação da sua carteira. "
-                   "Toque num ponto para abrir a análise. Margem acima de 300% aparece no topo. Sem lucro positivo não "
-                   "há número de Graham: essas ações não aparecem no gráfico.")
+        _sm_dispersao(tab)
 
         st.subheader("Oportunidades, pela ótica de Graham e Bazin")
         n_ap = int(f["Aprovada"].sum())
