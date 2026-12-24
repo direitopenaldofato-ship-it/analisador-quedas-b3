@@ -196,13 +196,14 @@ def sinal(x):
     return "verde" if x >= 0 else "vermelho"
 
 
-def mostrar(fig, altura_pc, altura_cel=None, clique=None):
+def mostrar(fig, altura_pc, altura_cel=None, clique=None, tk_de="y", leg_y=None):
     """Plota com altura adequada e sem capturar o toque (deixa a página rolar no celular).
     clique = nome: tocar numa barra/ponto abre a análise da ação (o ticker vem do eixo y)."""
     fig.update_layout(height=(altura_cel or altura_pc) if CELULAR else altura_pc, separators=",.")
     if CELULAR:
         tem_eixo = bool(fig.layout.xaxis.title.text)
-        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.35 if tem_eixo else -0.12))
+        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=leg_y if leg_y is not None else
+                                                      (-0.35 if tem_eixo else -0.12)))
     if CELULAR or clique:
         # Eixos travados: arrastar o dedo rola a página em vez de mover o gráfico.
         fig.update_xaxes(fixedrange=True)
@@ -215,7 +216,11 @@ def mostrar(fig, altura_pc, altura_cel=None, clique=None):
     ev = st.plotly_chart(fig, width="stretch", config=cfg, on_select="rerun", selection_mode="points",
                          key=f"graf_{clique}")
     pts = list(getattr(ev.selection, "points", []) or []) if ev else []
-    tk = pts[0].get("y") if pts else None
+    if pts and tk_de == "customdata":
+        cd_ = pts[0].get("customdata")
+        tk = cd_[0] if isinstance(cd_, (list, tuple)) and cd_ else cd_
+    else:
+        tk = pts[0].get("y") if pts else None
     chave = f"ult_graf_{clique}"
     if tk and tk != st.session_state.get(chave):
         st.session_state[chave] = tk
@@ -7135,26 +7140,74 @@ if aba_graham.open:
 
         m = tab.dropna(subset=["Margem de Graham %"]).copy()
         m["y"] = m["Margem de Graham %"].clip(-100, 300)
+        tem_c = {c["t"] for c in st.session_state.get("cart", [])}
+        x0_ = float(min(m["Da máx. 52s %"].min(), -25)) - 4
+        x1_ = float(max(m["Da máx. 52s %"].max(), -5)) + 3
+        y0_ = float(min(m["y"].min(), -20)) - 20
+        y1_ = float(max(m["y"].max(), 50)) * 1.15 + 10
+        quad = (m["Da máx. 52s %"] <= -20) & (m["y"] > 0)
+        # rótulos que ficariam um em cima do outro vão para o lado
+        pos_r, usados = {}, []
+        for _, r_ in m.sort_values("y", ascending=False).iterrows():
+            xx, yy = r_["Da máx. 52s %"], r_["y"]
+            perto = any(abs(xx - a_) < 3.5 and abs(yy - b_) < (y1_ - y0_) * .07 for a_, b_ in usados)
+            pos_r[r_["Ticker"]] = "middle left" if perto else "top center"
+            usados.append((xx, yy))
         fig = go.Figure()
+        for xa, xb, ya, yb, cor_q in ((x0_, -20, 0, y1_, "rgba(31,138,76,.10)"), (x0_, -20, y0_, 0, "rgba(194,59,59,.07)"),
+                                      (-20, x1_, 0, y1_, "rgba(59,111,214,.06)"), (-20, x1_, y0_, 0, "rgba(128,128,128,.06)")):
+            fig.add_shape(type="rect", x0=xa, x1=xb, y0=ya, y1=yb, fillcolor=cor_q, line_width=0, layer="below")
+        for xq, yq, an, txt_q, cor_t in ((x0_, y1_, "left", "Caiu e tem margem", "#1f8a4c"),
+                                         (x1_, y1_, "right", "Tem margem, caiu pouco", "#3b6fd6"),
+                                         (x0_, y0_, "left", "Caiu sem margem: cuidado", "#c23b3b"),
+                                         (x1_, y0_, "right", "Caro e perto da máxima", "#6b7280")):
+            fig.add_annotation(x=xq, y=yq, xanchor=an, yanchor="top" if yq > 0 else "bottom", showarrow=False,
+                               text=f"<b>{txt_q}</b>", font=dict(color=cor_t, size=10 if CELULAR else 12), xshift=4 if an == "left" else -4)
         for classe, cor in CORES.items():
             d = m[m["Classificação de Graham"] == classe]
             if len(d):
+                rotulo = (quad.loc[d.index] | d["Bazin aprovada"] | d["Ticker"].isin(tem_c)) if CELULAR else \
+                    pd.Series(True, index=d.index)
                 fig.add_trace(go.Scatter(
-                    x=d["Da máx. 52s %"], y=d["y"], mode="markers" if CELULAR else "markers+text",
-                    text=d["Ticker"], hovertext=d["Ticker"] + " · " + d["Sr. Mercado"], hoverinfo="text+x+y",
-                    textposition="top center", textfont_size=9, name=classe,
-                    marker=dict(size=[15 if b_ else 10 for b_ in d["Bazin aprovada"]], color=cor,
+                    x=d["Da máx. 52s %"], y=d["y"], mode="markers+text",
+                    text=[t_ if r_ else "" for t_, r_ in zip(d["Ticker"], rotulo)],
+                    customdata=np.c_[d["Ticker"], d["Margem de Graham %"].round(0)],
+                    hovertemplate="<b>%{customdata[0]}</b><br>queda %{x:.0f}% · margem %{customdata[1]:.0f}%<extra>"
+                                  + classe + "</extra>",
+                    textposition=[pos_r.get(t_, "top center") for t_ in d["Ticker"]],
+                    textfont=dict(size=9, color=cor), name=classe,
+                    marker=dict(size=[16 if b_ else 11 for b_ in d["Bazin aprovada"]], color=cor, opacity=.9,
+                                line=dict(width=1, color="#fff"),
                                 symbol=["star" if b_ else "circle" for b_ in d["Bazin aprovada"]])))
-        fig.add_hline(y=0, line_dash="dot", annotation_text="preço = nº de Graham")
-        fig.add_vline(x=-20, line_dash="dot")
-        fig.add_annotation(x=m["Da máx. 52s %"].min(), y=290, xanchor="left", showarrow=False,
-                           text="Caiu muito e tem margem", font=dict(color="#1f8a4c"))
-        fig.update_layout(xaxis_title="Queda desde a máxima de 52 semanas (%)",
-                          yaxis_title="Margem de Graham (%, limitada a 300)", margin=dict(l=10, r=10, t=10, b=10),
-                          legend=dict(orientation="h", y=-0.2))
-        mostrar(fig, 560, 460)
-        st.caption("★ = também aprovada por Bazin (dividendos ≥ 6% por 3 anos). Sem lucro positivo não há número "
-                   "de Graham: essas ações não aparecem no gráfico.")
+        mc = m[m["Ticker"].isin(tem_c)]
+        if len(mc):
+            fig.add_trace(go.Scatter(x=mc["Da máx. 52s %"], y=mc["y"], mode="markers", name="Na sua carteira",
+                                     customdata=np.c_[mc["Ticker"], mc["Margem de Graham %"].round(0)],
+                                     hovertemplate="<b>%{customdata[0]}</b> (sua)<extra></extra>",
+                                     marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(width=2, color="#3b6fd6"))))
+        fig.add_hline(y=0, line_dash="dot", line_color="rgba(80,80,80,.6)")
+        fig.add_vline(x=-20, line_dash="dot", line_color="rgba(80,80,80,.6)")
+        fig.add_annotation(x=x1_, y=0, xanchor="right", yanchor="bottom", showarrow=False, xshift=-4,
+                           text="preço = nº de Graham", font=dict(size=9, color="#6b7280"))
+        fig.add_annotation(x=-20, y=y1_ * .86, xanchor="left", showarrow=False, xshift=3,
+                           text="queda de 20%", font=dict(size=9, color="#6b7280"))
+        fig.update_layout(xaxis=dict(title="Queda desde a máxima de 52 semanas (%)", range=[x0_, x1_], ticksuffix="%"),
+                          yaxis=dict(title="Margem de Graham (%)", range=[y0_, y1_], ticksuffix="%"),
+                          margin=dict(l=10, r=10, t=10, b=10), legend=dict(orientation="h", y=-0.2), hovermode="closest")
+        mostrar(fig, 560, 560, clique="sr_disp", tk_de="customdata", leg_y=-0.2)
+        n_q = int(quad.sum())
+        if n_q:
+            from html import escape as _e2
+            st.markdown(SMX_CSS + '<div class="smx" style="padding:9px 12px"><div style="font-size:.86rem"><b>'
+                        f'{n_q} {"ação" if n_q == 1 else "ações"} no canto verde</b> (caíram 20% ou mais e estão abaixo '
+                        'do nº de Graham):</div><div class="ch">' + "".join(
+                            f'<a class="tk" href="{link_acao(r_["Ticker"])}" target="_self">{_e2(r_["Ticker"])}'
+                            f'<small>{_pct(r_["Margem de Graham %"], 0)}</small></a>'
+                            for _, r_ in m[quad].sort_values("Margem de Graham %", ascending=False).iterrows())
+                        + '</div></div>', unsafe_allow_html=True)
+        st.caption("★ = também aprovada por Bazin (dividendos ≥ 6% por 3 anos). Círculo azul = ação da sua carteira. "
+                   "Toque num ponto para abrir a análise. Margem acima de 300% aparece no topo. Sem lucro positivo não "
+                   "há número de Graham: essas ações não aparecem no gráfico.")
 
         st.subheader("Oportunidades, pela ótica de Graham e Bazin")
         n_ap = int(f["Aprovada"].sum())
