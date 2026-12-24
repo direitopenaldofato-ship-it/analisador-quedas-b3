@@ -6203,6 +6203,117 @@ def _cartao_rank(pos, r, per, ib_var, px):
     return h + d + '</div>'
 
 
+RKP_CSS = """<style>
+.rkp{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 10px;margin:6px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.rkp .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.rkp .sb{font-size:.8rem;opacity:.72;margin:3px 0 10px;line-height:1.45}
+.rkp .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.73rem;margin-bottom:8px}
+.rkp .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.rkp .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.rkp .rw{display:grid;grid-template-columns:24px 80px 1fr 50px;align-items:center;gap:0 6px;padding:5px 0;
+text-decoration:none!important;color:inherit}
+.rkp .rw .n{font-size:.72rem;font-weight:700;opacity:.5}
+.rkp .rw .t{font-weight:800;font-size:.86rem;white-space:nowrap;line-height:1.1}
+.rkp .rw .t small{display:inline-block;font-size:.58rem;font-weight:700;color:#fff;background:#3b6fd6;border-radius:6px;
+padding:0 4px;margin-left:3px;vertical-align:2px}
+.rkp .rw .br{position:relative;height:16px;border-radius:5px;background:rgba(128,128,128,.10)}
+.rkp .rw .br i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.rkp .rw .br em{position:absolute;top:-3px;bottom:-3px;width:0;border-left:1.5px dashed rgba(25,25,25,.55)}
+.rkp .rw .v{text-align:right;font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums}
+.rkp .rw .w{grid-column:3/5;font-size:.68rem;opacity:.75;margin-top:1px;line-height:1.2}
+.rkp .ib{display:grid;grid-template-columns:24px 80px 1fr 50px;gap:0 6px;font-size:.66rem;opacity:.7;margin:2px 0 4px}
+.rkp .ib span{grid-column:3/4;position:relative;height:12px}
+.rkp .ib span b{position:absolute;transform:translateX(-50%);white-space:nowrap;font-weight:700}
+.rkp .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:8px;padding-top:9px;font-size:.8rem;line-height:1.45}
+.rkp .ft .ch{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 6px}
+.rkp .ft .ch a{display:inline-block;border:1px solid rgba(59,111,214,.45);background:rgba(59,111,214,.06);border-radius:11px;
+padding:1px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.rkp .ft .ch a small{font-weight:600;opacity:.7;margin-left:3px}
+.rkc{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:.72rem;margin:2px 0 4px}
+.rkc th{font-size:.64rem;opacity:.65;font-weight:600;text-align:center;padding:2px 0;border:none}
+.rkc td{text-align:center;border-radius:6px;padding:6px 0;font-weight:700;font-variant-numeric:tabular-nums;border:none}
+.rkc tr,.rkc th,.rkc td{border:none!important}
+.rkc td.tk,.rkc th.tk{text-align:left;padding-left:2px;width:64px;background:none}
+.rkc td.tk a{font-weight:800;text-decoration:none!important}
+</style>"""
+_RK_TOM = {"bom": ("#1f8a4c", "parece exagero"), "atencao": ("#d07a00", "pede leitura"),
+           "ruim": ("#c23b3b", "caiu com motivo"), "neutro": ("#9aa4b2", "sem leitura clara")}
+
+
+def _rk_painel(t, per, col, ib_var):
+    """As 10 maiores quedas em barras, coloridas pelo motivo da queda, com o Ibovespa como referência."""
+    from html import escape as esc
+    pont = per == "Pontuação"
+    top = t.head(10) if pont else t[t[col] < 0].head(10)
+    if top.empty:
+        st.markdown(RKP_CSS + f'<div class="rkp"><div class="hd">📈 Nenhuma ação caiu {rk.NOME_LONGO[per]}</div>'
+                    '<div class="sb">Com os filtros escolhidos, todas ficaram estáveis ou subiram.</div></div>',
+                    unsafe_allow_html=True)
+        return
+    toms = {}
+    for tk_ in top["Ticker"]:
+        q_ = _queda(tk_)
+        toms[tk_] = (q_.get("tom", "neutro") if q_ else "neutro", q_.get("curto", "") if q_ else "")
+    cnt = {k: sum(1 for v_ in toms.values() if v_[0] == k) for k in _RK_TOM}
+    if pont:
+        mx = 100.0
+        fortes = int((t[col] >= 50).sum())
+        sub = (f'{len(t)} ações analisadas · {fortes} com queda forte (pontuação 50 ou mais) · mediana '
+               f'{t[col].median():.0f} de 100.')
+    else:
+        mx = max(float(-top[col].min()), abs(ib_var) if pd.notna(ib_var) else 0, 1.0)
+        caiu = int((t[col] < 0).sum())
+        sub = ((f'Ibovespa {_pct(ib_var, 1)} {rk.NOME_LONGO[per]} · ' if pd.notna(ib_var) else "")
+               + f'{caiu} de {len(t)} caíram · mediana {_pct(t[col].median(), 1)}.')
+    tem_c = {c["t"] for c in st.session_state.get("cart", [])}
+    h = (RKP_CSS + '<div class="rkp"><div class="hd">📉 '
+         + (f'As {len(top)} quedas mais intensas' if pont else f'As {len(top)} maiores quedas {rk.NOME_LONGO[per]}')
+         + f'</div><div class="sb">{esc(sub)}</div><div class="lgd">'
+         + "".join(f'<span><i style="background:{c_}"></i>{cnt[k]} {esc(n_)}</span>'
+                   for k, (c_, n_) in _RK_TOM.items() if cnt[k]) + '</div>')
+    ib_pos = None
+    if not pont and pd.notna(ib_var) and ib_var < 0:
+        ib_pos = min(-ib_var / mx * 100, 100)
+        h += f'<div class="ib"><span><b style="left:{ib_pos:.1f}%">Ibovespa {_pct(ib_var, 1)}</b></span></div>'
+    elif pont:
+        h += '<div class="ib"><span><b style="left:50%">forte a partir de 50</b></span></div>'
+        ib_pos = 50.0
+    for i, (_, r) in enumerate(top.iterrows()):
+        tk = r["Ticker"]
+        v = float(r[col])
+        tom, curto = toms[tk]
+        cor = _RK_TOM[tom][0]
+        larg = (v / mx * 100) if pont else max(-v, 0) / mx * 100
+        val = f"{v:.0f}" if pont else _pct(v, 1)
+        h += (f'<a class="rw" href="{link_acao(tk)}" target="_self"><span class="n">#{i + 1}</span>'
+              f'<span class="t">{esc(tk)}' + ('<small>sua</small>' if tk in tem_c else "") + '</span>'
+              f'<span class="br"><i style="width:{max(larg, 1.5):.1f}%;background:{cor}"></i>'
+              + (f'<em style="left:{ib_pos:.1f}%"></em>' if ib_pos is not None else "") + '</span>'
+              f'<span class="v" style="color:{cor if tom != "neutro" else "inherit"}">{val}</span>'
+              f'<span class="n"></span><span></span><span class="w">{esc(curto or _RK_TOM[tom][1])}</span></a>')
+    pos_c = [(tk_, i + 1) for i, tk_ in enumerate(t["Ticker"]) if tk_ in tem_c]
+    h += '<div class="ft">'
+    if pos_c:
+        h += ('<b>📂 Suas ações no ranking</b><div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(tk_)}" target="_self">{esc(tk_)}<small>#{p_} de {len(t)}</small></a>'
+            for tk_, p_ in pos_c) + '</div>')
+    h += ('<span style="opacity:.8">Cor = o que o “Por que caiu” encontrou. Graham: ação que caiu não está barata só '
+          'por isso. As que seguem aprovadas pelos livros e ficaram abaixo do preço máximo estão em “Ações em '
+          'promoção”.</span></div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _rk_cor(v):
+    """Cor da célula do mapa de calor: vermelho (caiu), cinza claro (0) e verde (subiu), limitada a ±30%."""
+    if pd.isna(v):
+        return "rgba(128,128,128,.08)", "inherit"
+    f = min(abs(v) / 30, 1) ** .8
+    a, b = (0xf1, 0xf1, 0xf3), ((0xc2, 0x3b, 0x3b) if v < 0 else (0x1f, 0x8a, 0x4c))
+    c = tuple(round(a[k] + (b[k] - a[k]) * f) for k in range(3))
+    return "#%02x%02x%02x" % c, ("#ffffff" if f > .5 else "#191919")
+
+
 def ranking_quedas():
     from html import escape as esc
     per0 = rk.DA_COLUNA.get(horizonte, "Pontuação")
@@ -6229,50 +6340,7 @@ def ranking_quedas():
     if t.empty:
         st.info("Nenhuma ação com esses filtros.")
         return
-    if per == "Pontuação":
-        fortes = t[t[col] >= 50]
-        cartoes([("Analisadas", f"{len(t)}", "com os filtros", None),
-                 ("Queda intensa", f"{len(fortes)}", "pontuação ≥ 50", "vermelho" if len(fortes) else None,
-                  list(fortes["Ticker"])),
-                 ("Pontuação mediana", f"{t[col].median():.0f}", "de 0 a 100", None),
-                 ("Mais castigada", t.iloc[0]["Ticker"], f"pontuação {t.iloc[0][col]:.0f}", "vermelho")])
-    else:
-        caiu = t[t[col] < 0]
-        pior_ib = t[t[col] < ib_var] if pd.notna(ib_var) else t.iloc[0:0]
-        cartoes([("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", rk.NOME_LONGO[per],
-                  ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None),
-                 ("Caíram", f"{len(caiu)} de {len(t)}", rk.NOME_LONGO[per], None, list(caiu["Ticker"])),
-                 ("Variação mediana", _pct(t[col].median(), 1), "das ações filtradas", None),
-                 ("Piores que o Ibovespa", f"{len(pior_ib)}", "caíram mais que o índice", None,
-                  list(pior_ib["Ticker"]))])
-
-    # leitura do dia: das 10 primeiras, quais parecem exagero do mercado e quais têm motivo
-    top10 = t.head(10)
-    lei = {"bom": [], "ruim": [], "atencao": [], "neutro": []}
-    for tk_ in top10["Ticker"]:
-        q_ = _queda(tk_)
-        lei[q_.get("tom", "neutro") if q_ else "neutro"].append(tk_)
-    lst = lambda xs: ", ".join(xs[:5]) + ("…" if len(xs) > 5 else "")
-    itens_ = []
-    if lei["bom"]:
-        itens_.append(f'<li><b style="color:#1f8a4c">{len(lei["bom"])} parece{"m" if len(lei["bom"]) > 1 else ""} '
-                      f'exagero do Sr. Mercado</b> (caíram com o mercado ou o setor, sem notícia ruim): '
-                      f'{lst(lei["bom"])}.</li>')
-    if lei["atencao"]:
-        itens_.append(f'<li><b style="color:#d07a00">{len(lei["atencao"])} pede{"m" if len(lei["atencao"]) > 1 else ""} '
-                      f'leitura</b> (caíram mais que o setor ou têm comunicados): {lst(lei["atencao"])}.</li>')
-    if lei["ruim"]:
-        itens_.append(f'<li><b style="color:#c23b3b">{len(lei["ruim"])} caíra{"m" if len(lei["ruim"]) > 1 else ""} '
-                      f'com motivo</b> (lucro, dividendos ou notícia negativa): {lst(lei["ruim"])}.</li>')
-    if lei["neutro"]:
-        itens_.append(f'<li>{len(lei["neutro"])} sem leitura clara: {lst(lei["neutro"])}.</li>')
-    cor_ = "#1f8a4c" if len(lei["bom"]) >= len(lei["ruim"]) + len(lei["atencao"]) else "#d07a00"
-    st.markdown(SM_CSS, unsafe_allow_html=True)
-    st.markdown(f'<div class="rkv" style="background:{cor_}12;border-left:4px solid {cor_}">'
-                f'<b>📌 Leitura das {len(top10)} maiores quedas:</b><ul>{"".join(itens_)}</ul>'
-                f'<div style="margin-top:4px;font-size:.84rem;opacity:.85">Graham: ação que caiu não está barata só '
-                f'por isso. As que seguem aprovadas pelos livros e ficaram abaixo do preço máximo estão em '
-                f'“Ações em promoção”.</div></div>', unsafe_allow_html=True)
+    _rk_painel(t, per, col, ib_var)
 
     st.subheader(f"Maiores quedas · {rk.NOME_LONGO[per]}" if per != "Pontuação" else "Quedas mais intensas")
     todas = st.toggle(f"Mostrar todas as {len(t)}", value=False, key="rk_todas") if len(t) > 10 else True
@@ -6294,19 +6362,18 @@ def ranking_quedas():
     cols_h = ["Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %", "Da máx. 52s %"]
     rot_h = ["Hoje", "5d", "1m", "3m", "6m", "12m", "Máx."]
     hm = t.head(30 if not todas else len(t))
-    z = hm[cols_h].values.astype(float)
-    zc = np.clip(z, -30, 30)
-    txt = [[("" if np.isnan(v_) else "0" if round(v_) == 0 else f"{round(v_):+d}".replace("-", "−"))
-            for v_ in linha] for linha in z]
-    fig = go.Figure(go.Heatmap(z=zc, x=rot_h, y=hm["Ticker"], text=txt, texttemplate="%{text}",
-                               textfont=dict(size=10 if CELULAR else 11), colorscale=[[0, "#b42318"], [0.5, "#f4f4f5"],
-                                                                                     [1, "#1f8a4c"]],
-                               zmin=-30, zmax=30, showscale=False, xgap=2, ygap=2,
-                               customdata=z, hovertemplate="%{y} · %{x}: %{customdata:+.1f}%<extra></extra>"))
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=10, b=10), xaxis_side="top",
-                      plot_bgcolor="rgba(0,0,0,0)")
-    mostrar(fig, max(320, 26 * len(hm) + 40), max(300, 24 * len(hm) + 40))
-    st.caption("Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a variação real.")
+    h_ = ('<table class="rkc"><tr><th class="tk"></th>' + "".join(f'<th>{r_}</th>' for r_ in rot_h) + '</tr>')
+    for _, r in hm.iterrows():
+        h_ += f'<tr><td class="tk"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self">{r["Ticker"]}</a></td>'
+        for c_ in cols_h:
+            v_ = r[c_]
+            bg, fg = _rk_cor(v_)
+            txt_ = "" if pd.isna(v_) else "0" if round(v_) == 0 else f"{round(v_):+d}".replace("-", "−")
+            h_ += f'<td style="background:{bg};color:{fg}" title="{r["Ticker"]} · {c_}: {_pct(v_, 1)}">{txt_}</td>'
+        h_ += '</tr>'
+    st.markdown(RKP_CSS + h_ + '</table>', unsafe_allow_html=True)
+    st.caption("Números em %. Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a "
+               "variação real. Toque no ticker para abrir a análise.")
 
     panorama_quedas()
 
