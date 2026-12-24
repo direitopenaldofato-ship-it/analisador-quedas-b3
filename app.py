@@ -5172,16 +5172,42 @@ def minha_carteira():
     hoje = (ok["Valor (R$)"] * ok["Dia %"] / (100 + ok["Dia %"])).sum()
     st.markdown(SM_CSS, unsafe_allow_html=True)
     st.markdown(CX_CSS, unsafe_allow_html=True)
-    cartoes([("Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", None),
-             ("Resultado", f"{'+' if res >= 0 else '−'}R$ {_br(abs(res), 0)}",
-              _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", "verde" if res >= 0 else "vermelho"),
-             ("Hoje", f"{'+' if hoje >= 0 else '−'}R$ {_br(abs(hoje), 0)}",
-              _pct(hoje / (valor - hoje) * 100 if valor - hoje else 0, 2) + " no dia", "verde" if hoje >= 0 else "vermelho"),
-             ("Dividendos/ano", f"R$ {_br(divs, 0)}", f"≈ R$ {_br(divs / 12, 0)} por mês", "verde" if divs else None),
-             ("Yield sobre o custo", f"{_br(divs / custo * 100 if custo else 0, 1)}%",
-              f"meta de Bazin: {_br(dy_min, 1)}%", "verde" if custo and divs / custo * 100 >= dy_min else "vermelho"),
-             ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
-              "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
+    def rs(x):
+        return f"R$ {_br(abs(x), 2 if abs(x) < 100 else 0)}"
+
+    def sn(x):
+        return "+" if x >= 0 else "−"
+    yoc = divs / custo * 100 if custo else 0
+    c_res = "#1f8a4c" if res >= 0 else "#c23b3b"
+    c_hj = "#1f8a4c" if hoje >= 0 else "#c23b3b"
+    p_val = ok.sort_values("Valor (R$)", ascending=False)
+    p_res = ok.dropna(subset=["Resultado %"]).sort_values("Resultado %", ascending=res < 0)
+    p_dia = ok.dropna(subset=["Dia %"]).sort_values("Dia %", ascending=hoje < 0)
+    p_div = ok[ok["Dividendos/ano (R$)"] > 0].sort_values("Dividendos/ano (R$)", ascending=False)
+    p_yoc = ok.dropna(subset=["Yield s/ custo %"]).query("`Yield s/ custo %` > 0").sort_values("Yield s/ custo %",
+                                                                                                  ascending=False)
+    p_set = pos.sort_values(["Setor", "Ticker"])
+    atalhos([("💼", "Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", "#3b6fd6",
+              list(p_val["Ticker"]),
+              {"vals": {r["Ticker"]: f'{rs(r["Valor (R$)"])} · {r["Peso %"]:.0f}%' for _, r in p_val.iterrows()}}),
+             ("📈" if res >= 0 else "📉", "Resultado", f"{sn(res)}{rs(res)}",
+              _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", c_res, list(p_res["Ticker"]),
+              {"vals": {r["Ticker"]: f'{_pct(r["Resultado %"], 0)} · {sn(r["Resultado (R$)"])}{rs(r["Resultado (R$)"])}'
+                        for _, r in p_res.iterrows()}}),
+             ("🗓️", "Hoje", f"{sn(hoje)}{rs(hoje)}",
+              _pct(hoje / (valor - hoje) * 100 if valor - hoje else 0, 2) + " no dia", c_hj, list(p_dia["Ticker"]),
+              {"vals": {r["Ticker"]: _pct(r["Dia %"], 1) for _, r in p_dia.iterrows()}}),
+             ("💰", "Dividendos por ano", f"R$ {_br(divs, 0)}", f"≈ {rs(divs / 12)} por mês", "#0e7c86",
+              list(p_div["Ticker"]),
+              {"vals": {r["Ticker"]: f'{rs(r["Dividendos/ano (R$)"])}/ano' for _, r in p_div.iterrows()},
+               "vazio": "nenhuma paga dividendos"}),
+             ("🎯", "Yield sobre o custo", f"{_br(yoc, 1)}%", f"meta de Bazin: {_br(dy_min, 1)}%",
+              "#1f8a4c" if yoc >= dy_min else "#b7791f", list(p_yoc["Ticker"]),
+              {"vals": {r["Ticker"]: f'{_br(r["Yield s/ custo %"], 1)}%' for _, r in p_yoc.iterrows()},
+               "vazio": "sem dividendos ainda"}),
+             ("🧩", "Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}", "os livros pedem 10 a 30 ações",
+              "#1f8a4c" if len(pos) >= 10 else "#7c3aed", list(p_set["Ticker"]),
+              {"vals": {r["Ticker"]: str(r["Setor"]) for _, r in p_set.iterrows() if pd.notna(r["Setor"])}})])
 
     _ct_resumo(pos, ofi_c)
 
@@ -5768,14 +5794,16 @@ def painel_topo():
 
 AT_CSS = """<style>
 .atg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 12px}
-@media (min-width:900px){.atg{grid-template-columns:repeat(4,minmax(0,1fr))}.atg.c5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:900px){.atg{grid-template-columns:repeat(4,minmax(0,1fr))}.atg.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.atg.c6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .at{border:1px solid rgba(128,128,128,.2);border-radius:16px;padding:11px 12px 10px;text-align:left;
 box-shadow:0 2px 8px rgba(0,0,0,.04);min-width:0}
 .at[open]{grid-column:1/-1}
 .at summary{list-style:none;cursor:pointer}.at summary::-webkit-details-marker{display:none}
 .at .tp{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .at .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.15rem}
-.at .n{font-size:1.75rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.at .n{font-size:1.75rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;
+letter-spacing:-.01em}
 .at .t{font-weight:800;font-size:.86rem;margin-top:8px;line-height:1.2}
 .at .s{font-size:.72rem;opacity:.68;margin-top:1px;line-height:1.25}
 .at .pv{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:20px;flex-wrap:nowrap;overflow:hidden}
@@ -5797,18 +5825,24 @@ def _rgba(hx, a):
     return f"rgba({int(hx[0:2], 16)},{int(hx[2:4], 16)},{int(hx[4:6], 16)},{a})"
 
 
+def _tam_num(txt):
+    """Número grande dos cartões: diminui com o tamanho do texto para caber numa linha."""
+    n = len(txt)
+    return 1.75 if n <= 5 else 1.5 if n <= 7 else 1.3 if n <= 8 else 1.15
+
+
 def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
     """Cartões de atalho: ícone, número grande, os primeiros tickers e, ao tocar, a lista completa.
     itens: (ícone, título, número, legenda, cor, tickers[, opções]); opções: vals = {ticker: texto ao lado}
     e vazio = texto quando não há lista."""
     from html import escape as esc
     t_ = tab.set_index("Ticker")
-    h = AT_CSS + f'<div class="atg{" c5" if len(itens) == 5 else ""}">'
+    h = AT_CSS + f'<div class="atg{" c5" if len(itens) == 5 else " c6" if len(itens) == 6 else ""}">'
     for it in itens:
         ic, tit, num, sub, cor, tks = it[:6]
         op = it[6] if len(it) > 6 else {}
         topo = (f'<div class="tp"><span class="ic" style="background:{_rgba(cor, .13)}">{ic}</span>'
-                f'<b class="n" style="color:{cor}">{esc(str(num))}</b></div>'
+                f'<b class="n" style="color:{cor};font-size:{_tam_num(str(num))}rem">{esc(str(num))}</b></div>'
                 f'<div class="t">{esc(tit)}</div><div class="s">{esc(sub)}</div>')
         fundo = f'background:linear-gradient(160deg,{_rgba(cor, .09)} 0%,{_rgba(cor, 0)} 55%)'
         if not tks:
