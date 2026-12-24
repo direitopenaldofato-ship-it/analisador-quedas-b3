@@ -2198,7 +2198,7 @@ def _bz_minha(tab, info, ag):
     reais = lambda v: f"R$&nbsp;{_br(v, 2 if abs(v) < 100 else 0)}"
     pct_ = lambda v: f"{_br(v, 1)}%" if pd.notna(v) else "—"
     grupos = {"comprar": [], "manter": [], "vender": [], "sem": []}
-    renda, custo, fora = 0.0, 0.0, []
+    renda, custo, fora, por_tk = 0.0, 0.0, [], []
     for c in sorted(cart, key=lambda x: -x["q"] * x["pm"]):
         tk = c["t"]
         if tk not in t_.index:
@@ -2250,6 +2250,7 @@ def _bz_minha(tab, info, ag):
         if len(prox):
             pq += (f" 💰 Data com {prox.iloc[0]['Data com']:%d/%m}: você recebe "
                    f"<b>{reais(prox.iloc[0]['Valor (R$)'] * c['q'])}</b>.")
+        por_tk.append((tk, r_ano, yoc, g_))
         grupos[g_].append(
             f'<div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
             f'<span class="cr">{ofn.qtd(c["q"])}</span></div>'
@@ -2270,10 +2271,20 @@ def _bz_minha(tab, info, ag):
              + (f"{nm} {'fica' if nm == 1 else 'ficam'} na carteira, mas sem comprar mais por enquanto. " if nm else "")
              + ("Bazin não vende porque o preço subiu: só quando o dividendo cai abaixo do mínimo por 2 anos ou a "
                 "empresa piora." if not nv else ""))
-    h = (f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}"><div class="n">'
-         f'<div><small>Renda por ano</small><b>{reais(renda)}</b><small>{reais(renda / 12)} por mês</small></div>'
-         f'<div><small>Sobre o que pagou</small><b>{pct_(yoc_t)}</b><small>mínimo de Bazin: {dy_min:g}%</small></div>'
-         f'<div><small>Ações</small><b>{n_ok}</b><small>na análise</small></div></div>{frase}</div>')
+    rs_ = lambda v: f"R$ {_br(v, 2 if abs(v) < 100 else 0)}"
+    p_renda = sorted((x for x in por_tk if x[1] > 0), key=lambda x: -x[1])
+    p_yoc = sorted((x for x in por_tk if pd.notna(x[2]) and x[2] > 0), key=lambda x: -x[2])
+    rot_g = {"comprar": "pode comprar", "manter": "manter", "vender": "venderia", "sem": "sem dividendos"}
+    ordem_g = {"vender": 0, "comprar": 1, "manter": 2, "sem": 3}
+    p_all = sorted(por_tk, key=lambda x: (ordem_g[x[3]], x[0]))
+    atalhos([("💰", "Renda por ano", rs_(renda), f"≈ {rs_(renda / 12)} por mês", "#1f8a4c", [x[0] for x in p_renda],
+              {"vals": {x[0]: f"{rs_(x[1])}/ano" for x in p_renda}, "vazio": "nenhuma paga dividendos"}),
+             ("🎯", "Sobre o que pagou", pct_(yoc_t), f"mínimo de Bazin: {dy_min:g}%",
+              "#1f8a4c" if pd.notna(yoc_t) and yoc_t >= dy_min else "#b7791f", [x[0] for x in p_yoc],
+              {"vals": {x[0]: f"{_br(x[2], 1)}%" for x in p_yoc}, "vazio": "sem dividendos ainda"}),
+             ("🧺", "Ações", n_ok, "na análise de Bazin", "#7c3aed", [x[0] for x in p_all],
+              {"vals": {x[0]: rot_g[x[3]] for x in p_all}})])
+    h = f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}">{frase}</div>'
     cab = {"comprar": ("✅ Pode comprar mais", "#1f8a4c", "passa em todos os critérios"),
            "manter": ("🟡 Manter, sem comprar mais", "#b7791f", "falta algum critério"),
            "vender": ("🔴 Bazin venderia", "#c23b3b", "regra de venda"),
@@ -2769,11 +2780,13 @@ def simulador_bola_de_neve(dy_padrao):
     anos_ = st.slider("Anos", 1, 40, 20, key="bn_anos")
     sim = dv.bola_de_neve(ini, apo, dy_, cr, anos_)
     re_, sa = sim[sim["Reinveste"]].iloc[-1], sim[~sim["Reinveste"]].iloc[-1]
-    cartoes([("Renda mensal reinvestindo", f"R$ {_br(re_['Renda mensal'], 0)}", f"daqui a {anos_} anos", "verde"),
-             ("Renda mensal sem reinvestir", f"R$ {_br(sa['Renda mensal'], 0)}",
-              f"e R$ {_br(sa['Dividendos sacados'], 0)} já sacados", None),
-             ("Patrimônio reinvestindo", f"R$ {_br(re_['Patrimônio'], 0)}",
-              f"R$ {_br(re_['Investido'], 0)} saíram do seu bolso", None)])
+    mult = re_["Renda mensal"] / sa["Renda mensal"] if sa["Renda mensal"] else np.nan
+    atalhos([("❄️", "Reinvestindo", f"R$ {_br(re_['Renda mensal'], 0)}", f"de renda por mês daqui a {anos_} anos",
+              "#1f8a4c", [], {"vazio": f"{_br(mult, 1)}× a renda sem reinvestir" if pd.notna(mult) else ""}),
+             ("💸", "Sem reinvestir", f"R$ {_br(sa['Renda mensal'], 0)}", f"de renda por mês daqui a {anos_} anos",
+              "#6b7280", [], {"vazio": f"e R$ {_br(sa['Dividendos sacados'], 0)} já sacados no caminho"}),
+             ("🏦", "Patrimônio", f"R$ {_br(re_['Patrimônio'], 0)}", f"reinvestindo, daqui a {anos_} anos", "#3b6fd6", [],
+              {"vazio": f"R$ {_br(re_['Investido'], 0)} saíram do seu bolso"})])
     fig = go.Figure()
     for reinv, nome_, cor_ in ((True, "Reinvestindo", "#1f8a4c"), (False, "Sem reinvestir", "#8a8f98")):
         d_ = sim[sim["Reinveste"] == reinv]
@@ -5808,7 +5821,7 @@ def painel_topo():
 AT_CSS = """<style>
 .atg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 12px}
 @media (min-width:900px){.atg{grid-template-columns:repeat(4,minmax(0,1fr))}.atg.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
-.atg.c6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.atg.c6,.atg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .at{border:1px solid rgba(128,128,128,.2);border-radius:16px;padding:11px 12px 10px;text-align:left;
 box-shadow:0 2px 8px rgba(0,0,0,.04);min-width:0}
 .at[open]{grid-column:1/-1}
@@ -5850,7 +5863,7 @@ def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
     e vazio = texto quando não há lista."""
     from html import escape as esc
     t_ = tab.set_index("Ticker")
-    h = AT_CSS + f'<div class="atg{" c5" if len(itens) == 5 else " c6" if len(itens) == 6 else ""}">'
+    h = AT_CSS + f'<div class="atg{ {3: " c3", 5: " c5", 6: " c6"}.get(len(itens), "")}">'
     for it in itens:
         ic, tit, num, sub, cor, tks = it[:6]
         op = it[6] if len(it) > 6 else {}
@@ -5859,7 +5872,8 @@ def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
                 f'<div class="t">{esc(tit)}</div><div class="s">{esc(sub)}</div>')
         fundo = f'background:linear-gradient(160deg,{_rgba(cor, .09)} 0%,{_rgba(cor, 0)} 55%)'
         if not tks:
-            h += f'<div class="at" style="{fundo}">{topo}<div class="vz">{esc(op.get("vazio", "nenhuma hoje"))}</div></div>'
+            vz_ = op.get("vazio", "nenhuma hoje")
+            h += f'<div class="at" style="{fundo}">{topo}' + (f'<div class="vz">{esc(vz_)}</div>' if vz_ else "") + '</div>'
             continue
         pv = "".join(f'<span style="background:{_rgba(cor, .12)};color:{cor}">{esc(t)}</span>' for t in tks[:2])
         if len(tks) > 2:
@@ -8189,22 +8203,35 @@ if aba_bazin.open:
         ag = dv.agenda(provs)
         ag = ag[ag["Ticker"].isin(tab["Ticker"])]
         dy_ab = ab["DY médio 3a %"].mean() if len(ab) else np.nan
-        cartoes([
-            ("Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos", "verde",
-             sorted(ab["Ticker"])),
-            ("Faixa aceitável", f"{(tab['Classificação Bazin'] == 'Bazin: faixa aceitável (5–6%)').sum()}",
-             "yield entre 5% e 6%", None, acoes_onde(tab["Classificação Bazin"] == "Bazin: faixa aceitável (5–6%)")),
-            ("Abaixo do mínimo há 2 anos", f"{tab['Classificação Bazin'].str.startswith('Abaixo').sum()}",
-             "Bazin venderia", "vermelho", acoes_onde(tab["Classificação Bazin"].str.startswith("Abaixo"))),
-            ("Sem dividendos", f"{(tab['Classificação Bazin'] == 'Sem dividendos: ' + chr(39) + 'não existe' + chr(39)).sum()}",
-             "“como se não existisse”", "vermelho",
-             acoes_onde(tab["Classificação Bazin"] == "Sem dividendos: " + chr(39) + "não existe" + chr(39))),
-            ("Yield médio das aprovadas", f"{_br(dy_ab, 1)}%" if pd.notna(dy_ab) else "—",
+        cls_ = tab["Classificação Bazin"]
+        aceit = tab[cls_ == "Bazin: faixa aceitável (5–6%)"].sort_values("DY médio 3a %", ascending=False)
+        venda_ = tab[cls_.str.startswith("Abaixo")].sort_values("DY 12m %")
+        semdiv = tab[cls_ == "Sem dividendos: " + chr(39) + "não existe" + chr(39)].sort_values("Ticker")
+        ab_dy = ab.dropna(subset=["DY médio 3a %"]).sort_values("DY médio 3a %", ascending=False)
+        tempo_ = (ag[ag["Ainda dá tempo"]].sort_values("Data com").drop_duplicates("Ticker"))
+
+        def _dy(v):
+            return f"{_br(v, 1)}% ao ano" if pd.notna(v) else ""
+        atalhos([
+            ("✅", "Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos",
+             "#1f8a4c", list(ab["Ticker"]),
+             {"vals": {r["Ticker"]: f'margem {_br(r["Margem Bazin %"], 0)}%' for _, r in ab.iterrows()
+                       if pd.notna(r["Margem Bazin %"])}}),
+            ("🟡", "Faixa aceitável", len(aceit), "yield entre 5% e 6%", "#b7791f", list(aceit["Ticker"]),
+             {"vals": {r["Ticker"]: _dy(r["DY médio 3a %"]) for _, r in aceit.iterrows()}}),
+            ("🔴", "Abaixo do mínimo", len(venda_), "há 2 anos: Bazin venderia", "#c23b3b", list(venda_["Ticker"]),
+             {"vals": {r["Ticker"]: f'{_br(r["DY 12m %"], 1)}% em 12 meses' for _, r in venda_.iterrows()
+                       if pd.notna(r["DY 12m %"])}}),
+            ("🚫", "Sem dividendos", len(semdiv), "“como se não existisse”", "#6b7280", list(semdiv["Ticker"]),
+             {"vals": {}}),
+            ("💰", "Yield das aprovadas", f"{_br(dy_ab, 1)}%" if pd.notna(dy_ab) else "—",
              (f"{_br(abs(dy_ab - taxa_rf), 1)} p.p. {'acima' if dy_ab >= taxa_rf else 'abaixo'} da renda fixa "
               f"({_br(taxa_rf, 1)}%)") if pd.notna(dy_ab) else "nenhuma aprovada",
-             "verde" if pd.notna(dy_ab) and dy_ab >= taxa_rf else None),
-            ("Ainda dá tempo", f"{ag.loc[ag['Ainda dá tempo'], 'Ticker'].nunique()}", "proventos com data com futura",
-             None, sorted(ag.loc[ag["Ainda dá tempo"], "Ticker"].unique())),
+             "#1f8a4c" if pd.notna(dy_ab) and dy_ab >= taxa_rf else "#0e7c86", list(ab_dy["Ticker"]),
+             {"vals": {r["Ticker"]: _dy(r["DY médio 3a %"]) for _, r in ab_dy.iterrows()}, "vazio": "nenhuma aprovada"}),
+            ("⏰", "Ainda dá tempo", len(tempo_), "data com ainda por vir", "#3b6fd6", list(tempo_["Ticker"]),
+             {"vals": {r["Ticker"]: f'data com {r["Data com"]:%d/%m}' for _, r in tempo_.iterrows()},
+              "vazio": "nenhuma data com à vista"}),
         ])
         st.markdown(
             f"Para Bazin, **o dividendo é a única razão para ter ações**. O preço justo é no máximo **{100 / dy_min:.2f} "
@@ -8246,12 +8273,18 @@ if aba_bazin.open:
             c_["Investido (R$)"] = c_["Ações"] * c_["Preço (R$)"]
             c_["Dividendos/ano (R$)"] = c_["Ações"] * c_["Dividendo médio 3a (R$)"]
             tot_inv, tot_div = c_["Investido (R$)"].sum(), c_["Dividendos/ano (R$)"].sum()
-            cartoes([("Empresas", f"{len(c_)}", f"R$ {_br(cota, 0)} em cada", None),
-                     ("Investido", f"R$ {_br(tot_inv, 0)}", f"sobra R$ {_br(valor - tot_inv, 0)} (ações inteiras)", None),
-                     ("Dividendos esperados/ano", f"R$ {_br(tot_div, 0)}",
+            c_ord = c_.sort_values("Dividendos/ano (R$)", ascending=False)
+            atalhos([("🏢", "Empresas", len(c_), f"R$ {_br(cota, 0)} em cada", "#3b6fd6", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'{r["Ações"]} ações' for _, r in c_ord.iterrows()}}),
+                     ("💵", "Investido", f"R$ {_br(tot_inv, 0)}", f"sobra R$ {_br(valor - tot_inv, 0)} (ações inteiras)",
+                      "#6b7280", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'R$ {_br(r["Investido (R$)"], 0)}' for _, r in c_ord.iterrows()}}),
+                     ("💰", "Dividendos por ano", f"R$ {_br(tot_div, 0)}",
                       f"{_br(tot_div / tot_inv * 100, 1)}% ao ano, se a média de 3 anos se repetir" if tot_inv else "",
-                      "verde"),
-                     ("Por mês, em média", f"R$ {_br(tot_div / 12, 0)}", "a renda cai em meses diferentes", None)])
+                      "#1f8a4c", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'R$ {_br(r["Dividendos/ano (R$)"], 0)}/ano' for _, r in c_ord.iterrows()}}),
+                     ("🗓️", "Por mês, em média", f"R$ {_br(tot_div / 12, 0)}", "a renda cai em meses diferentes",
+                      "#0e7c86", [], {"vazio": "veja em que meses no calendário acima"})])
             st.dataframe(c_.drop(columns=["Cota (R$)"]), hide_index=True, width="stretch", column_config={
                 "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
                 "DY médio 3a %": st.column_config.NumberColumn("Yield", format="%.1f%%"),
