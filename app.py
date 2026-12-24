@@ -2791,6 +2791,83 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
                + (f" · B3 de {_DM(do.atualizado('b3'))}." if do.atualizado("b3") else "."))
 
 
+LL_CSS = """<style>
+.llx{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:6px 12px;margin:8px 0;text-align:left}
+.llx .hd{font-weight:800;font-size:.98rem;padding:6px 0 2px}
+.llx .r{display:grid;grid-template-columns:1.5rem 1fr;gap:4px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.12);
+font-size:.86rem;line-height:1.5}.llx .r:last-child{border-bottom:none}
+.llx .pd{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 2px}
+.llx .pd div{border-radius:10px;padding:6px 8px;background:rgba(128,128,128,.07);font-size:.76rem;line-height:1.3}
+.llx .pd b{display:block;font-size:.95rem;margin:1px 0}.llx a{text-decoration:none;font-weight:700}
+.llx .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:5px 0 3px}
+.llx .sb span{display:block;height:100%}
+.llx .sk{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.74rem;opacity:.85}
+.llx .sk i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}
+</style>"""
+_PAL_SET = ["#3b6fd6", "#1f8a4c", "#d07a00", "#7c3aed", "#c23b3b", "#0e9aa7", "#8a8f98"]
+
+
+def _leitura_lista(ind0, ofi, novas_, hist_al):
+    """Leitura da lista: pódio por critério, concentração por setor, movimento da semana, sua carteira e o que
+    conferir antes de comprar."""
+    from html import escape as esc
+    lk = lambda t_: f'<a href="{link_acao(t_)}" target="_self">{esc(t_)} ›</a>'
+    pod = []
+    if ind0["Nota"].notna().any():
+        r = ind0.loc[ind0["Nota"].idxmax()]
+        pod.append(("🏆 Melhor nota", r["Ticker"], f'nota {r["Nota"]:.0f}'))
+    r = ind0.loc[ind0["Folga %"].idxmax()]
+    pod.append(("🏷️ Mais barata", r["Ticker"], f'pode subir {_pct(r["Folga %"], 0)}'))
+    if ind0["DY médio 3a %"].notna().any():
+        r = ind0.loc[ind0["DY médio 3a %"].idxmax()]
+        pod.append(("💵 Mais dividendos", r["Ticker"], f'{_br(r["DY médio 3a %"], 1)}% ao ano'))
+    if ind0["Da máx. 52s %"].notna().any():
+        r = ind0.loc[ind0["Da máx. 52s %"].idxmin()]
+        pod.append(("🎭 Mais deprimida", r["Ticker"], f'{_pct(r["Da máx. 52s %"], 0)} da máxima'))
+    h = (LL_CSS + '<div class="llx"><div class="hd">📌 Leitura da lista</div><div class="pd">'
+         + "".join(f'<div>{a_}<b>{lk(t_)}</b>{esc(c_)}</div>' for a_, t_, c_ in pod) + '</div>')
+    # setores
+    cs = ind0["Setor"].value_counts()
+    n = len(ind0)
+    h += ('<div class="r"><span>🏭</span><div><b>Setores</b>'
+          '<div class="sb">' + "".join(f'<span style="width:{v / n * 100:.1f}%;background:{_PAL_SET[i % 7]}"></span>'
+                                       for i, (k_, v) in enumerate(cs.items())) + '</div><div class="sk">'
+          + "".join(f'<span><i style="background:{_PAL_SET[i % 7]}"></i>{esc(k_)} {v}</span>' for i, (k_, v) in enumerate(cs.items()))
+          + '</div>'
+          + (f'<div style="margin-top:3px">{cs.iloc[0]} de {n} são de <b>{esc(cs.index[0])}</b>: comprar todas concentraria '
+             'o risco num setor só. Graham pede diversificação.</div>' if n >= 3 and cs.iloc[0] / n > 0.5 else '')
+          + '</div></div>')
+    # semana
+    nv = sorted(novas_ & set(ind0["Ticker"]))
+    try:
+        sa = pm.sairam(hist_al, tab, set(ind0["Ticker"]), dias=7)
+    except Exception:
+        sa = pd.DataFrame()
+    if nv or len(sa):
+        h += ('<div class="r"><span>📈</span><div><b>Nesta semana</b><br>'
+              + (f'Entraram {len(nv)}: ' + ", ".join(lk(t_) for t_ in nv[:8]) if nv else "Nenhuma entrou")
+              + (f'. Saíram {len(sa)}: ' + ", ".join(lk(t_) for t_ in sa["Ticker"][:8]) if len(sa) else ". Nenhuma saiu")
+              + '.</div></div>')
+    # sua carteira
+    cart_q = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
+    if cart_q:
+        tem = [t_ for t_ in ind0["Ticker"] if t_ in cart_q]
+        h += ('<div class="r"><span>📂</span><div><b>Sua carteira</b><br>'
+              + (f'Você tem {len(tem)} das {n} da lista ({", ".join(lk(t_) for t_ in tem[:8])}): ainda dá para comprar mais '
+                 'delas. ' if tem else 'Você não tem nenhuma das ações da lista. ')
+              + (f'{n - len(tem)} seriam novas para diversificar.' if n - len(tem) else '') + '</div></div>')
+    # conferir antes
+    luc = [t_ for t_ in ind0["Ticker"] if (ofi.get(t_, {}).get("balanco") or {}).get("var_3m", 0) is not None
+           and (ofi.get(t_, {}).get("balanco") or {}).get("var_3m", 0) <= -20]
+    neg = [t_ for t_ in ind0["Ticker"] if (ofi.get(t_, {}).get("docs") or {}).get("alerta")]
+    if luc or neg:
+        h += ('<div class="r"><span>🔍</span><div><b>Confira antes de comprar</b><br>'
+              + (f'Lucro do último trimestre caiu mais de 20%: {", ".join(lk(t_) for t_ in luc)}. ' if luc else '')
+              + (f'Comunicado na CVM que pede leitura: {", ".join(lk(t_) for t_ in neg)}. ' if neg else '')
+              + 'Promoção com o lucro caindo pode ser armadilha: o preço cai junto com o valor.</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
 def acoes_em_promocao():
     from html import escape as esc
     ind0 = pl.indicadas(tab)
@@ -2820,6 +2897,7 @@ def acoes_em_promocao():
                   list(ind0.loc[ind0["Em promoção"], "Ticker"])),
                  ("Yield médio", f"{_br(ind0['DY médio 3a %'].mean(), 1)}%",
                   f"renda fixa {_br(taxa_rf, 1)}%", "verde" if ind0["DY médio 3a %"].mean() >= dy_min else None)])
+        _leitura_lista(ind0, ofi, novas_, hist_al)
         top = ind0.sort_values("Nota", ascending=False).iloc[0]
         st.success(f"**Destaque do dia: {top['Ticker']}**" + (f" ({nome_empresa(top['Ticker'])})" if nome_empresa(top['Ticker']) else "")
                    + f": nota {top['Nota']:.0f}, {top['Selo']}, preço R$ {_br(top['Preço (R$)'])} contra limite de "
@@ -2946,24 +3024,37 @@ def acoes_em_promocao():
     base_c = ind if not ind.empty else pm.ordenar(ind0, "Melhor nota", NOTAS["Nota"])
     c1, c2 = st.columns(2)
     valor_c = c1.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_comprar")
-    modo = c2.segmented_control("Divisão", ["Cotas iguais (Bazin)", "Peso pela nota"],
-                                default="Cotas iguais (Bazin)", key="pm_modo") or "Cotas iguais (Bazin)"
+    cart_q2 = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
+    op_m = ["Cotas iguais", "Pela nota"] + (["Completar carteira"] if cart_q2 else [])
+    modo = c2.segmented_control("Divisão", op_m, default="Cotas iguais", key="pm_modo2") or "Cotas iguais"
+    if modo.startswith("Completar"):
+        st.caption("O dinheiro vai primeiro para as ações da lista em que você tem menos (ou nenhuma), até todas "
+                   "ficarem com o mesmo valor. É a divisão em partes iguais de Bazin, contando o que você já tem.")
     qtd = st.slider("Quantas ações", 1, len(base_c), min(len(base_c), 30), key="qtd_comprar") \
         if len(base_c) > 1 else 1
-    cc = pm.dividir(base_c.head(qtd), valor_c, modo)
+    cc = pm.dividir(base_c.head(qtd), valor_c, modo, cart_q2)
+    if modo.startswith("Completar"):
+        cc = cc[cc["Ações"] > 0].sort_values("Investido (R$)", ascending=False)
+        if cc.empty:
+            st.info("Com esse valor não dá para comprar nenhuma ação inteira: aumente o valor.")
+            return
     ti, td = cc["Investido (R$)"].sum(), cc["Dividendos/ano (R$)"].sum()
     cartoes([("Ações", f"{len(cc)}", f"{cc['Setor'].nunique()} setor{'es' if cc['Setor'].nunique() > 1 else ''}", None),
              ("Investido", f"R$ {_br(ti, 0)}", f"sobra R$ {_br(valor_c - ti, 0)} (ações inteiras)", None),
              ("Dividendos/ano", f"R$ {_br(td, 0)}", f"{_br(td / ti * 100, 1)}% ao ano" if ti else "", "verde"),
              ("Por mês, em média", f"R$ {_br(td / 12, 0)}", "se a média de 3 anos se repetir", None)])
-    st.dataframe(cc[["Ticker", "Peso %", "Ações", "Investido (R$)", "Dividendos/ano (R$)"] if CELULAR else
-                    ["Ticker", "Peso %", "Preço (R$)", "Ações", "Investido (R$)", "Dividendos/ano (R$)"]],
+    col_ = (["Ticker", "Peso %", "Ações", "Investido (R$)", "Dividendos/ano (R$)"] if CELULAR else
+            ["Ticker", "Peso %", "Preço (R$)", "Ações", "Investido (R$)", "Dividendos/ano (R$)"])
+    if "Já tenho (R$)" in cc:
+        col_.insert(1, "Já tenho (R$)")
+    st.dataframe(cc[col_],
                  hide_index=True, width="stretch",
                  column_config={
                      "Peso %": st.column_config.ProgressColumn("Peso", min_value=0, max_value=float(cc["Peso %"].max()),
                                                                format="%.0f%%"),
                      "Preço (R$)": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
                      "Investido (R$)": st.column_config.NumberColumn("Investido", format="R$ %.2f"),
+                     "Já tenho (R$)": st.column_config.NumberColumn("Já tenho", format="R$ %.0f"),
                      "Dividendos/ano (R$)": st.column_config.NumberColumn("Dividendos/ano", format="R$ %.2f")})
     porset = cc.groupby("Setor")["Investido (R$)"].sum().sort_values()
     if ti > 0 and len(porset) > 0:
