@@ -6270,23 +6270,213 @@ def _calculadoras():
 
 
 def _teste():
-    st.caption("Oito perguntas rápidas para fixar as ideias. Nada é salvo.")
-    with st.form("lv_quiz"):
+    import random
+    n_q = 8
+    st.caption(f"{n_q} perguntas sorteadas de {len(lv.QUIZ)}. Toque em “Novo teste” para outras. Nada é salvo.")
+    rodada = st.session_state.setdefault("lv_rodada", 0)
+    idx = sorted(random.Random(rodada).sample(range(len(lv.QUIZ)), min(n_q, len(lv.QUIZ))))
+    perg = [lv.QUIZ[i] for i in idx]
+    with st.form(f"lv_quiz_{rodada}"):
         resp = []
-        for i, (q, ops, _, _) in enumerate(lv.QUIZ):
-            resp.append(st.radio(f"**{i + 1}.** {q}", ops, index=None, key=f"lv_q{i}"))
+        for i, (q, ops, _, _) in enumerate(perg):
+            resp.append(st.radio(f"**{i + 1}.** {q}", ops, index=None, key=f"lv_q{rodada}_{i}"))
         enviado = st.form_submit_button("Corrigir", type="primary", width="stretch")
+    if st.button("🔄 Novo teste", key="lv_novo", width="stretch"):
+        st.session_state["lv_rodada"] = rodada + 1
+        st.rerun()
     if enviado:
-        acertos = sum(1 for (q, ops, c, _), r_ in zip(lv.QUIZ, resp) if r_ == ops[c])
+        acertos = sum(1 for (q, ops, c, _), r_ in zip(perg, resp) if r_ == ops[c])
         msg = ("Excelente: Graham e Bazin aprovariam! 🏆" if acertos >= 7 else
                "Bom resultado: revise as que errou." if acertos >= 5 else
                "Vale reler as lições de Graham e Bazin acima.")
         (st.success if acertos >= 7 else st.info if acertos >= 5 else st.warning)(
-            f"Você acertou **{acertos} de {len(lv.QUIZ)}**. {msg}")
-        for i, ((q, ops, c, expl), r_) in enumerate(zip(lv.QUIZ, resp)):
+            f"Você acertou **{acertos} de {len(perg)}**. {msg}")
+        for i, ((q, ops, c, expl), r_) in enumerate(zip(perg, resp)):
             certo = r_ == ops[c]
             st.markdown(f"{'✅' if certo else '❌'} **{i + 1}.** "
                         + ("" if certo else f"Resposta: *{ops[c]}*. ") + expl)
+
+
+LH_CSS = """<style>
+.lvh{border-radius:14px;padding:12px 14px;margin:8px 0 12px;text-align:left;border:1px solid}
+.lvh .k{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;opacity:.75}
+.lvh .t{font-weight:800;font-size:1.05rem;margin:2px 0 4px}
+.lvh .q{font-style:italic;font-size:.92rem;margin:4px 0 6px;line-height:1.45}
+.lvh .l{font-size:.86rem;line-height:1.5;margin:4px 0}
+.lvh .ch a{display:inline-block;margin:4px 6px 0 0;padding:2px 10px;border-radius:12px;font-size:.82rem;
+border:1px solid rgba(128,128,128,.4);text-decoration:none!important;font-weight:700}
+.lvc{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;padding:10px 0;align-items:start;
+border-bottom:1px solid rgba(128,128,128,.15);text-align:left}
+.lvc .e{font-size:1.35rem;line-height:1.2;text-align:center}
+.lvc .n b{font-size:.92rem}.lvc .n small{display:block;font-size:.72rem;opacity:.65}
+.lvc .n .d{font-size:.84rem;line-height:1.45;margin-top:3px}
+.lvc .n .ch a{display:inline-block;margin:4px 5px 0 0;font-size:.8rem;font-weight:700;text-decoration:none}
+.lvc .s{font-size:.72rem;font-weight:800;border-radius:9px;padding:2px 8px;color:#fff;white-space:nowrap}
+.lvs{display:flex;align-items:center;gap:12px;border:1px solid rgba(128,128,128,.25);border-radius:14px;
+padding:10px 14px;margin:6px 0 8px}
+.lvs .g{flex:none;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:800;font-size:1.05rem;color:#fff}
+.lvs .x{font-size:.86rem;line-height:1.45}
+</style>"""
+
+
+def _licao_de_hoje():
+    """A lição que o mercado de hoje pede, pelo humor do Sr. Mercado."""
+    from html import escape as esc
+    try:
+        hm = _humor_dados()[2]
+        faixa = hm.get("faixa")
+    except Exception:
+        hm, faixa = {}, None
+    por_titulo = {lc[2]: lc for lc in lv.LICOES}
+    escolha = {"Deprimido": ("Crashes necessários", "O mercado está deprimido. Bazin diria que é agora que os bons "
+                             "pagadores ficam baratos; Graham, que o pessimismo é seu aliado, desde que haja lucro."),
+               "Pessimista": ("O Sr. Mercado", "O Sr. Mercado está pessimista: ele oferece preços baixos. Você não é "
+                              "obrigado a vender para ele; pode comprar dele."),
+               "Indeciso": ("Margem de segurança", "Sem euforia nem pânico, as boas compras aparecem uma a uma. O que "
+                            "decide é a margem de cada preço."),
+               "Otimista": ("Margem de segurança", "Com o Sr. Mercado otimista, as margens encolhem. Compre só o que "
+                            "ainda tiver folga e guarde o resto."),
+               "Eufórico": ("Investimento × especulação", "Euforia é quando a especulação parece investimento. Graham "
+                            "pede para separar as duas coisas, principalmente agora.")}
+    if faixa in escolha:
+        tit, porque = escolha[faixa]
+        lc = por_titulo.get(tit, lv.LICOES[0])
+    else:
+        lc = lv.LICOES[pd.Timestamp.today().toordinal() % len(lv.LICOES)]
+        porque = "A lição muda todo dia."
+    cor = hm.get("cor") or "#3b6fd6"
+    txt, tks = lv.hoje(lc, tab, taxa_rf, dy_min)
+    h = (LH_CSS + f'<div class="lvh" style="border-color:{cor}66;background:{cor}10">'
+         f'<div class="k">📌 Lição de hoje' + (f' · Sr. Mercado {esc(faixa.lower())}' if faixa else "") + '</div>'
+         f'<div class="t">{lc[1]} {esc(lc[2])} <span style="font-weight:500;font-size:.78rem;opacity:.65">'
+         f'({esc(lc[0])}, {esc(lc[3])})</span></div><div class="q">“{esc(lc[4])}”</div>'
+         f'<div class="l"><b>Por que hoje:</b> {esc(porque)}</div>')
+    if txt:
+        h += f'<div class="l"><b>No app agora:</b> {esc(txt)}</div>'
+    if tks:
+        h += '<div class="ch">' + "".join(f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)} ›</a>'
+                                          for t in tks[:6]) + '</div>'
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
+def _licoes_carteira():
+    """As lições dos dois livros aplicadas à carteira do usuário."""
+    from html import escape as esc
+    cart = st.session_state.get("cart", [])
+    if not cart:
+        st.info("Cadastre suas ações na aba **Minha carteira** para ver como ela se sai em cada lição dos livros.")
+        return
+    try:
+        base_ = _carteira_base(cart)
+        tab_c, fund_c = base_[0], base_[4]
+    except Exception:
+        tab_c, fund_c = tab, fund
+    t_ = tab_c.set_index("Ticker")
+    pos = [(c, t_.loc[c["t"]]) for c in cart if c["t"] in t_.index]
+    fora = [c["t"] for c in cart if c["t"] not in t_.index]
+    if not pos:
+        st.info("Nenhuma ação da sua carteira tem dados para a análise agora.")
+        return
+    val = {c["t"]: c["q"] * float(l["Preço (R$)"]) for c, l in pos}
+    tot = sum(val.values()) or 1
+    lk = lambda tks: '<div class="ch">' + "".join(
+        f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)} ›</a>' for t in tks) + '</div>' if tks else ""
+    TOM = {"ok": ("#1f8a4c", "segue"), "at": ("#b7791f", "atenção"), "no": ("#c23b3b", "não segue"),
+           "ne": ("#8a8f98", "ainda não")}
+    linhas = []
+
+    def add(emo, tit, fonte, tom, txt, tks=()):
+        linhas.append((emo, tit, fonte, tom, txt, list(tks)))
+
+    # Diversificação
+    n_ = len(pos)
+    setores = {str(l.get("Setor", "")) for _, l in pos}
+    maior = max(val, key=val.get)
+    pm_ = val[maior] / tot * 100
+    tom = "ok" if 10 <= n_ <= 30 and pm_ <= 25 else "at" if n_ >= 5 else "no"
+    add("🧺", "Diversificação", "Graham, cap. 5", tom,
+        f"{n_} {'ação' if n_ == 1 else 'ações'} de {len(setores)} {'setor' if len(setores) == 1 else 'setores'}. Graham pede "
+        f"de 10 a 30. A maior posição, {maior}, é {_br(pm_, 0)}% da carteira"
+        + (" (Bazin prefere cotas iguais)." if pm_ > 25 else "."))
+    # Especulação
+    tem_bal = lambda t: bool([x for x in (fund_c.get(t, {}).get("lucros") or []) if x is not None])
+    sem_bal = [c["t"] for c, _ in pos if not tem_bal(c["t"])]
+    esp = [c["t"] for c, l in pos if tem_bal(c["t"])
+           and str(l.get("Classificação de Graham", "")).startswith("Especulação")]
+    add("⚖️", "Investimento × especulação", "Graham, cap. 1", "ok" if not esp else "no",
+        ("Todas as suas ações com balanço dão lucro: nenhuma é especulação pelo critério de Graham." if not esp else
+         f"{len(esp)} {'ação está' if len(esp) == 1 else 'ações estão'} sem lucro recente. Para Graham isso é "
+         "especulação, por mais barata que pareça.")
+        + (f" Sem balanço de empresa na CVM (fundos e similares), fora desta lição: {', '.join(sem_bal)}."
+           if sem_bal else ""), esp)
+    # Margem de segurança
+    mg = [(c["t"], l.get("Margem de Graham %")) for c, l in pos]
+    com = [t for t, m in mg if pd.notna(m) and m > 0]
+    sem = [t for t, m in mg if pd.notna(m) and m <= 0]
+    pc_ = sum(val[t] for t in com) / tot * 100
+    add("🧱", "Margem de segurança", "Graham, cap. 20", "ok" if pc_ >= 60 else "at" if pc_ >= 30 else "no",
+        f"{_br(pc_, 0)}% do dinheiro está em ações abaixo do número de Graham ({len(com)} de {n_})."
+        + (f" Sem margem hoje: {', '.join(sem[:5])}{'…' if len(sem) > 5 else ''}." if sem else ""), com)
+    # Rendimento dos lucros
+    ey = [(val[c["t"]], 100 / l["P/L"]) for c, l in pos if pd.notna(l.get("P/L")) and l["P/L"] > 0]
+    if ey:
+        ey_m = sum(v * e for v, e in ey) / sum(v for v, _ in ey)
+        add("📈", "Rendimento dos lucros × renda fixa", "Graham, cap. 20",
+            "ok" if ey_m >= taxa_rf else "at" if ey_m >= taxa_rf * .7 else "no",
+            f"Suas empresas lucram, juntas, {_br(ey_m, 1)}% do que você pagaria por elas hoje, contra "
+            f"{_br(taxa_rf, 1)}% da renda fixa." + (" A ação precisa compensar com crescimento." if ey_m < taxa_rf else ""))
+    # Regra dos 6%
+    dys = [(val[c["t"]], l.get("DY médio 3a %")) for c, l in pos]
+    dy_c = sum(v * (d if pd.notna(d) else 0) for v, d in dys) / tot
+    baixo = [c["t"] for c, l in pos if not (pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] >= dy_min)]
+    add("6️⃣", f"A regra dos {dy_min:g}%", "Bazin", "ok" if dy_c >= dy_min else "at" if dy_c >= dy_min * .75 else "no",
+        f"A carteira rende {_br(dy_c, 1)}% ao ano em dividendos (média de 3 anos, pelo preço de hoje)."
+        + (f" Abaixo de {dy_min:g}%: {', '.join(baixo[:6])}{'…' if len(baixo) > 6 else ''}." if baixo else ""))
+    # Sem dividendos
+    sd = [c["t"] for c, l in pos if not (pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] > 0)]
+    if sd:
+        add("💰", "Dividendos, a única motivação", "Bazin", "no",
+            f"Para Bazin, ação sem dividendo “não existe”: {', '.join(sd)}.", sd)
+    # Quando vender
+    try:
+        vd = sorted(set(dv.venderia(tab_c)["Ticker"]) & {c["t"] for c, _ in pos})
+    except Exception:
+        vd = []
+    add("🚪", "Quando vender", "Bazin", "ok" if not vd else "at",
+        "Nenhuma das suas ações está na regra de venda de Bazin." if not vd else
+        f"{len(vd)} {'ação está' if len(vd) == 1 else 'ações estão'} com yield abaixo de {dy_min:g}% há dois anos: "
+        "pela regra, o dinheiro renderia mais em outra pagadora.", vd)
+    # Preço teto
+    acima = [c["t"] for c, l in pos if pd.notna(l.get("Margem Bazin %")) and l["Margem Bazin %"] < 0
+             and pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] > 0]
+    if acima:
+        add("🎯", "O preço teto", "Bazin", "at",
+            f"Acima do preço teto hoje (não compraria mais): {', '.join(acima[:6])}{'…' if len(acima) > 6 else ''}.",
+            acima)
+    # Selo
+    gb = [c["t"] for c, l in pos if l.get("Selo") == "Graham + Bazin"]
+    add("🤝", "Onde os dois se encontram", "Graham + Bazin", "ok" if gb else "ne",
+        (f"{len(gb)} {'ação passa' if len(gb) == 1 else 'ações passam'} nos dois livros ao mesmo tempo: dupla proteção."
+         if gb else "Nenhuma das suas ações passa nos dois livros ao mesmo tempo hoje."), gb)
+
+    ok = sum(1 for x in linhas if x[3] == "ok")
+    aval_ = [x for x in linhas if x[3] != "ne"]
+    pct = ok / len(aval_) * 100 if aval_ else 0
+    cor = "#1f8a4c" if pct >= 70 else "#b7791f" if pct >= 40 else "#c23b3b"
+    frase = ("Graham e Bazin reconheceriam essa carteira." if pct >= 70 else
+             "No caminho, com alguns pontos a ajustar." if pct >= 40 else "Bem longe do que os dois livros pedem.")
+    h = (LH_CSS + f'<div class="lvs"><span class="g" style="background:{cor}">{ok}/{len(aval_)}</span>'
+         f'<div class="x"><b>Sua carteira segue {ok} de {len(aval_)} lições.</b> {frase}</div></div>')
+    for emo, tit, fonte, tom, txt, tks in linhas:
+        c_, rot = TOM[tom]
+        h += (f'<div class="lvc"><span class="e">{emo}</span><div class="n"><b>{esc(tit)}</b><small>{esc(fonte)}</small>'
+              f'<div class="d">{esc(txt)}</div>{lk(tks[:8])}</div>'
+              f'<span class="s" style="background:{c_}">{rot}</span></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    if fora:
+        st.caption(f"Sem dados agora: {', '.join(fora)}.")
+    st.caption("Pesos pelo valor de cada posição a preço de hoje. Resumo didático, não recomendação.")
 
 
 def licoes_livros():
@@ -6299,10 +6489,11 @@ def licoes_livros():
               "verde" if (tab["Selo"] == "Graham + Bazin").any() else None,
               list(tab.loc[tab["Selo"] == "Graham + Bazin", "Ticker"])),
              ("Analisadas", f"{len(tab)}", "ações com dados", None)])
+    _licao_de_hoje()
     st.caption("Cada lição mostra a ideia do livro, como o app a aplica e quais ações a ilustram **hoje**. "
                "Toque no ticker para abrir a análise.")
-    sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "✅ Checklist", "🧮 Calculadoras",
-                                         "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
+    sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "💼 Sua carteira", "✅ Checklist",
+                                         "🧮 Calculadoras", "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
                                label_visibility="collapsed") or "📘 Graham"
     if sec == "📘 Graham":
         st.markdown("#### Benjamin Graham · *O Investidor Inteligente*")
@@ -6335,6 +6526,9 @@ def licoes_livros():
 - Bancos e seguradoras não têm ativo/passivo circulante; o critério de liquidez não se aplica a eles.
 - Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
 """)
+    elif sec == "💼 Sua carteira":
+        st.markdown("#### Sua carteira pelas lições dos livros")
+        _licoes_carteira()
     elif sec == "✅ Checklist":
         _checklist_livros()
     elif sec == "🧮 Calculadoras":
