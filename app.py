@@ -6842,21 +6842,132 @@ border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top;text-align:left
 </style>"""
 
 
+LVX_CSS = """<style>
+.lvh{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 12px;margin:4px 0 12px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.lvh .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.lvh .sb{font-size:.8rem;opacity:.72;margin:3px 0 6px;line-height:1.45}
+.lvh .vn{position:relative;height:184px;margin:2px auto 4px;max-width:330px}
+.lvh .vn .c{position:absolute;top:8px;width:172px;height:172px;border-radius:50%;border:2px solid}
+.lvh .vn .c.g{left:calc(50% - 142px);background:rgba(31,138,76,.12);border-color:rgba(31,138,76,.55)}
+.lvh .vn .c.b{left:calc(50% - 30px);background:rgba(183,121,31,.12);border-color:rgba(183,121,31,.6)}
+.lvh .vn .n{position:absolute;top:96px;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
+.lvh .vn .n b{display:block;font-size:1.75rem;font-weight:800}
+.lvh .vn .n small{font-size:.64rem;opacity:.75;font-weight:700;white-space:nowrap}
+.lvh .vn .tt{position:absolute;top:34px;transform:translateX(-50%);font-size:.74rem;font-weight:800;white-space:nowrap}
+.lvh .gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.lvh .gr>div{border-radius:10px;padding:7px 8px;font-size:.72rem;line-height:1.3}
+.lvh .gr .k{font-weight:800;font-size:.74rem;margin-bottom:4px}
+.lvh .gr a{display:inline-block;font-weight:700;font-size:.76rem;margin:0 6px 3px 0;text-decoration:none!important}
+.lvh .gr span.v{opacity:.6}
+.lvh .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:9px;padding-top:8px;font-size:.78rem;line-height:1.45;
+opacity:.85}
+.lvb{border-radius:18px;padding:14px 14px 12px;margin:10px 0 6px;text-align:left;color:#fff;
+box-shadow:0 4px 14px rgba(0,0,0,.10);scroll-margin-top:64px}
+.lvb .tp{display:flex;gap:12px;align-items:center}
+.lvb .ic{flex:0 0 auto;width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.95);display:flex;
+align-items:center;justify-content:center;font-size:1.6rem}
+.lvb .ti{font-weight:800;font-size:1.08rem;line-height:1.2}
+.lvb .au{font-size:.78rem;opacity:.88;margin-top:2px}
+.lvb .es{font-size:.86rem;line-height:1.45;margin:10px 0 8px;font-style:italic;opacity:.96}
+.lvb .st{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.lvb .st span{background:rgba(255,255,255,.18);border-radius:10px;padding:2px 9px;font-size:.74rem;font-weight:700}
+.lvb .ix{display:flex;flex-wrap:wrap;gap:5px}
+.lvb .ix a{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.95);color:#191919!important;
+border-radius:11px;padding:3px 9px;font-size:.76rem;font-weight:700;text-decoration:none!important}
+.lvb .ix a i{font-style:normal;font-size:.66rem;font-weight:800;opacity:.55}
+.lv{scroll-margin-top:64px}
+.lv .t .nr{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:rgba(128,128,128,.14);display:flex;
+align-items:center;justify-content:center;font-size:.7rem;font-weight:800}
+.lv a.up{display:block;text-align:right;font-size:.74rem;font-weight:700;margin-top:8px;text-decoration:none!important;
+opacity:.7}
+.glc{border:1px solid rgba(128,128,128,.2);border-radius:12px;padding:9px 12px;margin:6px 0;text-align:left}
+.glc b{display:block;font-size:.92rem;margin-bottom:2px}.glc span{font-size:.86rem;line-height:1.45;opacity:.9}
+.glc mark{background:rgba(244,114,48,.22);color:inherit;border-radius:3px;padding:0 1px}
+.gll{font-size:.8rem;font-weight:800;opacity:.5;margin:12px 0 2px;letter-spacing:.05em}
+</style>"""
+_LV_LIVRO = {
+    "Graham": ("📘", "O Investidor Inteligente", "Benjamin Graham",
+               "Compre com margem de segurança e trate o mercado como um sócio de humor instável, nunca como um guia.",
+               "linear-gradient(135deg,#1f8a4c 0%,#2f6f9f 100%)", "g"),
+    "Bazin": ("📗", "Faça Fortuna com Ações, Antes que Seja Tarde", "Décio Bazin",
+              "Ação boa é a que entrega pelo menos 6% ao ano em dividendos, com regularidade. O resto é ruído.",
+              "linear-gradient(135deg,#b7791f 0%,#c2410c 100%)", "b"),
+    "Juntos": ("🤝", "Graham + Bazin", "Onde os dois livros se encontram",
+               "Margem no preço (Graham) e margem na renda (Bazin): quem passa nos dois tem dupla proteção.",
+               "linear-gradient(135deg,#3b6fd6 0%,#6d4bc4 100%)", "j")}
+
+
+def _lv_hero():
+    """Quem passa em cada livro hoje, num diagrama de dois círculos."""
+    from html import escape as esc
+    g_ = set(tab.loc[tab["Aprovada Graham"], "Ticker"])
+    b_ = set(tab.loc[tab["Bazin aprovada"], "Ticker"])
+    so_g, dois, so_b = sorted(g_ - b_), sorted(g_ & b_), sorted(b_ - g_)
+    nenhum = len(tab) - len(g_ | b_)
+    lk = lambda ts: "".join(f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts) \
+        or '<span class="v">nenhuma</span>'
+    h = (LVX_CSS + '<div class="lvh"><div class="hd">📚 O que os livros aprovam hoje</div>'
+         f'<div class="sb">Das {len(tab)} ações analisadas, quem passa nos critérios de cada livro. No meio, as que '
+         'passam nos dois ao mesmo tempo.</div><div class="vn">'
+         '<div class="c g"></div><div class="c b"></div>'
+         '<div class="tt" style="left:calc(50% - 82px);color:#1f8a4c">📘 Graham</div>'
+         '<div class="tt" style="left:calc(50% + 82px);color:#b7791f">📗 Bazin</div>'
+         f'<div class="n" style="left:calc(50% - 86px)"><b>{len(so_g)}</b><small>só Graham</small></div>'
+         f'<div class="n" style="left:50%"><b>{len(dois)}</b><small>os dois</small></div>'
+         f'<div class="n" style="left:calc(50% + 86px)"><b>{len(so_b)}</b><small>só Bazin</small></div></div>'
+         '<div class="gr">'
+         f'<div style="background:rgba(31,138,76,.08)"><div class="k" style="color:#1f8a4c">Só Graham</div>{lk(so_g)}</div>'
+         f'<div style="background:rgba(59,111,214,.08)"><div class="k" style="color:#3b6fd6">Os dois</div>{lk(dois)}</div>'
+         f'<div style="background:rgba(183,121,31,.09)"><div class="k" style="color:#b7791f">Só Bazin</div>{lk(so_b)}</div>'
+         f'</div><div class="ft">{nenhum} {"ação não passa" if nenhum == 1 else "ações não passam"} em nenhum dos dois '
+         'livros hoje. Graham aprova pelo defensivo, empreendedor ou net-net; Bazin, pelo yield de '
+         f'{_br(dy_min, 0)}% ou mais com regularidade. Toque num ticker para abrir a análise.</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _capa_livro(livro):
+    """Capa do livro com a ideia central, os números de hoje e o índice das lições."""
+    from html import escape as esc
+    emo, tit, aut, ess, fundo, sl = _LV_LIVRO[livro]
+    lcs = [x for x in lv.LICOES if x[0] == livro]
+    if livro == "Graham":
+        n_ap = f'{int(tab["Aprovada Graham"].sum())} aprovadas hoje'
+    elif livro == "Bazin":
+        n_ap = f'{int(tab["Bazin aprovada"].sum())} aprovadas hoje'
+    else:
+        n_ap = f'{int((tab["Selo"] == "Graham + Bazin").sum())} passam nos dois hoje'
+    h = (LVX_CSS + f'<div class="lvb" id="lv-capa-{sl}" style="background:{fundo}"><div class="tp">'
+         f'<div class="ic">{emo}</div><div><div class="ti">{esc(tit)}</div><div class="au">{esc(aut)}</div></div></div>'
+         f'<div class="es">“{esc(ess)}”</div><div class="st"><span>{len(lcs)} '
+         f'{"lição" if len(lcs) == 1 else "lições"}</span><span>{n_ap}</span></div>')
+    if len(lcs) > 1:
+        h += ('<div class="ix">' + "".join(f'<a href="#lv-{sl}-{i + 1}" target="_self"><i>{i + 1}</i>{x[1]} '
+                                           f'{esc(x[2])}</a>' for i, x in enumerate(lcs)) + '</div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
 def _cartoes_licoes(livro):
     from html import escape as esc
     cls = {"Graham": "", "Bazin": " bz", "Juntos": " jt"}[livro]
+    sl = _LV_LIVRO[livro][5]
     h = LV_CSS
-    for lc in [x for x in lv.LICOES if x[0] == livro]:
+    lcs = [x for x in lv.LICOES if x[0] == livro]
+    for n_, lc in enumerate(lcs, 1):
         _, emo, tit, cap, ideia, expl, app_, _f = lc
         txt, tks = lv.hoje(lc, tab, taxa_rf, dy_min)
         links = "".join(f'<a class="tk" href="{link_acao(t)}" target="_self"><b>{esc(t)} ›</b></a>' for t in tks)
-        h += (f'<div class="lv{cls}"><div class="t"><span class="e">{emo}</span>{esc(tit)}'
+        h += (f'<div class="lv{cls}" id="lv-{sl}-{n_}"><div class="t">'
+              + (f'<span class="nr">{n_}</span>' if len(lcs) > 1 else "")
+              + f'<span class="e">{emo}</span>{esc(tit)}'
               f'<span class="c">{esc(cap)}</span></div><div class="i">{esc(ideia)}</div>'
               f'<details><summary>Entenda</summary><div>{esc(expl)}</div>'
               f'<div><b>No app:</b> {esc(app_)}</div></details>')
         if txt:
             h += (f'<div class="h"><b class="k">Hoje no app</b>{esc(txt)}'
                   + (f'<div style="margin-top:4px">{links}</div>' if links else "") + '</div>')
+        if len(lcs) > 1:
+            h += f'<a class="up" href="#lv-capa-{sl}" target="_self">↑ lições de {livro}</a>'
         h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
 
@@ -7151,14 +7262,7 @@ def _licoes_carteira():
 
 def licoes_livros():
     from html import escape as esc
-    cartoes([("Graham aprova", f"{int(tab['Aprovada Graham'].sum())}", "defensivo, empreendedor ou net-net", None,
-              list(tab.loc[tab["Aprovada Graham"], "Ticker"])),
-             ("Bazin aprova", f"{int(tab['Bazin aprovada'].sum())}", f"yield ≥ {_br(dy_min, 0)}% com regularidade",
-              None, list(tab.loc[tab["Bazin aprovada"], "Ticker"])),
-             ("Os dois juntos", f"{int((tab['Selo'] == 'Graham + Bazin').sum())}", "selo Graham + Bazin",
-              "verde" if (tab["Selo"] == "Graham + Bazin").any() else None,
-              list(tab.loc[tab["Selo"] == "Graham + Bazin", "Ticker"])),
-             ("Analisadas", f"{len(tab)}", "ações com dados", None)])
+    _lv_hero()
     _licao_de_hoje()
     st.caption("Cada lição mostra a ideia do livro, como o app a aplica e quais ações a ilustram **hoje**. "
                "Toque no ticker para abrir a análise.")
@@ -7166,12 +7270,13 @@ def licoes_livros():
                                          "🧮 Calculadoras", "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
                                label_visibility="collapsed") or "📘 Graham"
     if sec == "📘 Graham":
-        st.markdown("#### Benjamin Graham · *O Investidor Inteligente*")
+        _capa_livro("Graham")
         _cartoes_licoes("Graham")
     elif sec == "📗 Bazin":
-        st.markdown("#### Décio Bazin · *Faça Fortuna com Ações, Antes que Seja Tarde*")
+        _capa_livro("Bazin")
         _cartoes_licoes("Bazin")
     elif sec == "🤝 Juntos":
+        _capa_livro("Juntos")
         _cartoes_licoes("Juntos")
         linhas = [("Objetivo", "Segurança do capital e retorno adequado", "Renda: dividendos de pelo menos 6% ao ano"),
                   ("Margem", "Preço abaixo do nº de Graham (lucro e patrimônio)", "Preço abaixo do teto (dividendo ÷ 6%)"),
@@ -7206,9 +7311,42 @@ def licoes_livros():
     elif sec == "🎓 Teste":
         _teste()
     else:
-        st.markdown(LV_CSS + '<dl class="gl">' + "".join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>'
-                                                          for k, v in lv.GLOSSARIO.items()) + '</dl>',
-                    unsafe_allow_html=True)
+        _glossario()
+
+
+def _glossario():
+    """Glossário com busca (sem diferenciar acentos e maiúsculas) e os termos em ordem alfabética."""
+    import re
+    import unicodedata
+    from html import escape as esc
+    sem = lambda x: "".join(c for c in unicodedata.normalize("NFD", x.lower()) if unicodedata.category(c) != "Mn")
+    q = st.text_input("Buscar", placeholder="🔎 Buscar termo: P/L, teto, yield, JCP…", key="lv_gl_q",
+                      label_visibility="collapsed").strip()
+    itens = sorted(lv.GLOSSARIO.items(), key=lambda kv: sem(kv[0]))
+    if q:
+        itens = [(k_, v_) for k_, v_ in itens if sem(q) in sem(k_ + " " + v_)]
+    if not itens:
+        st.info(f"Nenhum termo com “{q}”.")
+        return
+
+    def marca(t_):
+        t_ = esc(t_)
+        if not q:
+            return t_
+        alvo, out, i_ = sem(t_), [], 0
+        for m in re.finditer(re.escape(sem(esc(q))), alvo):
+            out.append(t_[i_:m.start()] + "<mark>" + t_[m.start():m.end()] + "</mark>")
+            i_ = m.end()
+        return "".join(out) + t_[i_:]
+    h = LVX_CSS + (f'<div class="gll">{len(itens)} DE {len(lv.GLOSSARIO)} TERMOS</div>' if q else "")
+    letra = None
+    for k_, v_ in itens:
+        l_ = sem(k_)[0].upper()
+        if not q and l_ != letra:
+            h += f'<div class="gll">{l_}</div>'
+            letra = l_
+        h += f'<div class="glc"><b>{marca(k_)}</b><span>{marca(v_)}</span></div>'
+    st.markdown(h, unsafe_allow_html=True)
 
 
 def ao_tocar(ev, df: pd.DataFrame, nome: str):
