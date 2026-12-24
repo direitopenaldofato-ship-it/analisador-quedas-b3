@@ -3523,13 +3523,20 @@ def _regua_carteira(r) -> str:
     lados["você pagou"] = lados.pop("pago")
     pts = [("você pagou", pm_, "#6b7280"), ("hoje", hj, "currentColor")] + (
         [("comprar até", lim, "#1f8a4c")] if tem_lim else [])
+    sem_pm = not (pd.notna(pm_) and pm_ > 0)
     h = ('<div class="cxt"><b>Preço de 1 ação</b><span>'
          + ('<i style="background:rgba(31,138,76,.55)"></i>promoção<i style="background:rgba(194,59,59,.6)"></i>caro'
-            if tem_lim else '') + '</span></div>')
+            if tem_lim else '' if sem_pm else
+            '<i style="background:rgba(194,59,59,.6)"></i>prejuízo<i style="background:rgba(31,138,76,.55)"></i>lucro')
+         + '</span></div>')
     h += f'<div class="cxr" style="{"margin-bottom:68px" if lados.get("comprar até") == "cx-dn2" else ""}">'
     if tem_lim:
         h += (f'<div class="cx-z" style="left:0;width:{pos(lim):.1f}%"></div>'
               f'<div class="cx-c" style="left:{pos(lim):.1f}%;right:0"></div>')
+    elif not sem_pm:
+        # sem preço dos livros: vermelho abaixo do que você pagou (prejuízo), verde acima (lucro)
+        h += (f'<div class="cx-c" style="left:0;width:{pos(pm_):.1f}%;border-radius:4px 0 0 4px"></div>'
+              f'<div class="cx-z" style="left:{pos(pm_):.1f}%;right:0;border-radius:0 4px 4px 0"></div>')
     for nome_, v, cor_ in pts:
         x = pos(v)
         h += (f'<div class="cx-m{" cx-hj" if nome_ == "hoje" else ""}" style="left:{x:.1f}%;background:{cor_}"></div>'
@@ -3621,8 +3628,11 @@ def _cartao_carteira(r, ofi=None) -> str:
                         "parte vermelha: está cara, não aumente a posição agora.")
             h += f'<div class="cxe">{txt_}{pago_}</div>'
         else:
-            h += (f'<div class="cxe">Hoje 1 ação custa R$&nbsp;{_br(px_)}.{pago_} Os livros não dão um preço máximo '
-                  'de compra para esta ação (ela não passa nos critérios de Graham nem de Bazin).</div>')
+            zona_ = ("" if not pm_ else
+                     " A parte <b style='color:#c23b3b'>vermelha</b> fica abaixo do que você pagou (prejuízo) e a "
+                     "<b style='color:#1f8a4c'>verde</b>, acima (lucro).")
+            h += (f'<div class="cxe">Hoje 1 ação custa R$&nbsp;{_br(px_)}.{pago_}{zona_} Os livros não dão um preço '
+                  'máximo de compra para esta ação (ela não passa nos critérios de Graham nem de Bazin).</div>')
         dv_ = r["Dividendos/ano (R$)"] or 0
         cel = [("Por ano", f'R$ {_br(dv_, 2 if dv_ < 100 else 0)}'),
                ("Por mês", f'R$ {_br(dv_ / 12, 2 if dv_ / 12 < 100 else 0)}'),
