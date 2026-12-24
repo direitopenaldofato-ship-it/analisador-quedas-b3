@@ -4849,7 +4849,7 @@ def _carteira_base(cart):
 
 HJ_CSS = """<style>
 .hjd{font-size:.8rem;opacity:.65;text-transform:capitalize;margin:2px 0 6px}
-.hjg{font-weight:800;font-size:1.02rem;margin:16px 0 4px}
+.hjg{font-weight:800;font-size:1.02rem;margin:16px 0 4px;scroll-margin-top:72px}
 .hjc{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:10px 13px;margin:8px 0}
 .hjc.atencao{border-left:4px solid #c23b3b}.hjc.agenda{border-left:4px solid #3b6fd6}
 .hjc.oportunidade{border-left:4px solid #1f8a4c}
@@ -4881,6 +4881,37 @@ font-weight:800;align-items:center;justify-content:center;margin-right:8px;flex:
 .hja .l:last-of-type{border-bottom:none}.hja .l a{font-weight:700;text-decoration:none;margin-right:8px;white-space:nowrap}
 .hjl{border-radius:14px;padding:11px 13px;margin:14px 0 6px;background:rgba(128,128,128,.07);text-align:left;
 font-size:.86rem;line-height:1.5}.hjl .q{font-style:italic;font-size:.92rem;margin:4px 0}
+.hjk{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:13px 14px 12px;margin:4px 0 10px;text-align:left;
+background:linear-gradient(170deg,var(--t) 0%,rgba(128,128,128,0) 42%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.hjk .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hjk .lb{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.62}
+.hjk .r1 a{font-size:.76rem;font-weight:700;text-decoration:none!important;color:#d64545!important;white-space:nowrap}
+.hjk .r2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:5px 0 12px}
+.hjk .v{font-size:2.05rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.hjk .pl{border-radius:999px;padding:3px 10px;color:#fff;font-weight:800;font-size:.86rem;font-variant-numeric:tabular-nums}
+.hjk .dd{font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.hjk .mvh{display:flex;justify-content:space-between;font-size:.66rem;opacity:.6;font-weight:800;text-transform:uppercase;
+letter-spacing:.05em;margin-bottom:2px}
+.hjk .mr{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 60px;align-items:center;gap:8px;padding:5px 0;
+text-decoration:none!important;color:inherit!important;border-bottom:1px solid rgba(128,128,128,.1)}
+.hjk .mr:last-child{border-bottom:none}
+.hjk .mr b{font-size:.8rem;font-weight:800}
+.hjk .br{position:relative;height:10px;border-radius:5px;background:rgba(128,128,128,.09)}
+.hjk .br:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid rgba(128,128,128,.45)}
+.hjk .br i{position:absolute;top:0;bottom:0;border-radius:5px;min-width:3px}
+.hjk .vl{font-size:.8rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.hjk .mr small{font-size:.7rem;opacity:.62;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .nt{font-size:.68rem;opacity:.58;margin-top:4px}
+.hjk .t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.hjk .tl{display:block;border-radius:15px;padding:10px 11px;text-decoration:none!important;color:inherit!important;min-width:0;
+border:1px solid rgba(128,128,128,.12)}
+.hjk .tl .tp{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hjk .tl .ic{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+background:rgba(255,255,255,.75);font-size:1.05rem;flex:none}
+.hjk .tl .n{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .tl .tt{font-weight:800;font-size:.8rem;margin-top:7px;line-height:1.2}
+.hjk .tl .ts{font-size:.7rem;opacity:.7;margin-top:2px;line-height:1.3}
+.hjk .tl .go{font-size:.7rem;font-weight:700;margin-top:5px;opacity:.9}
 </style>"""
 _DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -4978,25 +5009,61 @@ def o_que_fazer_hoje():
         lim30 = (pd.Timestamp(hoje_) + pd.Timedelta(days=30)).date().isoformat()
         rec = sum(x["total"] for x in prov["receber"] if x.get("pagamento") and x["pagamento"] <= lim30)
         n_at = sum(len(i["linhas"]) for i in itens if i["grupo"] == "atencao")
-        cartoes([("Sua carteira", f"R$ {_br(valor, 0)}",
-                  f"{'+' if dia >= 0 else '−'}R$ {_br(abs(dia), 0)} hoje ({_pct(dia / (valor - dia) * 100 if valor - dia else 0, 2)})",
-                  "verde" if dia >= 0 else "vermelho"),
-                 ("Cai na conta em 30 dias", f"R$ {_br(rec, 2 if rec < 100 else 0)}", "proventos já anunciados",
-                  "verde" if rec else None),
-                 ("Pedem atenção", f"{n_at}", "das suas ações" if n_at else "nenhuma das suas ações",
-                  "vermelho" if n_at else "verde")])
+        prox = sorted((x for x in prov["receber"] if x.get("pagamento") and x["pagamento"] <= lim30),
+                      key=lambda x: x["pagamento"])
+        tks_at = list(dict.fromkeys(t for i in itens if i["grupo"] == "atencao" for t, _ in i["linhas"] if t))
+
+        def _rs(x):
+            return f"R$ {_br(abs(x), 2 if abs(x) < 100 else 0)}"
+        pct_d = dia / (valor - dia) * 100 if valor - dia else 0
+        sobe_ = dia >= 0
+        cor_ = "#1f8a4c" if sobe_ else "#c23b3b"
+        par_ = "" if so_besst else "&todos=1"
+        h = (f'<div class="hjk" style="--t:{_rgba_hex(cor_, .09)}"><div class="r1"><span class="lb">💼 Sua carteira hoje</span>'
+             f'<a href="?aba={quote("Minha carteira")}{par_}" target="_self">ver carteira ›</a></div>'
+             f'<div class="r2"><span class="v">R$ {_br(valor, 0)}</span>'
+             f'<span class="pl" style="background:{cor_}">{"▲" if sobe_ else "▼"} {_pct(pct_d, 2)}</span>'
+             f'<span class="dd" style="color:{cor_}">{"+" if sobe_ else "−"}{_rs(dia)} hoje</span></div>')
         # quem mexeu na carteira hoje
-        mv = pos.dropna(subset=["Dia %"]).assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
-        if len(mv) >= 2:
-            sob, desc = mv.nlargest(3, "Dia %"), mv.nsmallest(3, "Dia %")
-            col = lambda d, c: "".join(
-                f'<div><a href="{link_acao(r["Ticker"])}" target="_self">{esc(r["Ticker"])}</a> '
-                f'<span style="color:{c}">{_pct(r["Dia %"], 1)}</span> '
-                f'<span style="opacity:.65">({"+" if r["R$ dia"] >= 0 else "−"}R$ {_br(abs(r["R$ dia"]), 0)})</span></div>'
-                for _, r in d.iterrows())
-            st.markdown(f'<div class="hjm"><div><b class="h">⬆️ Mais subiram hoje</b>{col(sob[sob["Dia %"] > 0], "#1f8a4c") or "nenhuma"}</div>'
-                        f'<div><b class="h">⬇️ Mais caíram hoje</b>{col(desc[desc["Dia %"] < 0], "#c23b3b") or "nenhuma"}</div></div>',
-                        unsafe_allow_html=True)
+        mv = (pos.dropna(subset=["Dia %"])
+              .assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
+              .sort_values("Dia %", ascending=False))
+        cortou = len(mv) > 8
+        if cortou:
+            mv = pd.concat([mv.head(4), mv.tail(4)])
+        if len(mv):
+            esc_ = max(float(mv["Dia %"].abs().max()), 1.0)
+            h += '<div class="mvh"><span>Quem mexeu na carteira</span><span>hoje</span></div><div>'
+            for _, r in mv.iterrows():
+                d_ = float(r["Dia %"])
+                w = abs(d_) / esc_ * 50
+                c_ = "#1f8a4c" if d_ > 0.05 else "#c23b3b" if d_ < -0.05 else "#8a8f98"
+                barra = f"left:50%;width:{w:.1f}%" if d_ >= 0 else f"left:{50 - w:.1f}%;width:{w:.1f}%"
+                h += (f'<a class="mr" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
+                      f'<span class="br"><i style="{barra};background:{c_}"></i></span>'
+                      f'<span class="vl" style="color:{c_}">{_pct(d_, 1)}</span>'
+                      f'<small>{"+" if r["R$ dia"] >= 0 else "−"}{_rs(r["R$ dia"])}</small></a>')
+            h += '</div>' + ('<div class="nt">As 4 que mais subiram e as 4 que mais caíram.</div>' if cortou else "")
+        # proventos e atenção
+        cv_, ca_ = "#1f8a4c", ("#c23b3b" if n_at else "#1f8a4c")
+        h += (f'<div class="t2"><a class="tl" href="?aba={quote("Minha carteira")}{par_}" target="_self" '
+              f'style="background:{_rgba_hex(cv_, .08)}"><div class="tp"><span class="ic">💰</span>'
+              f'<b class="n" style="color:{cv_ if rec else "inherit"}">R$ {_br(rec, 2 if rec < 100 else 0)}</b></div>'
+              f'<div class="tt">Cai na conta em 30 dias</div><div class="ts">'
+              + (f'próximo: <b>{esc(prox[0]["t"])}</b> em {pd.Timestamp(prox[0]["pagamento"]):%d/%m}'
+                 + (f' e mais {len(prox) - 1}' if len(prox) > 1 else "") if prox else "nenhum provento anunciado")
+              + '</div></a>')
+        if n_at:
+            h += (f'<a class="tl" href="#hj-atencao" target="_self" style="background:{_rgba_hex(ca_, .08)}">'
+                  f'<div class="tp"><span class="ic">⚠️</span><b class="n" style="color:{ca_}">{n_at}</b></div>'
+                  f'<div class="tt">Pede{"m" if n_at > 1 else ""} atenção</div>'
+                  f'<div class="ts">{" · ".join(esc(t) for t in tks_at[:3])}{" e mais" if len(tks_at) > 3 else ""}</div>'
+                  f'<div class="go" style="color:{ca_}">ver o motivo ↓</div></a>')
+        else:
+            h += (f'<div class="tl" style="background:{_rgba_hex(ca_, .08)}"><div class="tp"><span class="ic">✅</span>'
+                  f'<b class="n" style="color:{ca_}">0</b></div><div class="tt">Pedem atenção</div>'
+                  '<div class="ts">nenhuma das suas ações</div></div>')
+        st.markdown(h + '</div></div>', unsafe_allow_html=True)
     elif not cart:
         st.info("Cadastre suas ações em **Minha carteira** para ver aqui datas com, pagamentos e alertas das suas "
                 "ações. Enquanto isso, veja as oportunidades do dia.")
@@ -5031,7 +5098,7 @@ def o_que_fazer_hoje():
         do_grupo = [i for i in itens if i["grupo"] == g_]
         if not do_grupo:
             continue
-        h += f'<div class="hjg">{nome}</div>'
+        h += f'<div class="hjg" id="hj-{g_}">{nome}</div>'
         for it in do_grupo:
             h += f'<div class="hjc {g_}"><div class="t">{it["icone"]} {esc(it["titulo"])}</div>'
             for tk_, txt in it["linhas"][:6]:
