@@ -2199,6 +2199,34 @@ def _bz_hoje(tab, ab, info, ag):
     return BZT_CSS + h + '</div>'
 
 
+def _bz_a_receber(cart):
+    """Cartão com os proventos já anunciados na B3 que a carteira ainda vai receber (o próximo primeiro)."""
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    try:
+        pv_ = ct.proventos(cart, do.proventos, hoje_)
+    except Exception:
+        pv_ = {"receber": [], "garantir": []}
+    itens = [dict(x, garantido=True) for x in pv_["receber"]] + [dict(x, garantido=False) for x in pv_["garantir"]]
+    data_ = lambda x: x["pagamento"] or x["data_com"]
+    por_tk: dict = {}
+    for x in sorted(itens, key=data_):
+        p_ = por_tk.setdefault(x["t"], {"total": 0.0, "prox": data_(x), "garantido": x["garantido"]})
+        p_["total"] += x["total"]
+    total = sum(p_["total"] for p_ in por_tk.values())
+    rs_ = lambda v: f"R$ {_br(v, 2 if abs(v) < 100 else 0)}"
+    dm_ = lambda iso: f"{iso[8:10]}/{iso[5:7]}"
+    ords = sorted(por_tk, key=lambda t: por_tk[t]["prox"])
+    if ords:
+        t0 = ords[0]
+        leg = f"próximo: {t0} em {dm_(por_tk[t0]['prox'])}"
+    else:
+        leg = "proventos anunciados na B3"
+    vals = {t: f"{rs_(por_tk[t]['total'])} · {'paga' if por_tk[t]['garantido'] else 'data com'} {dm_(por_tk[t]['prox'])}"
+            for t in ords}
+    return ("💸", "A receber", rs_(total) if ords else "R$ 0", leg, "#3b6fd6", ords,
+            {"vals": vals, "vazio": "nenhum provento anunciado na B3 para as suas ações"})
+
+
 def _bz_minha(tab, info, ag):
     """Ações da carteira do usuário pela ótica de Bazin, agrupadas pelo que ele faria com cada uma."""
     from html import escape as esc
@@ -2296,7 +2324,8 @@ def _bz_minha(tab, info, ag):
               "#1f8a4c" if pd.notna(yoc_t) and yoc_t >= dy_min else "#b7791f", [x[0] for x in p_yoc],
               {"vals": {x[0]: f"{_br(x[2], 1)}%" for x in p_yoc}, "vazio": "sem dividendos ainda"}),
              ("🧺", "Ações", n_ok, "na análise de Bazin", "#7c3aed", [x[0] for x in p_all],
-              {"vals": {x[0]: rot_g[x[3]] for x in p_all}})])
+              {"vals": {x[0]: rot_g[x[3]] for x in p_all}}),
+             _bz_a_receber(cart)])
     h = f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}">{frase}</div>'
     cab = {"comprar": ("✅ Pode comprar mais", "#1f8a4c", "passa em todos os critérios"),
            "manter": ("🟡 Manter, sem comprar mais", "#b7791f", "falta algum critério"),
