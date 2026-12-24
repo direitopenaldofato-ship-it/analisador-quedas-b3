@@ -3060,33 +3060,88 @@ def comparar_duas():
     st.markdown(f"[Abrir análise completa de {t1} ›]({link_acao(t1)})  ·  [de {t2} ›]({link_acao(t2)})")
 
 
+AI_CSS = """<style>
+.aix{border:1px solid rgba(128,128,128,.22);border-radius:16px;padding:10px 12px 9px;margin:4px 0 6px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.aix .h{font-size:.7rem;font-weight:800;opacity:.55;text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px}
+.aix .ch{display:flex;flex-wrap:wrap;gap:6px}
+.aix .ch a{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(128,128,128,.28);border-radius:12px;
+padding:3px 10px;font-size:.79rem;font-weight:700;text-decoration:none!important;color:inherit!important;
+background:rgba(128,128,128,.04)}
+.aian{display:block;height:0;scroll-margin-top:64px}
+[data-testid="stElementContainer"]:has(.aian){margin-bottom:-1rem}
+.aitop{position:fixed;right:14px;bottom:20px;z-index:999;background:#257de0;color:#fff!important;border-radius:20px;
+padding:8px 14px;font-size:.8rem;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.22);text-decoration:none!important}
+.ainv{font-size:.78rem;opacity:.7;margin:-4px 0 2px;text-align:left}
+</style>"""
+_AI_SECOES = [("parecer", "🧾 Parecer"), ("queda", "🔍 Por que caiu"), ("livros", "📚 Graham e Bazin"),
+              ("pontos", "✅ Pontos fortes"), ("simular", "🛒 Reavaliar e simular"), ("graham", "📘 Critérios de Graham"),
+              ("bazin", "📗 Critérios de Bazin"), ("grafico", "📈 Gráfico"), ("raiox", "🧭 Raio-X"),
+              ("pares", "👥 Entre os pares"), ("alertas", "🔔 Alertas e links")]
+
+
+def _ancora(nome, k=""):
+    """Marca invisível para o índice da análise pular até a seção."""
+    st.markdown(f'<span class="aian" id="ai-{nome}{k}"></span>', unsafe_allow_html=True)
+
+
+def _indice_analise(k=""):
+    h = (AI_CSS + '<div class="aix"><div class="h">Nesta análise · toque para ir</div><div class="ch">'
+         + "".join(f'<a href="#ai-{n_}{k}" target="_self">{t_}</a>' for n_, t_ in _AI_SECOES) + '</div></div>')
+    if not k:
+        h += '<a class="aitop" href="#ai-topo" target="_self">↑ Índice</a>'
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _det_mover(opcoes, passo):
+    i_ = opcoes.index(st.session_state["det_tk"]) if st.session_state.get("det_tk") in opcoes else 0
+    st.session_state["det_tk"] = opcoes[min(max(i_ + passo, 0), len(opcoes) - 1)]
+
+
 def aba_analise_individual():
     modo = st.segmented_control("Modo", ["🔎 Uma ação", "⚖️ Comparar duas"], default="🔎 Uma ação", key="det_modo",
                                 label_visibility="collapsed") or "🔎 Uma ação"
     if modo == "⚖️ Comparar duas":
         comparar_duas()
         return
-    so_filtro = st.toggle("Só as ações dos filtros da lateral", value=False, key="det_so_f",
-                          help="Desligado: todas as ações analisadas, da melhor nota para a pior.")
-    if so_filtro and len(f):
-        opcoes = list(f["Ticker"])
+    listas = ["⭐ Melhores notas", "📂 Minha carteira", "🏷️ Em promoção", "📉 Maiores quedas", "🎛️ Filtros da lateral"]
+    lista = st.pills("Lista", listas, default=listas[0], key="det_lista", label_visibility="collapsed") or listas[0]
+    if lista == listas[1]:
+        opcoes = [c_["t"] for c_ in st.session_state.get("cart", []) if _analisavel(c_["t"])]
+        vazio = "Sua carteira está vazia: adicione ações na aba Minha carteira."
+    elif lista == listas[2]:
+        opcoes = list(pl.indicadas(tab)["Ticker"]) if len(tab) else []
+        vazio = "Nenhuma ação em promoção pelos livros agora."
+    elif lista == listas[3]:
+        opcoes = list(tab.sort_values("Pontuação de queda", ascending=False)["Ticker"])
+        vazio = ""
+    elif lista == listas[4]:
+        opcoes = list(f["Ticker"]) if len(f) else []
+        vazio = "Nenhuma ação passa nos filtros da lateral."
     else:
+        opcoes, vazio = [], ""
+    if not opcoes:
+        if vazio:
+            st.info(vazio + " Mostrando as melhores notas.")
         opcoes = list(NOTAS["Nota"].sort_values(ascending=False).index)
     if st.session_state.get("det_tk") not in opcoes:
         st.session_state["det_tk"] = opcoes[0]
     i = opcoes.index(st.session_state["det_tk"])
-    c1, c2, c3 = st.columns([1, 4, 1], vertical_alignment="bottom")
-    if c1.button("‹", key="det_ant", width="stretch", disabled=i == 0, help="Ação anterior"):
-        st.session_state["det_tk"] = opcoes[i - 1]
-        st.rerun()
-    if c3.button("›", key="det_prox", width="stretch", disabled=i == len(opcoes) - 1, help="Próxima ação"):
-        st.session_state["det_tk"] = opcoes[i + 1]
-        st.rerun()
-    tk = c2.selectbox("Ação", opcoes, key="det_tk",
-                      format_func=lambda t_: f"{t_} · {nome_empresa(t_)} · nota {NOTAS.loc[t_, 'Nota']:.0f}"
-                      if nome_empresa(t_) else f"{t_} · nota {NOTAS.loc[t_, 'Nota']:.0f}")
-    st.caption(f"{opcoes.index(tk) + 1} de {len(opcoes)} · use ‹ › para passar de uma ação para outra.")
-    analise_individual(tk)
+
+    def rotulo(t_):
+        nm_ = nome_empresa(t_)
+        nt_ = f" · nota {NOTAS.loc[t_, 'Nota']:.0f}" if t_ in NOTAS.index else ""
+        return f"{t_}" + (f" · {nm_}" if nm_ else "") + nt_
+    st.markdown('<span class="aian" id="ai-topo"></span>', unsafe_allow_html=True)
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", wrap=False):
+        st.button(":material/chevron_left:", key="det_ant", disabled=i == 0, help="Ação anterior", on_click=_det_mover, args=(opcoes, -1))
+        tk = st.selectbox("Ação", opcoes, key="det_tk", format_func=rotulo, label_visibility="collapsed",
+                          width="stretch")
+        st.button(":material/chevron_right:", key="det_prox", disabled=i == len(opcoes) - 1, help="Próxima ação", on_click=_det_mover,
+                  args=(opcoes, 1))
+    st.markdown(f'<div class="ainv">{opcoes.index(tk) + 1} de {len(opcoes)} em {lista.split(" ", 1)[1]}</div>', unsafe_allow_html=True)
+    with _universo_com(tk):
+        analise_individual(tk)
 
 
 # ---------------- Ações em promoção ----------------
@@ -5972,6 +6027,8 @@ def analise_individual(tk: str, k: str = ""):
     st.markdown(f"### {tk}" + (f" · {nome}" if nome else ""))
     st.caption(setor)
     ficha_topo(tk)
+    _indice_analise(k)
+    _ancora("parecer", k)
 
     # ---- Parecer escrito: Graham + Bazin ----
     pr = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
@@ -5979,14 +6036,18 @@ def analise_individual(tk: str, k: str = ""):
     icone = {"otimo": "🟢", "bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
     caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
     quadro_recomendacao(tk, pr, aval[tk], avb[tk])
+    _ancora("queda", k)
     por_que_caiu(tk)
+    _ancora("livros", k)
     lv_ = pc.livros(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
     with st.expander("📘 O que Graham diria", expanded=True):
         bloco_graham(lv_["graham"])
     with st.expander("📗 O que Bazin diria", expanded=True):
         bloco_bazin(lv_["bazin"])
+    _ancora("pontos", k)
     with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção", expanded=True):
         pontos_fortes_atencao(tk)
+    _ancora("simular", k)
     with st.expander("🔔 Quando reavaliar"):
         quando_reavaliar(tk, pr)
     with st.expander("🛒 Simular compra"):
@@ -6011,6 +6072,7 @@ def analise_individual(tk: str, k: str = ""):
 
     # ---- Graham ----
     av = aval[tk]
+    _ancora("graham", k)
     st.subheader(f"Graham: {l['Classificação de Graham']}")
     st.markdown(f"**Leitura do Sr. Mercado:** {l['Sr. Mercado']}")
     fmt = lambda v, p="R$ ", d=2: "—" if pd.isna(v) else f"{p}{v:.{d}f}"
@@ -6028,13 +6090,18 @@ def analise_individual(tk: str, k: str = ""):
 
     # ---- Bazin ----
     bv = avb[tk]
+    _ancora("bazin", k)
     st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
     bazin_detalhado(tk, bv, setor, float(l["Preço (R$)"]), df["Close"], av.get("LPA (R$)"))
 
+    _ancora("grafico", k)
     grafico_precos(tk, df, av, bv, pr, k)
     st.divider()
+    _ancora("raiox", k)
     raio_x(tk)
+    _ancora("pares", k)
     comparar_setor(tk)
+    _ancora("alertas", k)
     historico_acao(tk)
     links_acao(tk)
 
