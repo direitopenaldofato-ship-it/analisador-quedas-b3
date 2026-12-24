@@ -3742,6 +3742,52 @@ def _cartao_carteira(r, ofi=None) -> str:
     return h + '</div>'
 
 
+def _ct_resumo(pos, ofi_c):
+    """Resumo da carteira: destaques (maior ganho, maior perda, maior posição, mais renda), o que fazer agora com
+    cada grupo e o que os dados oficiais pedem."""
+    from html import escape as esc
+    ok = pos[pos["Veredito"] != "Sem dados"]
+    if ok.empty:
+        return
+    lk = lambda t_: f'<a href="{link_acao(t_)}" target="_self">{esc(t_)} ›</a>'
+    pod = []
+    r = ok.loc[ok["Resultado (R$)"].idxmax()]
+    if r["Resultado (R$)"] > 0:
+        pod.append(("📈 Maior ganho", r["Ticker"], f'+R$ {_br(r["Resultado (R$)"])} ({_pct(r["Resultado %"], 0)})'))
+    r = ok.loc[ok["Resultado (R$)"].idxmin()]
+    if r["Resultado (R$)"] < 0:
+        pod.append(("📉 Maior perda", r["Ticker"], f'−R$ {_br(abs(r["Resultado (R$)"]))} ({_pct(r["Resultado %"], 0)})'))
+    r = ok.loc[ok["Peso %"].idxmax()]
+    pod.append(("⚖️ Maior posição", r["Ticker"], f'{_br(r["Peso %"], 0)}% da carteira'))
+    if ok["Dividendos/ano (R$)"].fillna(0).max() > 0:
+        r = ok.loc[ok["Dividendos/ano (R$)"].fillna(0).idxmax()]
+        tot_ = ok["Dividendos/ano (R$)"].fillna(0).sum()
+        pod.append(("💵 Mais renda", r["Ticker"], f'R$ {_br(r["Dividendos/ano (R$)"])}/ano '
+                                                  f'({_br(r["Dividendos/ano (R$)"] / tot_ * 100, 0)}% da renda)'))
+    h = (LL_CSS + '<div class="llx"><div class="hd">📌 Resumo da carteira</div><div class="pd">'
+         + "".join(f'<div>{a_}<b>{lk(t_)}</b>{esc(c_)}</div>' for a_, t_, c_ in pod) + '</div>')
+    acao = {"Avaliar venda": ("🔴", "Avaliar venda", "confira o motivo no cartão antes de decidir"),
+            "Atenção": ("🟠", "Pedem atenção", "nada urgente: acompanhe o próximo balanço"),
+            "Pode comprar mais": ("🟢", "Podem receber aporte", "ainda abaixo do preço máximo dos livros"),
+            "Manter": ("⚪", "Manter", "sem sinal de compra nem de venda")}
+    for v_, (ic_, tit_, dica_) in acao.items():
+        tks = list(ok.loc[ok["Veredito"] == v_, "Ticker"])
+        if tks:
+            h += (f'<div class="r"><span>{ic_}</span><div><b>{tit_} ({len(tks)})</b>: '
+                  + ", ".join(lk(t_) for t_ in tks) + f'<br><span style="opacity:.7;font-size:.8rem">{dica_}</span>'
+                  '</div></div>')
+    luc = [t_ for t_ in ok["Ticker"] if pd.notna(((ofi_c.get(t_) or {}).get("balanco") or {}).get("var_3m", np.nan))
+           and ((ofi_c.get(t_) or {}).get("balanco") or {})["var_3m"] <= -20]
+    neg = [t_ for t_ in ok["Ticker"] if ((ofi_c.get(t_) or {}).get("docs") or {}).get("alerta")]
+    pxd = [t_ for t_ in ok["Ticker"] if ((ofi_c.get(t_) or {}).get("b3") or {}).get("proxima")]
+    if luc or neg or pxd:
+        h += ('<div class="r"><span>🏛️</span><div><b>Dados oficiais</b><br>'
+              + (f'Lucro do trimestre caiu mais de 20%: {", ".join(lk(t_) for t_ in luc)}. ' if luc else '')
+              + (f'Comunicado na CVM que pede leitura: {", ".join(lk(t_) for t_ in neg)}. ' if neg else '')
+              + (f'Provento anunciado na B3: {", ".join(lk(t_) for t_ in pxd)}.' if pxd else '') + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
 RT_CSS = """<style>
 .rtb{width:100%;border-collapse:collapse;font-size:.84rem}
 .rtb th{font-size:.66rem;font-weight:600;opacity:.65;text-align:right;padding:2px 3px;border:none;
@@ -4320,6 +4366,8 @@ def minha_carteira():
              ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
               "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
 
+    _ct_resumo(pos, ofi_c)
+
     # Posições
     st.subheader("📋 Suas ações")
     cont = pos["Veredito"].value_counts()
@@ -4333,6 +4381,11 @@ def minha_carteira():
                                   key="ct_ord")
     col_ = {"Peso": "Peso %", "Resultado": "Resultado %", "Renda": "Dividendos/ano (R$)"}.get(ordem_ or "")
     pos_v = pos.sort_values(col_, ascending=False, na_position="last") if col_ else pos
+    vs_ = [v for v in ct.ORDEM if v in cont]
+    if len(vs_) > 1:
+        fil_ = st.pills("Mostrar", vs_, selection_mode="multi", key="ct_fil") or []
+        if fil_:
+            pos_v = pos_v[pos_v["Veredito"].isin(fil_)]
     st.markdown(PM_CSS + "".join(_cartao_carteira(r, ofi_c) for _, r in pos_v.iterrows()), unsafe_allow_html=True)
     st.caption("**Régua:** preço médio que você pagou (cinza), preço de hoje (preto) e o preço máximo de compra dos "
                "livros (verde; a faixa verde é a zona de promoção). **Pode comprar mais:** aprovada e abaixo do preço "
