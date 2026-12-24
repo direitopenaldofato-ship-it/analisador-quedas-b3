@@ -101,6 +101,34 @@ st.markdown("""<style>
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
 }
+/* abas principais: pílulas com ícone, a aberta em destaque */
+[role="tablist"]{gap:6px!important;padding:6px 2px 10px!important;scrollbar-width:none;align-items:center;
+flex-wrap:wrap!important;overflow:visible!important}
+[role="tablist"]::-webkit-scrollbar{display:none}
+[role="tablist"]::after,[role="tablist"]::before,[data-testid="stTab"]::after,[data-testid="stTab"]::before{display:none!important}
+[data-testid="stTabs"] .react-aria-SelectionIndicator{display:none!important}
+[data-testid="stTab"]{background:rgba(128,128,128,.08);border:1px solid rgba(128,128,128,.20);border-radius:999px;
+padding:6px 11px!important;height:auto!important;white-space:nowrap;transition:background .15s,box-shadow .15s}
+[data-testid="stTab"] p{font-size:.8rem!important;font-weight:650;margin:0!important;line-height:1.2;text-align:left!important}
+[data-testid="stTab"][aria-selected="true"]{background:linear-gradient(135deg,#d64545 0%,#a8326e 100%);
+border-color:transparent;box-shadow:0 3px 10px rgba(214,69,69,.32)}
+[data-testid="stTab"][aria-selected="true"] p{color:#fff!important}
+[data-testid="stTab"][data-key="0"] p::before{content:"🗓️";margin-right:5px}[data-testid="stTab"][data-key="1"] p::before{content:"🏷️";margin-right:5px}[data-testid="stTab"][data-key="2"] p::before{content:"💼";margin-right:5px}[data-testid="stTab"][data-key="3"] p::before{content:"🎭";margin-right:5px}[data-testid="stTab"][data-key="4"] p::before{content:"💰";margin-right:5px}[data-testid="stTab"][data-key="5"] p::before{content:"📉";margin-right:5px}[data-testid="stTab"][data-key="6"] p::before{content:"🏭";margin-right:5px}[data-testid="stTab"][data-key="7"] p::before{content:"🔎";margin-right:5px}[data-testid="stTab"][data-key="8"] p::before{content:"📚";margin-right:5px}
+/* seletores de seção: trilho cinza com a opção escolhida em destaque, no estilo do iPhone */
+[role="radiogroup"]:has(> button[data-variant="segmented_control"]){background:rgba(128,128,128,.12);border-radius:13px;
+padding:3px;gap:3px!important}
+button[data-variant="segmented_control"]{border:none!important;border-radius:10px!important;background:transparent!important;
+box-shadow:none!important;min-height:34px}
+button[data-variant="segmented_control"] p{font-weight:600}
+button[data-variant="segmented_control"][aria-checked="true"]{background:#fff!important;color:#d64545!important;
+box-shadow:0 1px 5px rgba(0,0,0,.16)!important}
+button[data-variant="segmented_control"][aria-checked="true"] p{color:#d64545!important;font-weight:750}
+/* pílulas de filtro: cinza claro e a escolhida preenchida */
+button[data-variant="pills"]{border-radius:999px!important;border:1px solid rgba(128,128,128,.22)!important;
+background:rgba(128,128,128,.06)!important}
+button[data-variant="pills"][data-selected="true"],button[data-variant="pills"][aria-pressed="true"]{background:linear-gradient(135deg,#d64545 0%,#a8326e 100%)!important;
+border-color:transparent!important;box-shadow:0 2px 8px rgba(214,69,69,.28)!important}
+button[data-variant="pills"][data-selected="true"] p,button[data-variant="pills"][aria-pressed="true"] p{color:#fff!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{text-align:justify;
 -webkit-hyphens:auto;hyphens:auto}
 .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:.4rem 0 1rem}
@@ -7260,14 +7288,35 @@ def _licoes_carteira():
     st.caption("Pesos pelo valor de cada posição a preço de hoje. Resumo didático, não recomendação.")
 
 
+LVS_CSS = """<style>
+.st-key-lv_sec,.st-key-lv_sec [data-testid="stButtonGroup"]{width:100%!important}
+.st-key-lv_sec [role="radiogroup"]{width:100%!important;max-width:none!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;
+background:none!important;padding:0!important}
+@media (min-width:700px){.st-key-lv_sec [role="radiogroup"]{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.st-key-lv_sec button{border:1px solid rgba(128,128,128,.22)!important;border-radius:14px!important;padding:9px 3px 8px!important;
+min-height:62px;background:rgba(128,128,128,.05)!important;width:100%}
+.st-key-lv_sec button span[data-has-shortcut]{display:flex!important;flex-direction:column;align-items:center;gap:4px}
+.st-key-lv_sec button [data-testid="stIconEmoji"]{font-size:1.4rem;line-height:1;margin:0!important}
+.st-key-lv_sec button p{font-size:.72rem!important;font-weight:700;line-height:1.1;white-space:normal;text-align:center!important;
+-webkit-hyphens:none!important;hyphens:none!important}
+.st-key-lv_sec button[aria-checked="true"]{border-color:transparent!important;box-shadow:0 4px 12px rgba(0,0,0,.18)!important;
+background:linear-gradient(135deg,#d64545,#a8326e)!important}
+.st-key-lv_sec button[aria-checked="true"] p{color:#fff!important}
+.st-key-lv_sec button:nth-child(1)[aria-checked="true"]{background:linear-gradient(135deg,#1f8a4c,#2f6f9f)!important}
+.st-key-lv_sec button:nth-child(2)[aria-checked="true"]{background:linear-gradient(135deg,#b7791f,#c2410c)!important}
+.st-key-lv_sec button:nth-child(3)[aria-checked="true"]{background:linear-gradient(135deg,#3b6fd6,#6d4bc4)!important}
+</style>"""
+
+
 def licoes_livros():
     from html import escape as esc
     _lv_hero()
     _licao_de_hoje()
     st.caption("Cada lição mostra a ideia do livro, como o app a aplica e quais ações a ilustram **hoje**. "
                "Toque no ticker para abrir a análise.")
+    st.markdown(LVS_CSS, unsafe_allow_html=True)
     sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "💼 Sua carteira", "✅ Checklist",
-                                         "🧮 Calculadoras", "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
+                                         "🧮 Calcular", "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
                                label_visibility="collapsed") or "📘 Graham"
     if sec == "📘 Graham":
         _capa_livro("Graham")
@@ -7306,7 +7355,7 @@ def licoes_livros():
         _licoes_carteira()
     elif sec == "✅ Checklist":
         _checklist_livros()
-    elif sec == "🧮 Calculadoras":
+    elif sec == "🧮 Calcular":
         _calculadoras()
     elif sec == "🎓 Teste":
         _teste()
