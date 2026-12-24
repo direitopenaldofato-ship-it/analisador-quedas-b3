@@ -5481,24 +5481,85 @@ def painel_topo():
 
     dois = ind[ind["Selo"] == "Graham + Bazin"] if len(ind) else ind
     dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")]
-    cartoes([("Em promoção", f"{len(ind)}", "indicadas pelos livros", "verde" if len(ind) else None,
+    caiu20 = acoes_onde(tab["Da máx. 52s %"] <= -20)
+    atalhos([("🏷️", "Em promoção", len(ind), "indicadas pelos livros", "#1f8a4c",
               list(ind["Ticker"]) if len(ind) else []),
-             ("Os dois livros", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
+             ("📚", "Os dois livros", len(dois), "aprovadas por Graham e Bazin", "#3b6fd6",
               list(dois["Ticker"]) if len(dois) else []),
-             ("Sr. Mercado deprimido", f"{len(dep)}", "caíram e têm valor", None, list(dep["Ticker"])),
-             ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None,
-              acoes_onde(tab["Da máx. 52s %"] <= -20))])
+             ("🎭", "Sr. Mercado deprimido", len(dep), "caíram e têm valor", "#7c3aed", list(dep["Ticker"])),
+             ("📉", "Caíram 20% ou mais", len(caiu20), "desde a máxima de 52 semanas", "#c23b3b", caiu20)])
     with st.expander("📊 Mais indicadores do dia"):
         vol = tab["Volume x média"] >= 2 if "Volume x média" in tab else pd.Series(False, index=tab.index)
         perto_min = tab["Preço (R$)"] <= tab["Mín. 52s (R$)"] * 1.03
-        cartoes([("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None, acoes_onde(tab["Dia %"] < 0)),
-                 ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "tendência de baixa", None,
+        atalhos([("🔻", "Em queda hoje", f"{(tab['Dia %'] < 0).sum()}", f"de {len(tab)} ações", "#c23b3b",
+                  acoes_onde(tab["Dia %"] < 0)),
+                 ("〰️", "Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "tendência de baixa", "#b7791f",
                   acoes_onde(tab["vs MM200 %"] < 0)),
-                 ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "queda forte recente", None,
+                 ("🌡️", "Sobrevendidas", f"{(tab['RSI 14'] < 30).sum()}", "RSI abaixo de 30", "#7c3aed",
                   acoes_onde(tab["RSI 14"] < 30)),
-                 ("Volume 2x a média", f"{int(vol.sum())}", "pode haver notícia", None, acoes_onde(vol)),
-                 ("Perto da mínima", f"{int(perto_min.sum())}", "até 3% da mínima de 52s", None, acoes_onde(perto_min))])
+                 ("🔊", "Volume 2× a média", f"{int(vol.sum())}", "pode haver notícia", "#3b6fd6", acoes_onde(vol)),
+                 ("⬇️", "Perto da mínima", f"{int(perto_min.sum())}", "até 3% da mínima de 52 semanas", "#6b7280",
+                  acoes_onde(perto_min))], col="Dia %", rot_col="hoje")
         st.caption("Indicadores técnicos servem só de contexto: Bazin chama a decisão por gráficos de “tecnomania”.")
+
+
+AT_CSS = """<style>
+.atg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 12px}
+@media (min-width:900px){.atg{grid-template-columns:repeat(4,minmax(0,1fr))}.atg.c5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.at{border:1px solid rgba(128,128,128,.2);border-radius:16px;padding:11px 12px 10px;text-align:left;
+box-shadow:0 2px 8px rgba(0,0,0,.04);min-width:0}
+.at[open]{grid-column:1/-1}
+.at summary{list-style:none;cursor:pointer}.at summary::-webkit-details-marker{display:none}
+.at .tp{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.at .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.15rem}
+.at .n{font-size:1.75rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.at .t{font-weight:800;font-size:.86rem;margin-top:8px;line-height:1.2}
+.at .s{font-size:.72rem;opacity:.68;margin-top:1px;line-height:1.25}
+.at .pv{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:20px;flex-wrap:nowrap;overflow:hidden}
+.at .pv span{font-size:.66rem;font-weight:700;border-radius:8px;padding:2px 6px;white-space:nowrap}
+.at .pv em{font-style:normal;font-size:.66rem;opacity:.6;white-space:nowrap}
+.at .pv i{margin-left:auto;font-style:normal;font-size:.8rem;opacity:.55;transition:transform .2s}
+.at[open] .pv span,.at[open] .pv em{display:none}.at[open] .pv i{transform:rotate(180deg)}
+.at[open] .pv{min-height:0;margin-top:0;position:relative;top:-14px;height:0;overflow:visible}
+.at .ls{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:9px;border-top:1px solid rgba(128,128,128,.15)}
+.at .ls a{display:inline-flex;align-items:baseline;gap:4px;border-radius:10px;padding:3px 9px;font-size:.8rem;font-weight:800;
+text-decoration:none!important;border:1px solid}
+.at .ls a small{font-size:.68rem;font-weight:600;opacity:.75}
+.at .vz{font-size:.72rem;opacity:.55;margin-top:8px}
+</style>"""
+
+
+def _rgba(hx, a):
+    hx = hx.lstrip("#")
+    return f"rgba({int(hx[0:2], 16)},{int(hx[2:4], 16)},{int(hx[4:6], 16)},{a})"
+
+
+def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
+    """Cartões de atalho: ícone, número grande, os primeiros tickers e, ao tocar, a lista completa.
+    itens: (ícone, título, número, legenda, cor, tickers)."""
+    from html import escape as esc
+    t_ = tab.set_index("Ticker")
+    h = AT_CSS + f'<div class="atg{" c5" if len(itens) == 5 else ""}">'
+    for ic, tit, num, sub, cor, tks in itens:
+        topo = (f'<div class="tp"><span class="ic" style="background:{_rgba(cor, .13)}">{ic}</span>'
+                f'<b class="n" style="color:{cor}">{esc(str(num))}</b></div>'
+                f'<div class="t">{esc(tit)}</div><div class="s">{esc(sub)}</div>')
+        fundo = f'background:linear-gradient(160deg,{_rgba(cor, .09)} 0%,{_rgba(cor, 0)} 55%)'
+        if not tks:
+            h += f'<div class="at" style="{fundo}">{topo}<div class="vz">nenhuma hoje</div></div>'
+            continue
+        pv = "".join(f'<span style="background:{_rgba(cor, .12)};color:{cor}">{esc(t)}</span>' for t in tks[:2])
+        if len(tks) > 2:
+            pv += f'<em>+{len(tks) - 2}</em>'
+        ls = ""
+        for t in tks:
+            v_ = t_.loc[t, col] if t in t_.index and col in t_.columns else np.nan
+            ls += (f'<a class="tk" href="{link_acao(t)}" target="_self" style="border-color:{_rgba(cor, .35)};'
+                   f'background:{_rgba(cor, .06)};color:{cor}">{esc(t)}'
+                   + (f'<small>{_pct(v_, 0)} {rot_col}</small>' if pd.notna(v_) else "") + '</a>')
+        h += (f'<details class="at" style="{fundo}"><summary>{topo}<div class="pv">{pv}<i>▾</i></div></summary>'
+              f'<div class="ls">{ls}</div></details>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
 
 
 LB_CSS = """<style>
