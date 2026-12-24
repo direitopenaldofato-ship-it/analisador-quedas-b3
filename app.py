@@ -3629,13 +3629,24 @@ def acoes_em_promocao():
                            **{"Lucro tri %": ind0["Ticker"].map(lambda t_: ofi[t_]["balanco"].get("var_3m", np.nan)
                                                                  if ofi[t_]["balanco"] else np.nan)})
         dois = ind0[ind0["Selo"] == "Graham + Bazin"]
-        cartoes([("Indicadas", f"{len(ind0)}", f"de {len(tab)} analisadas", None, list(ind0["Ticker"])),
-                 ("Os dois livros aprovam", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
-                  list(dois["Ticker"])),
-                 ("Sr. Mercado deprimido", f"{int(ind0['Em promoção'].sum())}", "caíram e têm valor", None,
-                  list(ind0.loc[ind0["Em promoção"], "Ticker"])),
-                 ("Yield médio", f"{_br(ind0['DY médio 3a %'].mean(), 1)}%",
-                  f"renda fixa {_br(taxa_rf, 1)}%", "verde" if ind0["DY médio 3a %"].mean() >= dy_min else None)])
+        por_nota = ind0.sort_values("Nota", ascending=False)
+        dois_n = dois.assign(Nota=dois["Ticker"].map(NOTAS["Nota"])).sort_values("Nota", ascending=False)
+        dep_ = ind0[ind0["Em promoção"]].sort_values("Da máx. 52s %")
+        por_dy = ind0.dropna(subset=["DY médio 3a %"]).sort_values("DY médio 3a %", ascending=False)
+        dy_m = ind0["DY médio 3a %"].mean()
+        atalhos([("🏷️", "Indicadas", len(ind0), f"de {len(tab)} analisadas, por nota", "#1f8a4c",
+                  list(por_nota["Ticker"]),
+                  {"vals": {r.Ticker: f"nota {r.Nota:.0f}" for r in por_nota.itertuples() if pd.notna(r.Nota)}}),
+                 ("📚", "Os dois livros aprovam", len(dois), "Graham e Bazin juntos", "#3b6fd6",
+                  list(dois_n["Ticker"]),
+                  {"vals": {t_: f"folga {_br(f_, 0)}%" for t_, f_ in zip(dois_n["Ticker"], dois_n["Folga %"])
+                            if pd.notna(f_)}}),
+                 ("🎭", "Sr. Mercado deprimido", len(dep_), "caíram e têm valor", "#7c3aed", list(dep_["Ticker"])),
+                 ("💰", "Yield médio", f"{_br(dy_m, 1)}%" if pd.notna(dy_m) else "—",
+                  f"renda fixa paga {_br(taxa_rf, 1)}%",
+                  "#0e7c86" if pd.notna(dy_m) and dy_m >= dy_min else "#b7791f", list(por_dy["Ticker"]),
+                  {"vals": {r.Ticker: f"{_br(r._2, 1)}% ao ano" for r in por_dy[["Ticker", "DY médio 3a %"]].itertuples()},
+                   "vazio": "sem dados de proventos"})])
         _leitura_lista(ind0, ofi, novas_, hist_al)
         top = ind0.sort_values("Nota", ascending=False).iloc[0]
         st.success(f"**Destaque do dia: {top['Ticker']}**" + (f" ({nome_empresa(top['Ticker'])})" if nome_empresa(top['Ticker']) else "")
@@ -5788,27 +5799,34 @@ def _rgba(hx, a):
 
 def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
     """Cartões de atalho: ícone, número grande, os primeiros tickers e, ao tocar, a lista completa.
-    itens: (ícone, título, número, legenda, cor, tickers)."""
+    itens: (ícone, título, número, legenda, cor, tickers[, opções]); opções: vals = {ticker: texto ao lado}
+    e vazio = texto quando não há lista."""
     from html import escape as esc
     t_ = tab.set_index("Ticker")
     h = AT_CSS + f'<div class="atg{" c5" if len(itens) == 5 else ""}">'
-    for ic, tit, num, sub, cor, tks in itens:
+    for it in itens:
+        ic, tit, num, sub, cor, tks = it[:6]
+        op = it[6] if len(it) > 6 else {}
         topo = (f'<div class="tp"><span class="ic" style="background:{_rgba(cor, .13)}">{ic}</span>'
                 f'<b class="n" style="color:{cor}">{esc(str(num))}</b></div>'
                 f'<div class="t">{esc(tit)}</div><div class="s">{esc(sub)}</div>')
         fundo = f'background:linear-gradient(160deg,{_rgba(cor, .09)} 0%,{_rgba(cor, 0)} 55%)'
         if not tks:
-            h += f'<div class="at" style="{fundo}">{topo}<div class="vz">nenhuma hoje</div></div>'
+            h += f'<div class="at" style="{fundo}">{topo}<div class="vz">{esc(op.get("vazio", "nenhuma hoje"))}</div></div>'
             continue
         pv = "".join(f'<span style="background:{_rgba(cor, .12)};color:{cor}">{esc(t)}</span>' for t in tks[:2])
         if len(tks) > 2:
             pv += f'<em>+{len(tks) - 2}</em>'
         ls = ""
         for t in tks:
-            v_ = t_.loc[t, col] if t in t_.index and col in t_.columns else np.nan
+            if "vals" in op:
+                txt = op["vals"].get(t, "")
+            else:
+                v_ = t_.loc[t, col] if t in t_.index and col in t_.columns else np.nan
+                txt = f"{_pct(v_, 0)} {rot_col}" if pd.notna(v_) else ""
             ls += (f'<a class="tk" href="{link_acao(t)}" target="_self" style="border-color:{_rgba(cor, .35)};'
                    f'background:{_rgba(cor, .06)};color:{cor}">{esc(t)}'
-                   + (f'<small>{_pct(v_, 0)} {rot_col}</small>' if pd.notna(v_) else "") + '</a>')
+                   + (f'<small>{esc(txt)}</small>' if txt else "") + '</a>')
         h += (f'<details class="at" style="{fundo}"><summary>{topo}<div class="pv">{pv}<i>▾</i></div></summary>'
               f'<div class="ls">{ls}</div></details>')
     st.markdown(h + '</div>', unsafe_allow_html=True)
