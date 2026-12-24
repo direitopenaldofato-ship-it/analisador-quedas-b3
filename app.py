@@ -51,7 +51,7 @@ st.set_page_config(page_title="Quedas B3", page_icon=Image.open(_ICONE) if _ICON
 # Ícone e nome para "Adicionar à Tela de Início" no iPhone. No Streamlit Cloud o app roda dentro de uma
 # página externa (mesmo domínio); o Safari lê o apple-touch-icon dessa página, então o inserimos lá.
 URL_ICONE = ("https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
-             "static/icone-180.png?v=2")
+             "static/icone-180.png?v=3")
 components.html(f"""<script>
 for (const w of [window.parent, window.top]) {{
   try {{
