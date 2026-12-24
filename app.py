@@ -4726,7 +4726,7 @@ RV_CSS = """<style>
 .rvx .rv-lv{position:relative;padding:5px 0 5px 4px;font-size:.86rem}
 .rvx .rv-lv:before{content:"";position:absolute;left:-23px;top:10px;width:11px;height:11px;border-radius:50%;
 background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px var(--c)}
-.rvx .rv-lv .rv-pr{font-weight:700}.rvx .rv-lv .rv-ds{float:right;font-size:.78rem;opacity:.75}
+.rvx .rv-lv .rv-pr{font-weight:700}.rvx .rv-lv .rv-ds{float:right;font-size:.78rem;opacity:.75;margin-left:8px}
 .rvx .rv-lv .rv-sn{display:block;font-size:.78rem;opacity:.72}
 .rvx .rv-lv.rv-hj{background:rgba(59,111,214,.1);border-radius:8px;padding:6px 8px;margin:3px 0}
 .rvx .rv-lv.rv-hj:before{left:-27px;width:15px;height:15px;top:9px}
@@ -4739,6 +4739,14 @@ background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px var(--c)}
 .rvx td,.rvx th{padding:5px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.15);text-align:right;
 white-space:nowrap}.rvx td:first-child{white-space:normal}
 .rvx td:first-child,.rvx th:first-child{text-align:left}.rvx th{font-size:.72rem;opacity:.7;font-weight:600}
+.rvx .rv-top{border-radius:12px;padding:10px 12px;margin:0 0 6px;font-size:.88rem;line-height:1.45}
+.rvx .rv-top b.t{display:block;font-size:.95rem;margin-bottom:6px}
+.rvx .rv-kp.rv-k3 div{background:rgba(255,255,255,.55)}.rvx .rv-kp.rv-k3 b{font-size:.9rem;line-height:1.2;margin:2px 0}
+.rvx .rv-kp small{display:block;font-size:.7rem;opacity:.8;line-height:1.25}
+.rvx .rv-dd{flex:0 0 46px;text-align:center;border-radius:8px;padding:2px 0;font-weight:800;line-height:1.05;
+background:rgba(59,111,214,.12);color:#3b6fd6;font-size:.95rem}.rvx .rv-dd small{display:block;font-size:.6rem;font-weight:600}
+.rvx .rv-gb{height:10px;border-radius:5px;background:rgba(128,128,128,.18);position:relative;margin:8px 0 4px;overflow:hidden}
+.rvx .rv-gb i{position:absolute;top:0;bottom:0;left:0}
 </style>"""
 
 
@@ -4746,9 +4754,30 @@ def quando_reavaliar(tk, pr):
     from html import escape as esc
     l_ = tab.set_index("Ticker").loc[tk]
     e_ = _queda(tk) or {}
-    rv = pc.reavaliar(l_, aval[tk], avb[tk], qd.lucro_recente(fund.get(tk, {})), e_.get("negativos", []), dy_min)
-    cor = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b", "neutro": "#8a8f98"}
+    try:
+        prox_ = of.proventos_b3(do.proventos(tk), float(l_["Preço (R$)"]), pd.Timestamp.today().date()).get("proxima")
+    except Exception:
+        prox_ = None
+    pos_ = next((c_ for c_ in st.session_state.get("cart", []) if c_.get("t") == tk), {})
+    rv = pc.reavaliar(l_, aval[tk], avb[tk], qd.lucro_recente(fund.get(tk, {})), e_.get("negativos", []), dy_min,
+                      extra={"pm": pos_.get("pm"), "qtd": pos_.get("q"), "prox": prox_})
+    cor = {"bom": "#1f8a4c", "atencao": "#d07a00", "ruim": "#c23b3b", "neutro": "#8a8f98", "voce": "#6b7280"}
     h = RV_CSS + '<div class="rvx">'
+
+    # situação agora
+    tz, nz, dz = rv["zona"]
+    tr, txr = rv["resumo"]
+    pe = rv["prox_ev"]
+    na = rv["n_alertas"]
+    h += (f'<div class="rv-top" style="background:{cor[tr]}14;border:1px solid {cor[tr]}55">'
+          f'<b class="t" style="color:{cor[tr]}">🧭 {esc(txr)}</b><div class="rv-kp rv-k3">'
+          f'<div>Preço<b style="color:{cor[tz]}">{esc(nz)}</b><small>{esc(dz)}</small></div>'
+          f'<div>Sinais de alerta<b style="color:{"#c23b3b" if na >= 2 else "#d07a00" if na else "#1f8a4c"}">'
+          f'{na} aceso{"s" if na != 1 else ""}</b><small>de {len(rv["sinais"])} acompanhados</small></div>'
+          + (f'<div>Próxima data<b>{"hoje" if pe["dias"] == 0 else str(pe["dias"]) + " dia" + ("s" if pe["dias"] != 1 else "")}</b>'
+             f'<small>{esc(pe["o_que"])}</small></div>' if pe else
+             '<div>Próxima data<b>—</b><small>sem data prevista</small></div>')
+          + '</div></div>')
 
     # escada de preços
     if rv["escada"]:
@@ -4781,6 +4810,40 @@ def quando_reavaliar(tk, pr):
               f'{dv["abaixo"]} de 2</b>{"vender" if dv["abaixo"] >= 2 else "atenção" if dv["abaixo"] else "tranquilo"}</div>'
               '</div>')
 
+    # o lucro que sustenta o preço
+    ln = rv["lucro_nec"]
+    if ln and ln["lpa"] > 0:
+        fol = ln["folga"]
+        cor_f = "#1f8a4c" if fol is not None and fol >= 20 else "#d07a00" if fol is not None and fol >= 0 else "#c23b3b"
+        larg = max(0, min(100, ln["lpa"] / max(ln["nec"], ln["lpa"]) * 100))
+        h += ('<div class="rv-hd">📊 O lucro que sustenta o preço</div>'
+              '<div class="rv-sb">Lucro por ação de 12 meses que faz o preço de hoje caber no número de Graham.</div>'
+              '<div class="rv-kp" style="grid-template-columns:1fr 1fr">'
+              f'<div>Precisa ser pelo menos<b>R$ {_br(ln["nec"])}</b>por ação no ano</div>'
+              f'<div>É hoje<b style="color:{cor_f}">R$ {_br(ln["lpa"])}</b>'
+              + (f'pode cair {_br(fol, 0)}%' if fol >= 0 else f'falta {_br(ln["nec"] / ln["lpa"] * 100 - 100, 0)}%')
+              + '</div></div>'
+              f'<div class="rv-gb"><i style="width:{larg:.0f}%;background:{cor_f}"></i>'
+              f'<i style="left:{min(ln["nec"] / max(ln["nec"], ln["lpa"]) * 100, 99.5):.1f}%;width:2px;background:#333"></i></div>'
+              + (f'<div class="rv-sb" style="opacity:.85">O lucro pode cair até {_br(fol, 0)}% no próximo balanço antes de '
+                 'a margem de segurança de Graham sumir, se o preço não mudar.</div>' if fol >= 0 else
+                 f'<div class="rv-sb" style="opacity:.85">Hoje o lucro não sustenta o preço: precisaria crescer '
+                 f'{_br(ln["nec"] / ln["lpa"] * 100 - 100, 0)}% (ou o preço cair) para haver margem de segurança.</div>'))
+    elif ln:
+        h += ('<div class="rv-hd">📊 O lucro que sustenta o preço</div><div class="rv-sb" style="opacity:.85">A empresa '
+              'está com prejuízo nos últimos 12 meses: sem lucro, nenhum preço tem margem de segurança. Reavalie '
+              'quando o lucro voltar.</div>')
+
+    # seu plano
+    pl_ = rv["plano"]
+    if pl_:
+        h += (f'<div class="rv-hd">📂 Seu plano · você tem {_br(pl_["qtd"], 0)} ações</div>'
+              f'<div class="rv-sb">Preço médio R$ {_br(pl_["pm"])} · '
+              f'<b style="color:{"#1f8a4c" if pl_["res"] >= 0 else "#c23b3b"}">{_pct(pl_["res"], 1)}</b> até hoje</div>')
+        for t_, x_ in pl_["itens"]:
+            h += (f'<div class="rv-sg"><span>{ {"bom": "🟢", "ruim": "🔴", "atencao": "🟠"}.get(t_, "▫️") }</span>'
+                  f'<span>{esc(x_)}</span></div>')
+
     # sinais de alerta
     if rv["sinais"]:
         n_at = sum(1 for _, v_, _ in rv["sinais"] if v_)
@@ -4793,7 +4856,10 @@ def quando_reavaliar(tk, pr):
     # datas
     h += '<div class="rv-hd">📅 Quando olhar de novo</div>'
     for d_ in rv["datas"]:
-        h += (f'<div class="rv-sg"><span>🗓️</span><span><b>{esc(d_["o_que"])}</b>: {esc(d_["txt"])}'
+        dd_ = d_.get("dias")
+        tag_ = (f'<span class="rv-dd">{dd_}<small>dia{"s" if dd_ != 1 else ""}</small></span>' if dd_ is not None
+                else '<span class="rv-dd" style="background:rgba(128,128,128,.12);color:inherit">1×<small>ano</small></span>')
+        h += (f'<div class="rv-sg" style="align-items:center">{tag_}<span><b>{esc(d_["o_que"])}</b>: {esc(d_["txt"])}'
               f'<span class="rv-st">{esc(d_["por_que"])}</span></span></div>')
 
     # e se cair mais?

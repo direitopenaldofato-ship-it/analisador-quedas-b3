@@ -571,9 +571,12 @@ _PRAZO = {"03": ("2T", "08-14", 0), "06": ("3T", "11-14", 0), "09": ("4T", "03-3
           "12": ("1T", "05-15", 1)}
 
 
-def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_min: float, hoje=None) -> dict:
-    """O que acompanhar: preços que mudam a decisão, dividendo mínimo, próximos balanços, sinais de alerta e
-    simulação de quedas maiores."""
+def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_min: float, hoje=None,
+              extra: dict | None = None) -> dict:
+    """O que acompanhar: preços que mudam a decisão, dividendo mínimo, próximos balanços, sinais de alerta,
+    simulação de quedas maiores, o lucro que sustenta o preço e, para quem tem a ação, o seu plano.
+    `extra`: pm e qtd (carteira do usuário) e prox (próximo provento anunciado na B3)."""
+    extra = extra or {}
     preco = float(l["Preço (R$)"])
     hoje = pd.Timestamp(hoje or pd.Timestamp.today()).normalize()
     ap_g, ap_b = bool(l["Aprovada Graham"]), bool(l["Bazin aprovada"])
@@ -596,6 +599,9 @@ def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_mi
         niveis.append((float(mx), "Máxima de 52 semanas", "neutro", "onde o Sr. Mercado estava eufórico"))
     if _ok(mn):
         niveis.append((float(mn), "Mínima de 52 semanas", "neutro", "onde o Sr. Mercado estava mais deprimido"))
+    pm = extra.get("pm")
+    if _ok(pm) and pm > 0:
+        niveis.append((float(pm), "Você pagou", "voce", "seu preço médio: acima dele você está no lucro"))
     vistos, esc = set(), []
     for v, n, t, s in sorted(niveis, key=lambda x: -x[0]):
         k = round(v, 2)
@@ -633,7 +639,28 @@ def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_mi
             datas.append({"o_que": o_que, "prazo": prazo,
                           "txt": ("até " + prazo.strftime("%d/%m/%Y")) if prazo >= hoje else "deve sair a qualquer momento",
                           "por_que": "confira se o lucro confirma ou desmente o último trimestre"})
-    datas.append({"o_que": "Revisão da carteira", "prazo": None, "txt": "uma vez por ano",
+    prox = extra.get("prox")
+    if prox and prox.get("data_com"):
+        dc = pd.Timestamp(prox["data_com"])
+        if dc >= hoje:
+            datas.append({"o_que": f"Data com: {prox.get('tipo') or 'provento'} de {_r(prox['valor'])} por ação",
+                          "prazo": dc, "txt": "até " + dc.strftime("%d/%m/%Y"),
+                          "por_que": "quem tiver a ação no fim desse dia recebe; no dia seguinte o preço costuma cair "
+                                     "o valor do provento"})
+        pg = prox.get("pagamento")
+        if pg:
+            try:
+                pgt = pd.Timestamp(pg)
+                if pgt >= hoje:
+                    datas.append({"o_que": "Pagamento do provento anunciado", "prazo": pgt,
+                                  "txt": pgt.strftime("%d/%m/%Y"),
+                                  "por_que": "confira se o valor caiu na conta da corretora"})
+            except Exception:
+                pass
+    datas.sort(key=lambda d: d["prazo"] if d["prazo"] is not None else pd.Timestamp.max)
+    for d in datas:
+        d["dias"] = (d["prazo"] - hoje).days if d["prazo"] is not None else None
+    datas.append({"o_que": "Revisão da carteira", "prazo": None, "dias": None, "txt": "uma vez por ano",
                   "por_que": "Graham pedia revisões periódicas, sem mexer a cada oscilação de preço"})
 
     # ---- Sinais de alerta: como estão hoje ----
@@ -673,8 +700,69 @@ def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_mi
                     "yield": div_m / p * 100 if _ok(div_m) and div_m > 0 else None,
                     "desconto": (1 - p / ng) * 100 if _ok(ng) and ng > 0 else None,
                     "compra": bool(lim) and p <= min(lim)})
+    # ---- O lucro que sustenta o preço (nº de Graham = raiz de 22,5 × LPA × VPA) ----
+    lucro_nec = None
+    lpa, vpa = av.get("LPA (R$)", l.get("LPA (R$)")), av.get("VPA (R$)")
+    if _ok(lpa) and _ok(vpa) and vpa > 0:
+        nec = preco ** 2 / (22.5 * vpa)
+        lucro_nec = {"lpa": float(lpa), "nec": nec, "folga": (1 - nec / lpa) * 100 if lpa > 0 else None,
+                     "cabe": lpa > 0 and lpa >= nec}
+
+    # ---- Situação agora ----
+    ate = min(lim) if lim else None
+    n_al = sum(1 for _, v, _ in sinais if v)
+    if ate and preco <= ate:
+        zona = ("bom", "Em promoção", f"{_p((1 - preco / ate) * 100, 0)} abaixo do preço de compra")
+    elif ate:
+        zona = ("atencao", "Acima do preço de compra", f"precisa cair {_p((1 - ate / preco) * 100, 0)} até {_r(ate)}")
+    else:
+        zona = ("neutro", "Sem preço dos livros", "a empresa não passa em Graham nem em Bazin")
+    prox_ev = next((d for d in datas if d.get("dias") is not None), None)
+    if n_al >= 2 or (div and div["abaixo"] >= 2):
+        resumo = ("ruim", "Reavalie agora: há sinais de alerta acontecendo. Releia os pontos de atenção antes de comprar "
+                          "mais.")
+    elif ate and preco <= ate and n_al == 0:
+        resumo = ("bom", "Nada a fazer além de acompanhar: está em promoção e nenhum sinal de alerta está aceso. "
+                         "Reavalie no próximo balanço.")
+    elif ate and preco <= ate:
+        resumo = ("atencao", "Está em promoção, mas há um sinal de alerta aceso: confirme no próximo balanço se é "
+                             "passageiro.")
+    elif ate:
+        resumo = ("atencao", f"Espere: só volta a ser compra abaixo de {_r(ate)}. Até lá, acompanhe os balanços.")
+    else:
+        resumo = ("neutro", "Os livros não dão preço de compra: reavalie quando um novo balanço mudar os números.")
+
+    # ---- Seu plano (quem já tem a ação) ----
+    plano = None
+    qtd = extra.get("qtd")
+    if _ok(pm) and pm > 0 and qtd:
+        res = (preco / pm - 1) * 100
+        plano = {"pm": pm, "qtd": qtd, "res": res, "itens": []}
+        if ate and preco <= ate and preco < pm:
+            novo = (pm * qtd + preco * qtd) / (2 * qtd)
+            plano["itens"].append(("bom", f"Comprando mais {qtd:g} ações hoje, seu preço médio cairia de {_r(pm)} para "
+                                          f"{_r(novo)}, e o preço continua dentro do limite dos livros."))
+        elif ate and preco > ate:
+            plano["itens"].append(("neutro", f"Não aumente a posição acima de {_r(ate)}: os livros não pagam mais que "
+                                             "isso."))
+        if div:
+            if div["abaixo"] >= 2:
+                plano["itens"].append(("ruim", f"Regra de venda de Bazin acionada: dois anos seguidos rendendo menos de "
+                                               f"{dy_min:g}%."))
+            else:
+                plano["itens"].append(("neutro", f"Bazin só venderia se o dividendo ficar abaixo de "
+                                                 f"{_r(div['piso'])} por ação por dois anos seguidos "
+                                                 f"(hoje a média é {_r(div['medio'])})."))
+        if _ok(ng) and ng > 0 and preco > ng * 1.5:
+            plano["itens"].append(("atencao", f"O preço está {_p((preco / ng - 1) * 100, 0)} acima do nº de Graham: "
+                                              "para Graham, quando o preço passa muito do valor, vender e realizar "
+                                              "o ganho é razoável."))
+        if res <= -20:
+            plano["itens"].append(("neutro", "A ação está bem abaixo do que você pagou: para os livros, o preço pago não "
+                                             "decide a venda; decidem o lucro e os dividendos da empresa."))
     return {"escada": escada, "preco": preco, "div": div, "datas": datas, "sinais": sinais, "sim": sim,
-            "dy_min": dy_min}
+            "dy_min": dy_min, "lucro_nec": lucro_nec, "zona": zona, "n_alertas": n_al, "prox_ev": prox_ev,
+            "resumo": resumo, "plano": plano, "ate": ate}
 
 
 def simular_compra(valor: float, l: pd.Series, bv: dict, modo: str = "hoje", cart: list | None = None,
