@@ -357,7 +357,7 @@ def _sbn(v, d=1):
 
 
 sb = st.sidebar
-sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">📉</div><div><b>Senhor Mercado - Maníaco depressivo</b>'
+sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">🎭</div><div><b>Senhor Mercado · Maníaco depressivo</b>'
             '<span>Graham + Bazin, ações que caíram e valem a pena</span></div></div>', unsafe_allow_html=True)
 _sb_status = sb.container()          # preenchido depois que os dados chegam
 _sb_resumo = sb.container()          # filtros ativos e quantas ações passam
@@ -438,10 +438,23 @@ with sb.expander("❓ Como usar"):
         '<div style="opacity:.7">Não é recomendação de investimento: é uma leitura dos livros sobre dados públicos.'
         '</div></div>', unsafe_allow_html=True)
 
-st.title("📉 Senhor Mercado - Maníaco depressivo")
-st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
-           "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
-           "Ações*.")
+st.markdown("""<style>
+.apph{display:flex;align-items:center;gap:14px;margin:22px 0 10px}
+.apph .ic{width:64px;height:64px;flex:none;border-radius:19px;display:flex;align-items:center;justify-content:center;
+font-size:2.3rem;background:linear-gradient(145deg,rgba(124,58,237,.18) 0%,rgba(214,69,69,.14) 100%);
+box-shadow:0 3px 12px rgba(124,58,237,.16)}
+.apph .t1{font-size:2rem;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.apph .t2{font-size:1.02rem;font-weight:800;line-height:1.25;letter-spacing:.06em;text-transform:uppercase;margin-top:3px;
+background:linear-gradient(90deg,#7c3aed 0%,#d64545 100%);-webkit-background-clip:text;background-clip:text;
+color:transparent;-webkit-text-fill-color:transparent;display:inline-block}
+.aps{font-size:.86rem;opacity:.68;line-height:1.5;margin:0 0 14px;text-align:left}
+.aps .lv{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.aps .lv span{border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:700;background:rgba(128,128,128,.11)}
+</style><div class="apph"><div class="ic">🎭</div><div><div class="t1">Senhor Mercado</div>
+<div class="t2">Maníaco depressivo</div></div></div>
+<div class="aps">Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e
+dividendos de pelo menos 6% (Bazin).<div class="lv"><span>📘 O Investidor Inteligente</span>
+<span>📗 Faça Fortuna com Ações</span></div></div>""", unsafe_allow_html=True)
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
