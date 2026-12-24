@@ -5396,27 +5396,169 @@ def _humor_dados():
 
 
 PT_CSS = """<style>
-.ptop{border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px 16px;margin:4px 0 12px}
-.ptop .r1{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
-.ptop .lb{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
-.ptop .ix{font-size:1.8rem;font-weight:800;line-height:1.05}
-.ptop .vr{font-weight:700;font-size:1rem}.ptop .vm{font-size:.82rem;opacity:.75}
-.ptop .chp{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:.66rem;margin-left:6px;
-letter-spacing:0;text-transform:none;vertical-align:middle}
-.ptop .am{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:rgba(128,128,128,.15)}
-.ptop .am span{display:block;height:10px}
-.ptop .aml{display:flex;justify-content:space-between;font-size:.8rem}
-.ptop .hu{margin-top:12px}.ptop .hb{position:relative;height:10px;border-radius:5px;margin:6px 0 2px;
-background:linear-gradient(90deg,#c23b3b 0%,#d07a00 30%,#8a8f98 50%,#3b6fd6 70%,#1f8a4c 100%)}
-.ptop .hb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#111;
+.ibx{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:14px 14px 12px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,var(--t) 0%,rgba(128,128,128,0) 38%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.ibx .r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ibx .lb{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.62}
+.ibx .pg{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px 3px 9px;font-size:.7rem;
+font-weight:700;background:rgba(128,128,128,.13);white-space:nowrap}
+.ibx .pg i{width:7px;height:7px;border-radius:50%;background:#8a8f98;flex:none}
+.ibx .pg.on{background:rgba(31,138,76,.13);color:#1f8a4c}
+.ibx .pg.on i{background:#1f8a4c;animation:ibpl 1.6s ease-out infinite}
+@keyframes ibpl{0%{box-shadow:0 0 0 0 rgba(31,138,76,.55)}100%{box-shadow:0 0 0 7px rgba(31,138,76,0)}}
+.ibx .r2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px}
+.ibx .ix{font-size:2.25rem;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ibx .dv{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 11px;color:#fff;font-weight:800;
+font-size:.9rem;font-variant-numeric:tabular-nums}
+.ibx .pts{font-size:.78rem;font-weight:700;opacity:.7;font-variant-numeric:tabular-nums}
+.ibx .st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.ibx .st3 div{border-radius:12px;background:rgba(128,128,128,.08);padding:6px 9px;min-width:0}
+.ibx .st3 small{display:block;font-size:.64rem;opacity:.62;font-weight:600;white-space:nowrap}
+.ibx .st3 b{font-size:.95rem;font-variant-numeric:tabular-nums}
+.ibx .ibr{position:absolute;opacity:0;width:0;height:0;margin:0;pointer-events:none}
+.ibx .ibt{display:flex;gap:2px;background:rgba(128,128,128,.12);border-radius:11px;padding:3px;margin:0 0 10px}
+.ibx .ibt label{flex:1;text-align:center;font-size:.74rem;font-weight:700;padding:4px 0;border-radius:9px;cursor:pointer;
+opacity:.72;margin:0;transition:background .15s}
+.ibx .ibt label:has(input:checked),.ibx .gw:not(:has(.ibr:checked)) .ibt label.d{background:#fff;color:#d64545;opacity:1;
+box-shadow:0 1px 4px rgba(0,0,0,.13)}
+.ibx .igc{display:none}
+.ibx .gw:has(.p0:checked) .g0,.ibx .gw:has(.p1:checked) .g1,.ibx .gw:has(.p2:checked) .g2,.ibx .gw:has(.p3:checked) .g3,
+.ibx .gw:not(:has(.ibr:checked)) .g1{display:block}
+.ibx .igh{display:flex;justify-content:space-between;align-items:center;font-size:.76rem}
+.ibx .igh span{opacity:.65}.ibx .igh b{border-radius:999px;padding:1px 8px;font-size:.74rem}
+.ibx .igp{position:relative;height:104px;margin:20px 2px 32px}
+.ibx .igp svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.ibx .igl{position:absolute;left:0;right:0;border-top:1px dashed rgba(128,128,128,.2)}
+.ibx .mk{position:absolute;font-size:.63rem;font-weight:800;white-space:nowrap;line-height:1;opacity:.8}
+.ibx .dt{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#8a8f98;
 box-shadow:0 0 0 2px #fff}
-.ptop .ptlg{display:flex;justify-content:space-between;font-size:.68rem;opacity:.65}
-.ptop .fr{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18);font-size:.92rem;text-align:justify}
-.ptop .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:.8rem}
-.ptop .ch a{border-radius:12px;padding:2px 9px;text-decoration:none!important;font-weight:600}
-.ptop .ch .dn{background:rgba(194,59,59,.12);color:#c23b3b!important}
-.ptop .ch .up{background:rgba(31,138,76,.12);color:#1f8a4c!important}
+.ibx .dt.f{width:10px;height:10px;margin:-5px 0 0 -5px}
+.ibx .xl{position:absolute;bottom:-26px;font-size:.62rem;opacity:.55;white-space:nowrap}
+.ibx .hv{position:absolute;top:-6px;bottom:0;cursor:pointer;z-index:2}
+.ibx .hv i,.ibx .hv em,.ibx .hv b{display:none;position:absolute}
+.ibx .hv i{top:6px;bottom:0;border-left:1px dashed rgba(128,128,128,.75)}
+.ibx .hv em{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.ibx .hv b{top:-24px;background:#1f2430;color:#fff;font-size:.66rem;font-weight:700;border-radius:8px;padding:3px 8px;
+white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ibx .hv:hover i,.ibx .hv:hover em,.ibx .hv:hover b{display:block}
+.ibx .nt{font-size:.68rem;opacity:.58;margin-top:2px}
+.ibx .sec{border-top:1px solid rgba(128,128,128,.16);margin-top:12px;padding-top:12px}
+.ibx .hu{display:flex;align-items:center;gap:12px}
+.ibx .hu svg{width:118px;flex:none;overflow:visible}
+.ibx .hu .hn{font-size:1.25rem;font-weight:800;line-height:1.1;margin:1px 0}
+.ibx .hu .hv2{font-size:.76rem;font-weight:700;opacity:.8}
+.ibx .hu .ihl{font-size:.74rem;opacity:.7;line-height:1.35;margin-top:3px}
+.ibx .sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ibx .sh span{font-size:.72rem;opacity:.65}
+.ibx .am{display:flex;gap:3px;height:12px;margin:8px 0 6px}
+.ibx .am span{display:block;height:12px;border-radius:6px;min-width:6px}
+.ibx .aml{display:flex;justify-content:space-between;font-size:.78rem;font-weight:700}
+.ibx .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;align-items:center;font-size:.74rem}
+.ibx .ch>span{opacity:.62;min-width:68px}
+.ibx .ch a{border-radius:10px;padding:2px 8px;text-decoration:none!important;font-weight:700;font-size:.74rem}
+.ibx .ch .dn{background:rgba(194,59,59,.11);color:#c23b3b!important}
+.ibx .ch .up{background:rgba(31,138,76,.11);color:#1f8a4c!important}
+.ibx details.mp{margin-top:10px}
+.ibx details.mp summary{list-style:none;cursor:pointer;font-size:.76rem;font-weight:700;color:#d64545;display:inline-flex;
+align-items:center;gap:4px}
+.ibx details.mp summary::-webkit-details-marker{display:none}
+.ibx details.mp summary i{font-style:normal;transition:transform .2s;display:inline-block}
+.ibx details.mp[open] summary i{transform:rotate(180deg)}
+.ibx .mpg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
+@media (min-width:700px){.ibx .mpg{grid-template-columns:repeat(10,minmax(0,1fr))}}
+.ibx .mpg a{border-radius:9px;padding:6px 2px 5px;text-align:center;text-decoration:none!important;line-height:1.15;min-width:0}
+.ibx .mpg a b{display:block;font-size:.7rem;letter-spacing:-.01em}
+.ibx .mpg a small{font-size:.64rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ibx .mpl{display:flex;justify-content:space-between;font-size:.62rem;opacity:.58;margin-top:5px}
+.ibx .fr{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:10px 12px;margin-top:12px;
+background:rgba(128,128,128,.07);font-size:.86rem;line-height:1.5}
+.ibx .fr .ifi{font-size:1.25rem;line-height:1.2}
+.ibx .fr a{font-weight:800;text-decoration:none!important;color:#d64545!important}
 </style>"""
+
+_MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+_HUMOR_CURTO = {
+    "Eufórico": "Quase tudo subiu. Para Graham, hora de cautela, não de pressa.",
+    "Otimista": "Promoções são raras: compre só abaixo do preço máximo.",
+    "Indeciso": "As oportunidades aparecem ação por ação.",
+    "Pessimista": "Boas empresas começam a aparecer com desconto.",
+    "Deprimido": "Para Graham, o melhor momento para quem tem caixa.",
+}
+
+
+def _rgba_hex(hx, a):
+    hx = hx.lstrip("#")
+    return f"rgba({int(hx[0:2], 16)},{int(hx[2:4], 16)},{int(hx[4:6], 16)},{a})"
+
+
+def _tx(x):
+    """Desloca rótulos perto das bordas para não saírem do gráfico."""
+    return 4 if x < 10 else 96 if x > 90 else 50
+
+
+def _ib_grafico(s, i, titulo, fdat, fx):
+    """Gráfico de área do Ibovespa em HTML/SVG: máxima, mínima, eixo de datas e toque para ver o valor de cada dia."""
+    s = s.dropna()
+    v = s.values.astype(float)
+    n = len(v)
+    lo, hi = float(v.min()), float(v.max())
+    rng = (hi - lo) or 1.0
+    xs = np.linspace(0, 100, n)
+    ys = 8 + (hi - v) / rng * 84
+    chg = (v[-1] / v[0] - 1) * 100
+    cor = "#1f8a4c" if chg >= 0 else "#c23b3b"
+    pts = " ".join(f"{x * 10:.1f},{y:.2f}" for x, y in zip(xs, ys))
+    h = (f'<div class="igc g{i}"><div class="igh"><span>{titulo}</span>'
+         f'<b style="background:{_rgba_hex(cor, .12)};color:{cor}">{_pct(chg, 1)}</b></div><div class="igp">'
+         f'<div class="igl" style="top:8%"></div><div class="igl" style="top:50%"></div><div class="igl" style="top:92%"></div>'
+         f'<svg viewBox="0 0 1000 100" preserveAspectRatio="none"><defs><linearGradient id="ibg{i}" x1="0" x2="0" y1="0" y2="1">'
+         f'<stop offset="0" stop-color="{cor}" stop-opacity=".30"/><stop offset="1" stop-color="{cor}" stop-opacity="0"/>'
+         f'</linearGradient></defs><polygon points="0,100 {pts} 1000,100" fill="url(#ibg{i})"/>'
+         f'<polyline points="{pts}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round" '
+         f'vector-effect="non-scaling-stroke"/></svg>')
+    imx, imn = int(v.argmax()), int(v.argmin())
+    for j, rot, cima in ((imx, "máx", True), (imn, "mín", False)):
+        x, y = xs[j], ys[j]
+        h += (f'<div class="dt" style="left:{x:.2f}%;top:{y:.2f}%"></div><div class="mk" style="left:{x:.2f}%;top:{y:.2f}%;'
+              f'transform:translate(-{_tx(x)}%,{"calc(-100% - 7px)" if cima else "7px"})">{rot} {_br(v[j], 0)}</div>')
+    h += (f'<div class="dt f" style="left:100%;top:{ys[-1]:.2f}%;background:{cor}"></div>')
+    for f_ in (.1, .37, .63, .9):
+        j = int(round(f_ * (n - 1)))
+        h += f'<div class="xl" style="left:{xs[j]:.2f}%;transform:translateX(-{_tx(xs[j])}%)">{fx(s.index[j])}</div>'
+    idx = sorted(set(np.linspace(0, n - 1, min(n, 56)).round().astype(int)))
+    for k, j in enumerate(idx):
+        a = 0 if k == 0 else (xs[idx[k - 1]] + xs[j]) / 2
+        b = 100 if k == len(idx) - 1 else (xs[j] + xs[idx[k + 1]]) / 2
+        w = max(b - a, .01)
+        off = (xs[j] - a) / w * 100
+        h += (f'<div class="hv" style="left:{a:.2f}%;width:{w:.2f}%"><i style="left:{off:.1f}%"></i>'
+              f'<em style="left:{off:.1f}%;top:calc(6px + {ys[j]:.2f}% * .94);background:{cor}"></em>'
+              f'<b style="left:{off:.1f}%;transform:translateX(-{_tx(xs[j])}%)">{fdat(s.index[j])} · {_br(v[j], 0)}</b></div>')
+    return h + '</div></div>'
+
+
+def _ib_medidor(valor):
+    """Medidor em semicírculo do humor do Sr. Mercado (0 = eufórico à esquerda, 100 = deprimido à direita)."""
+    import math
+    cx, cy, r = 60, 60, 48
+
+    def pt(ang, rr=r):
+        a = math.radians(ang)
+        return cx + rr * math.cos(a), cy - rr * math.sin(a)
+    h = '<svg viewBox="0 0 120 72">'
+    for k, (_, nome, cor) in enumerate(sm.FAIXAS):
+        a1, a2 = 180 - k * 36 - 1.6, 180 - (k + 1) * 36 + 1.6
+        x1, y1 = pt(a1)
+        x2, y2 = pt(a2)
+        h += (f'<path d="M{x1:.2f} {y1:.2f} A{r} {r} 0 0 1 {x2:.2f} {y2:.2f}" fill="none" stroke="{cor}" '
+              f'stroke-width="11" opacity=".9"/>')
+    ang = 180 - min(max(valor, 0), 100) * 1.8
+    xn, yn = pt(ang, r - 15)
+    h += (f'<line x1="{cx}" y1="{cy}" x2="{xn:.2f}" y2="{yn:.2f}" stroke="currentColor" stroke-width="3.2" '
+          f'stroke-linecap="round"/><circle cx="{cx}" cy="{cy}" r="5.5" fill="currentColor"/>'
+          f'<text x="4" y="71" font-size="7.5" fill="currentColor" opacity=".6">eufórico</text>'
+          f'<text x="116" y="71" font-size="7.5" fill="currentColor" opacity=".6" text-anchor="end">deprimido</text></svg>')
+    return h
 
 
 def painel_topo():
@@ -5425,8 +5567,10 @@ def painel_topo():
     ib_, hist_, hm = _humor_dados()
     ok = ib_ is not None and len(ib_) > 22
     ib_dia = (ib_.iloc[-1] / ib_.iloc[-2] - 1) * 100 if ok else np.nan
+    ib_pts = ib_.iloc[-1] - ib_.iloc[-2] if ok else np.nan
     ib_mes = (ib_.iloc[-1] / ib_.iloc[-22] - 1) * 100 if ok else np.nan
     ib_ano = (ib_.iloc[-1] / ib_.iloc[-253] - 1) * 100 if ok and len(ib_) > 253 else np.nan
+    ib_max = (ib_.iloc[-1] / ib_.iloc[-252:].max() - 1) * 100 if ok else np.nan
     estado, txt_pregao = ptl.pregao()
     amp = ptl.amplitude(tab)
     quedas, altas = ptl.extremos(tab)
@@ -5435,48 +5579,89 @@ def painel_topo():
     if len(ind):
         dest = ind.assign(N=ind["Ticker"].map(NOTAS["Nota"])).sort_values("N", ascending=False).iloc[0]["Ticker"]
     ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
-    cor_d = "#1f8a4c" if pd.notna(ib_dia) and ib_dia >= 0 else "#c23b3b"
-    chip = (f'<b class="chp" style="background:{"#1f8a4c" if estado == "aberto" else "#6b7280"}">'
-            f'Pregão {estado}</b>')
-    h = PT_CSS + f'<div class="ptop"><div class="r1"><div style="flex:1"><div class="lb">Ibovespa {chip}</div>'
+    sobe = pd.notna(ib_dia) and ib_dia >= 0
+    cor_d = "#1f8a4c" if sobe else "#c23b3b"
+    chip_txt, _, nota_pregao = txt_pregao.partition(":")
+    h = (PT_CSS + f'<div class="ibx" style="--t:{_rgba_hex(cor_d, .10) if ok else "rgba(128,128,128,.06)"}">'
+         f'<div class="r1"><span class="lb">Ibovespa</span><span class="pg{" on" if estado == "aberto" else ""}"><i></i>'
+         f'{esc(chip_txt.strip())}</span></div>')
     if ok:
-        h += (f'<div class="ix">{_br(ib_.iloc[-1], 0)}</div>'
-              f'<span class="vr" style="color:{cor_d}">{_pct(ib_dia, 2)} hoje</span> '
-              f'<span class="vm">· {_pct(ib_mes, 1)} no mês' + (f' · {_pct(ib_ano, 0)} em 12m' if pd.notna(ib_ano) else "")
-              + '</span>')
+        def cv(x):
+            return "#1f8a4c" if x >= 0 else "#c23b3b"
+        h += (f'<div class="r2"><span class="ix">{_br(ib_.iloc[-1], 0)}</span>'
+              f'<span class="dv" style="background:{cor_d}">{"▲" if sobe else "▼"} {_pct(ib_dia, 2)}</span>'
+              f'<span class="pts" style="color:{cor_d}">{"+" if ib_pts >= 0 else "−"}{_br(abs(ib_pts), 0)} pts hoje</span></div>'
+              '<div class="st3">'
+              f'<div><small>1 mês</small><b style="color:{cv(ib_mes)}">{_pct(ib_mes, 1)}</b></div>'
+              + (f'<div><small>12 meses</small><b style="color:{cv(ib_ano)}">{_pct(ib_ano, 1)}</b></div>'
+                 if pd.notna(ib_ano) else '<div><small>12 meses</small><b>—</b></div>')
+              + f'<div><small>Da máxima (1 ano)</small><b style="color:{cv(ib_max) if ib_max < -0.05 else "inherit"}">'
+              f'{_pct(ib_max, 1) if ib_max < -0.05 else "na máxima"}</b></div></div>')
+        per = [("1M", ib_.iloc[-22:], "Último mês", lambda d: f"{d:%d/%m}", lambda d: f"{d:%d/%m}"),
+               ("3M", ib_.iloc[-63:], "Últimos 3 meses", lambda d: f"{d:%d/%m}", lambda d: f"{d:%d/%m}"),
+               ("1A", ib_.iloc[-253:], "Últimos 12 meses", lambda d: f"{d:%d/%m/%y}",
+                lambda d: f"{_MESES[d.month - 1]}/{d:%y}"),
+               ("5A", ib_, "Últimos 5 anos", lambda d: f"{d:%d/%m/%y}", lambda d: f"{d:%Y}")]
+        h += '<div class="gw"><div class="ibt">' + "".join(
+            f'<label class="{"d" if k == 1 else ""}"><input type="radio" name="ibper" class="ibr p{k}">{rot}</label>'
+            for k, (rot, *_r) in enumerate(per)) + '</div>'
+        h += "".join(_ib_grafico(s_, k, tit, fd, fx) for k, (_, s_, tit, fd, fx) in enumerate(per)) + '</div>'
     else:
-        h += '<div class="ix">—</div><span class="vm">sem dados do índice agora</span>'
-    h += '</div></div>'
-    if ok:
-        svg, _ = sm.sparkline(ib_.iloc[-63:], np.nan, h=44)
-        h += svg + '<div class="ptlg"><span>3 meses atrás</span><span>hoje</span></div>'
-    h += (f'<div class="vm" style="margin-top:4px">{esc(txt_pregao)}'
+        h += '<div class="r2"><span class="ix">—</span></div><div class="nt">Sem dados do índice agora.</div>'
+    h += (f'<div class="nt">{esc(nota_pregao.strip().capitalize() or txt_pregao)}'
           + (f' · última cotação {ult:%d/%m/%Y}' if ult is not None and pd.notna(ult) else "") + '</div>')
-    # amplitude
-    h += (f'<div class="am"><span style="width:{amp["pct_sobem"]:.1f}%;background:#1f8a4c"></span>'
-          f'<span style="width:{100 - amp["pct_sobem"] - amp["pct_caem"]:.1f}%;background:rgba(128,128,128,.35)"></span>'
-          f'<span style="width:{amp["pct_caem"]:.1f}%;background:#c23b3b"></span></div>'
-          f'<div class="aml"><span style="color:#1f8a4c"><b>▲ {amp["sobem"]}</b> sobem</span>'
-          f'<span style="opacity:.7">{amp["estaveis"]} estáve{"l" if amp["estaveis"] == 1 else "is"} · mediana {_pct(amp["mediana"], 2)}</span>'
-          f'<span style="color:#c23b3b"><b>▼ {amp["caem"]}</b> caem</span></div>')
     # humor
     if hm:
-        h += (f'<div class="hu"><div class="aml"><span class="lb">Humor do Sr. Mercado</span>'
-              f'<span><b style="color:{hm["cor"]}">{esc(hm["faixa"])}</b> · {hm["valor"]:.0f}/100</span></div>'
-              f'<div class="hb"><i style="left:{min(max(hm["valor"], 1), 99):.1f}%"></i></div>'
-              f'<div class="ptlg"><span>eufórico (caro)</span><span>deprimido (barato)</span></div></div>')
-    # frase
+        dif = hm["valor"] - hm["um_mes"] if pd.notna(hm.get("um_mes", np.nan)) else np.nan
+        comp = ""
+        if pd.notna(dif):
+            comp = (" · igual a 1 mês atrás" if abs(dif) < 1 else
+                    f' · {"▲" if dif > 0 else "▼"} {abs(dif):.0f} em 1 mês')
+        h += (f'<div class="sec hu"><div style="color:inherit">{_ib_medidor(hm["valor"])}</div><div>'
+              f'<div class="lb">Humor do Sr. Mercado</div><div class="hn" style="color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+              f'<div class="hv2">{hm["valor"]:.0f} de 100{comp}</div>'
+              f'<div class="ihl">{esc(_HUMOR_CURTO.get(hm["faixa"], ""))}</div></div></div>')
+    # ações do app hoje
+    if amp["n"]:
+        h += (f'<div class="sec"><div class="sh"><b style="font-size:.9rem">Ações do app hoje</b>'
+              f'<span>mediana {_pct(amp["mediana"], 2)}</span></div><div class="am">')
+        for qt, pc_, cor in ((amp["sobem"], amp["pct_sobem"], "#1f8a4c"),
+                             (amp["estaveis"], 100 - amp["pct_sobem"] - amp["pct_caem"], "rgba(128,128,128,.4)"),
+                             (amp["caem"], amp["pct_caem"], "#c23b3b")):
+            if qt:
+                h += f'<span style="flex:{pc_:.2f} 1 0;background:{cor}"></span>'
+        h += (f'</div><div class="aml"><span style="color:#1f8a4c">▲ {amp["sobem"]} sobem</span>'
+              f'<span style="opacity:.6;font-weight:600">{amp["estaveis"]} estáve{"l" if amp["estaveis"] == 1 else "is"}</span>'
+              f'<span style="color:#c23b3b">▼ {amp["caem"]} caem</span></div>')
+        if quedas:
+            h += '<div class="ch"><span>Mais caem</span>' + "".join(
+                f'<a class="dn" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in quedas) + '</div>'
+        if altas:
+            h += '<div class="ch"><span>Mais sobem</span>' + "".join(
+                f'<a class="up" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in altas) + '</div>'
+        d_ = tab[["Ticker", "Dia %"]].dropna().sort_values("Dia %")
+        cel = ""
+        for r in d_.itertuples():
+            vv = r._2
+            if abs(vv) < 0.05:
+                bg, fg = "rgba(128,128,128,.14)", "inherit"
+            else:
+                base = "#1f8a4c" if vv > 0 else "#c23b3b"
+                a_ = 0.13 + 0.72 * min(abs(vv) / 3, 1)
+                escuro = "#11532e" if vv > 0 else "#8a1f1f"
+                bg, fg = _rgba_hex(base, round(a_, 2)), ("#fff" if a_ >= 0.62 else escuro)
+            cel += (f'<a href="{link_acao(r.Ticker)}" target="_self" style="background:{bg};color:{fg}">'
+                    f'<b>{esc(r.Ticker)}</b><small>{_pct(vv, 1)}</small></a>')
+        h += (f'<details class="mp"><summary>Ver o mapa das {len(d_)} ações <i>▾</i></summary><div class="mpg">{cel}</div>'
+              '<div class="mpl"><span>◀ caíram mais</span><span>cor mais forte = variação maior</span>'
+              '<span>subiram mais ▶</span></div></details></div>')
+    # resumo
     fr = ptl.frase(ib_dia, amp, hm, len(ind), dest)
-    fr = esc(fr)
-    fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", fr)
-    h += f'<div class="fr">{fr}'
-    if quedas:
-        h += '<div class="ch"><span style="opacity:.7">Mais caem:</span>' + "".join(
-            f'<a class="dn" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in quedas) + '</div>'
-    if altas:
-        h += '<div class="ch"><span style="opacity:.7">Mais sobem:</span>' + "".join(
-            f'<a class="up" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in altas) + '</div>'
-    h += '</div></div>'
+    fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(fr))
+    if dest:
+        fr = fr.replace(f"<b>{esc(dest)}</b>", f'<a href="{link_acao(dest)}" target="_self">{esc(dest)}</a>')
+    ic = "📈" if pd.notna(ib_dia) and ib_dia >= 0.3 else "📉" if pd.notna(ib_dia) and ib_dia <= -0.3 else "⚖️"
+    h += f'<div class="fr"><span class="ifi">{ic}</span><div>{fr}</div></div></div>'
     st.markdown(h, unsafe_allow_html=True)
 
     dois = ind[ind["Selo"] == "Graham + Bazin"] if len(ind) else ind
