@@ -4067,6 +4067,317 @@ def _maiusc_html(t):
     return t[:1].upper() + t[1:]
 
 
+QO_CSS = """<style>
+.qov{border-radius:20px;padding:14px 15px 12px;margin:6px 0 12px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.qov .hd{display:flex;align-items:center;gap:12px}
+.qov .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.qov .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.qov .hd b{display:block;font-size:1.13rem;line-height:1.25;margin-top:1px}
+.qov .tx{font-size:.9rem;line-height:1.55;margin:10px 0 0;opacity:.88}
+.qov .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:11px}
+.qov .k3>div{border-radius:13px;background:rgba(255,255,255,.72);border:1px solid rgba(128,128,128,.12);padding:8px 10px;
+min-width:0}
+.qov .k3 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qov .k3 b{display:block;font-size:1.08rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.qov .jn{font-size:.7rem;opacity:.6;margin-top:5px}
+.qov .ev{margin-top:12px;border-radius:14px;background:rgba(255,255,255,.6);border:1px solid rgba(128,128,128,.12);
+padding:4px 11px}
+.qov .ev .h{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.6;padding:6px 0 2px}
+.qov .ev .r{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 0;
+border-top:1px solid rgba(128,128,128,.12);font-size:.83rem;line-height:1.4}
+.qov .ev .r:nth-child(2){border-top:none}
+.qov .ev .r .m{font-size:.95rem;line-height:1.2;text-align:center}
+.qov .ev .r em{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:1px 6px;
+background:rgba(128,128,128,.12);white-space:nowrap;margin-top:2px}
+.qov .lc{display:flex;gap:9px;align-items:flex-start;border-radius:13px;padding:9px 11px;margin-top:10px;font-size:.84rem;
+line-height:1.45;background:rgba(59,111,214,.08)}
+.qof{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:12px 13px 10px;margin:12px 0;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.qof .hd{display:flex;align-items:center;gap:10px}
+.qof .hd .ic{width:38px;height:38px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;
+font-size:1.2rem;background:rgba(59,111,214,.12)}
+.qof .hd b{display:block;font-size:1rem}.qof .hd small{display:block;font-size:.74rem;opacity:.65;line-height:1.35}
+.qof .cc{border-radius:12px;padding:9px 11px;margin:10px 0 4px;font-size:.86rem;line-height:1.5}
+.qof .sc{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.14)}
+.qof .sc .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:.88rem}
+.qof .sc .t em{font-style:normal;font-size:.62rem;font-weight:800;border-radius:6px;padding:1px 6px;
+background:rgba(128,128,128,.12);opacity:.8}
+.qof .sc .s{font-size:.8rem;opacity:.75;line-height:1.45;margin:3px 0 0}
+.qof .qb{display:flex;align-items:stretch;gap:4px;margin:10px 0 2px}
+.qof .qb>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.qof .qb .zp,.qof .qb .zn{width:100%;display:flex;justify-content:center}
+.qof .qb .zp{align-items:flex-end}.qof .qb .zn{align-items:flex-start}
+.qof .qb .zp i,.qof .qb .zn i{display:block;width:72%;max-width:34px}
+.qof .qb .zp i{border-radius:6px 6px 2px 2px}.qof .qb .zn i{border-radius:2px 2px 6px 6px}
+.qof .qb .bs{width:100%;height:1px;background:rgba(128,128,128,.45)}
+.qof .qb .v{font-size:.6rem;font-weight:700;white-space:nowrap;line-height:1.3}
+.qof .qb .n{font-size:.62rem;opacity:.65;white-space:nowrap;margin-top:3px}
+.qof .qb .n.q{opacity:1;font-weight:800;color:#1f8a4c}
+.qof .lg{font-size:.68rem;opacity:.7;display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.qof .lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.qof .k4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.qof .k4>div{border-radius:12px;background:rgba(128,128,128,.07);padding:8px 10px;min-width:0}
+.qof .k4 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qof .k4 b{display:block;font-size:1rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.qof .k4 span{display:block;font-size:.66rem;margin-top:2px;line-height:1.3}
+.qof .pv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:6px 0;
+border-bottom:1px solid rgba(128,128,128,.1);font-size:.8rem}
+.qof .pv:last-of-type{border-bottom:none}
+.qof .pv .d{font-weight:800;white-space:nowrap}.qof .pv .tp{opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qof .pv b{white-space:nowrap}
+.qof .pv .nq{grid-column:2 / 4;font-size:.68rem;font-weight:700;color:#7c3aed}
+@media (min-width:700px){.qof .k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>"""
+
+
+def _qd_dados_oficiais(tk, e, l_):
+    """Junta o que a CVM (balanços) e a B3 (proventos) informam da empresa, para fundamentar o diagnóstico."""
+    from datetime import date as _date
+    hoje_ = _date.today()
+    c_ = do.cvm(tk) or {}
+    f_ = fund.get(tk, {}) or {}
+    out = {"lucro": e.get("lucro") or {}, "fin": False, "conc": False}
+    setor_ = str(l_["Setor"]) if l_ is not None else ""
+    out["fin"], out["conc"] = setor_ in g.FINANCEIRAS, setor_ in g.CONCESSIONARIAS
+    # lucro por trimestre (ITR) e por ano (DFP)
+    tri = of.serie_trimestres(f_ if f_.get("trimestres") else c_, 8)
+    ini = pd.Timestamp(e["inicio"]).normalize()
+    def _divulgado(nm):    # "3T26" -> prazo da CVM para entregar: 45 dias após o trimestre (ITR), 90 no 4º (DFP)
+        q_, a_ = int(nm[0]), 2000 + int(nm[2:4])
+        fim_ = pd.Timestamp(a_, q_ * 3, 1) + pd.offsets.MonthEnd(0)
+        return fim_ + pd.Timedelta(days=90 if q_ == 4 else 45)
+    out["tri"] = [(nm, v, _divulgado(nm) >= ini) for nm, v in tri]
+    anos_, luc_ = (f_.get("anos_lucros") or c_.get("anos_lucros") or []), (f_.get("lucros") or c_.get("lucros") or [])
+    out["anual"] = list(zip(anos_, luc_))[-10:] if len(anos_) == len(luc_) else []
+    # balanço
+    pl_ = c_.get("pl")
+    out["ref"] = c_.get("balanco_ref")
+    out["pl"] = pl_ if pl_ is not None and np.isfinite(pl_) and pl_ > 0 else None
+    ttm = out["lucro"].get("ttm")
+    out["roe"] = ttm / out["pl"] * 100 if out["pl"] and ttm is not None else np.nan
+    ac_, pc_, dlp_ = c_.get("ac"), c_.get("pc"), c_.get("dlp")
+    ok_ = lambda v: v is not None and np.isfinite(v)
+    out["liq"] = ac_ / pc_ if ok_(ac_) and ok_(pc_) and pc_ > 0 else np.nan
+    out["dlp_pl"] = dlp_ / out["pl"] if ok_(dlp_) and out["pl"] else np.nan
+    out["receita"] = c_.get("receita")
+    # proventos da B3
+    preco_ = float(l_["Preço (R$)"]) if l_ is not None else np.nan
+    prov_ = do.proventos(tk)
+    b3_ = of.proventos_b3(prov_, preco_, hoje_) if prov_ else {}
+    out["b3"] = b3_
+    itens_ = [i for i in (prov_ or {}).get("itens") or [] if len(i) >= 3]
+    # anúncios feitos durante a queda (data do anúncio dentro da janela)
+    ini_iso = ini.date().isoformat()
+    an_ = {}
+    for i in itens_:
+        if len(i) > 4 and i[4] and i[4] >= ini_iso:
+            an_.setdefault(i[4], 0.0)
+            an_[i[4]] += float(i[1])
+    out["anuncios_queda"] = sorted(an_.items())
+    out["preco"] = preco_
+    return out
+
+
+def _qd_unid(vs):
+    """Escala comum para os valores do gráfico de lucro: bilhões ou milhões."""
+    mx = max((abs(v) for v in vs), default=0)
+    return (1e9, "R$ bi") if mx >= 1e9 else (1e6, "R$ mi")
+
+
+def _qd_lucro_txt(o):
+    """Frase curta do lucro, com a fonte (para o quadro do veredito)."""
+    lr = o["lucro"]
+    t, t0, q, q0 = lr.get("ttm"), lr.get("ttm_ant"), lr.get("3m"), lr.get("3m_ant")
+    if t is not None and t <= 0:
+        return "ruim", f"Prejuízo de {of._bi(t)} nos últimos 12 meses"
+    if t is not None and t0 and t0 > 0:
+        v = (t / t0 - 1) * 100
+        return ("bom" if v >= -5 else "ruim" if v <= -20 else "neutro",
+                f"Lucro de 12 meses {of._bi(t)}, {_pct(v, 0)} contra os 12 meses anteriores")
+    if q is not None and q0 and q0 > 0:
+        v = (q / q0 - 1) * 100
+        return ("bom" if v >= -5 else "ruim" if v <= -20 else "neutro",
+                f"Lucro do {lr['nome']} {of._bi(q)}, {_pct(v, 0)} contra o {lr['nome_ant']}")
+    if q is not None:
+        return ("ruim" if q <= 0 else "neutro"), f"{'Prejuízo' if q <= 0 else 'Lucro'} do {lr['nome']}: {of._bi(q)}"
+    return None
+
+
+def _qd_veredito(tk, e, o):
+    """Veredito do Por que caiu: título, frase, a queda contra o mercado e o setor e as provas (CVM e B3)."""
+    from html import escape as esc
+    cor = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#b7791f", "neutro": "#6b7280"}[e["tom"]]
+    ico = {"bom": "🎭", "ruim": "⚠️", "atencao": "🔎", "neutro": "⚖️"}[e["tom"]]
+    h = (f'<div class="qov" style="background:linear-gradient(165deg,{_rgba_hex(cor, .13)} 0%,{_rgba_hex(cor, .03)} 62%);'
+         f'border:1px solid {_rgba_hex(cor, .3)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .16)}">'
+         f'{ico}</span><div><small>Veredito da queda</small><b style="color:{cor}">{esc(e["titulo"])}</b></div></div>'
+         f'<div class="tx">{esc(e["frase"])}</div>')
+    k3 = [("Esta ação", e["acao"]), ("Ibovespa", e["ibov"]), ("Setor", e["setor"])]
+    h += ('<div class="k3">' + "".join(
+        f'<div><small>{esc(a_)}</small><b style="color:{"#c23b3b" if pd.notna(v_) and v_ < 0 else "#1f8a4c" if pd.notna(v_) else "inherit"}">'
+        f'{_pct(v_, 0) if pd.notna(v_) else "—"}</b></div>' for a_, v_ in k3)
+        + f'</div><div class="jn">Variação {esc(e["janela"])}'
+        + (f'; setor pela mediana de {e["n_pares"]} ações de {esc(e["setor_nome"])}' if e["n_pares"] >= 2 else "")
+        + '. Cotações da B3.</div>')
+    # provas: cada uma com a fonte
+    ev = []
+    lt = _qd_lucro_txt(o)
+    if lt:
+        ev.append((lt[0], "📊", lt[1] + ".", "CVM"))
+    if pd.notna(o["roe"]):
+        ev.append(("bom" if o["roe"] >= 12 else "neutro" if o["roe"] >= 6 else "ruim", "🏦",
+                   f"Retorno sobre o patrimônio (ROE) de {_br(o['roe'], 1)}% em 12 meses.", "CVM"))
+    b3_ = o["b3"]
+    if b3_ and b3_.get("soma_ano"):
+        ev.append(("bom", "💵", f"R$ {_br(b3_['soma_ano'], 2)} por ação em proventos "
+                               + ("no último ano" if b3_.get("ano_completo") else f"desde {b3_['desde'][8:10]}/{b3_['desde'][5:7]}/{b3_['desde'][:4]}")
+                               + (f" ({_br(b3_['yield_ano'], 1)}% do preço de hoje)" if pd.notna(b3_.get("yield_ano")) else "")
+                               + (f"; {len(o['anuncios_queda'])} anúncio{'s' if len(o['anuncios_queda']) > 1 else ''} durante a queda"
+                                  if o["anuncios_queda"] else "") + ".", "B3"))
+    elif b3_ and not b3_.get("soma_ano"):
+        ev.append(("neutro", "💵", "Nenhum provento anunciado na B3 no período coberto.", "B3"))
+    nd, nn, nf = len(e["todos_docs"]), len(e["negativos"]), len(e["fatos"])
+    ev.append(("ruim" if nn else "atencao" if nf else "bom", "📑",
+               (f"{nd} documento{'s' if nd != 1 else ''} entregue{'s' if nd != 1 else ''} durante a queda: "
+                + (f"{nn} com notícia negativa" if nn else "nenhum com notícia negativa")
+                + (f", {nf} fato{'s' if nf > 1 else ''} relevante{'s' if nf > 1 else ''}" if nf else "") + "."
+                if nd else "Nenhum fato relevante ou comunicado durante a queda."), "CVM"))
+    cor_ev = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#8a8f98"}
+    marca = {"bom": "✓", "ruim": "✗", "atencao": "!", "neutro": "·"}
+    h += ('<div class="ev"><div class="h">Em que se baseia</div>' + "".join(
+        f'<div class="r"><span class="m">{ic_}</span><div><b style="color:{cor_ev[t_]}">{marca[t_]}</b> {esc(tx_)}</div>'
+        f'<em>{fo_}</em></div>' for t_, ic_, tx_, fo_ in ev) + '</div>')
+    lic_ = next((t_ for r_, t_ in e["itens"] if "Graham" in r_), "")
+    if lic_:
+        h += f'<div class="lc"><span>📘</span><div><b>Graham:</b> {esc(lic_)}</div></div>'
+    return h + '</div>'
+
+
+def _qd_oficiais(tk, e, o):
+    """Os números oficiais, em detalhe: lucro por trimestre (CVM), saúde do balanço (CVM) e proventos (B3)."""
+    from html import escape as esc
+    secs = []
+    # ---- lucro por trimestre ----
+    tri = o["tri"]
+    if len(tri) >= 3:
+        div_, un_ = _qd_unid([v for _, v, _ in tri])
+        mx = max(abs(v) for _, v, _ in tri) or 1
+        tem_neg = any(v < 0 for _, v, _ in tri)
+        hp, hn = 74, (30 if tem_neg else 0)
+        cols = ""
+        for nm, v, na_q in tri:
+            cor_ = ("#c23b3b" if v < 0 else "#1f8a4c") if na_q else ("rgba(194,59,59,.38)" if v < 0 else "rgba(31,138,76,.38)")
+            hb = max(abs(v) / mx * (hp if v >= 0 else max(hn, 1)), 2) if v else 1
+            vtx = _br(v / div_, 1 if abs(v / div_) < 100 else 0)
+            cols += ('<div>' + (f'<div class="v" style="color:{cor_ if v >= 0 else "transparent"}">{vtx}</div>')
+                     + f'<div class="zp" style="height:{hp}px">' + (f'<i style="height:{hb:.0f}px;background:{cor_}"></i>' if v >= 0 else "")
+                     + '</div><div class="bs"></div>'
+                     + (f'<div class="zn" style="height:{hn}px">' + (f'<i style="height:{hb:.0f}px;background:{cor_}"></i>' if v < 0 else "") + '</div>' if hn else "")
+                     + (f'<div class="v" style="color:#c23b3b">{vtx}</div>' if v < 0 else "")
+                     + f'<div class="n{" q" if na_q else ""}">{nm}</div></div>')
+        lr = o["lucro"]
+        txt = []
+        if lr.get("3m") is not None and lr.get("3m_ant"):
+            q, q0 = lr["3m"], lr["3m_ant"]
+            txt.append(f"Último trimestre ({lr['nome']}): <b>{of._bi(q)}</b>"
+                       + (f", {_pct((q / q0 - 1) * 100, 0)} contra o {lr['nome_ant']}" if q0 > 0 and q > 0 else ""))
+        if lr.get("ttm") is not None:
+            t, t0 = lr["ttm"], lr.get("ttm_ant")
+            txt.append(f"Últimos 12 meses: <b>{of._bi(t)}</b>"
+                       + (f", {_pct((t / t0 - 1) * 100, 0)} contra os 12 meses anteriores" if t0 and t0 > 0 and t > 0 else ""))
+        an = [(a_, v_) for a_, v_ in o["anual"] if v_ is not None]
+        if len(an) >= 3:
+            pos_ = sum(1 for _, v_ in an if v_ > 0)
+            txt.append(f"Balanços anuais: lucro em <b>{pos_} de {len(an)}</b> anos ({an[0][0]} a {an[-1][0]}); "
+                       f"{an[-3][0]}: {of._bi(an[-3][1])} · {an[-2][0]}: {of._bi(an[-2][1])} · {an[-1][0]}: {of._bi(an[-1][1])}")
+        n_q = sum(1 for *_, x in tri if x)
+        secs.append(f'<div class="sc"><div class="t">📊 Lucro por trimestre <em>CVM · ITR e DFP</em></div>'
+                    f'<div class="qb">{cols}</div><div class="lg"><span>Valores em {un_}</span>'
+                    + (f'<span><i style="background:#1f8a4c"></i>divulgado durante a queda</span>'
+                       f'<span><i style="background:rgba(31,138,76,.38)"></i>antes dela</span>' if n_q else "")
+                    + '</div>' + "".join(f'<div class="s">{x}</div>' for x in txt) + '</div>')
+    # ---- saúde do balanço ----
+    k4 = []
+    if o["pl"]:
+        k4.append(("Patrimônio líquido", of._bi(o["pl"]), "o que é dos acionistas", "#6b7280"))
+    if pd.notna(o["roe"]):
+        r_ = o["roe"]
+        k4.append(("ROE 12 meses", f"{_br(r_, 1)}%", "lucro sobre o patrimônio",
+                   "#1f8a4c" if r_ >= 12 else "#b7791f" if r_ >= 6 else "#c23b3b"))
+    if not o["fin"]:
+        if pd.notna(o["liq"]):
+            lq = o["liq"]
+            k4.append(("Liquidez corrente", _br(lq, 2), "Graham pede 2 (1,5 no cap. 15)" if not o["conc"] else "ativo ÷ passivo de curto prazo",
+                       "#1f8a4c" if lq >= 2 else "#b7791f" if lq >= 1 else "#c23b3b"))
+        if pd.notna(o["dlp_pl"]):
+            dp_ = o["dlp_pl"]
+            lim_ = 2 if o["conc"] else 1
+            k4.append(("Dívida ÷ patrimônio", _br(dp_, 2), f"dívida de longo prazo; até {lim_} é confortável",
+                       "#1f8a4c" if dp_ <= lim_ * .6 else "#b7791f" if dp_ <= lim_ else "#c23b3b"))
+    if k4:
+        ref = o.get("ref")
+        secs.append(f'<div class="sc"><div class="t">🏦 Saúde do balanço <em>CVM{(" · " + ref[8:10] + "/" + ref[5:7] + "/" + ref[:4]) if ref else ""}</em></div>'
+                    '<div class="k4">' + "".join(f'<div><small>{a_}</small><b>{b_}</b><span style="color:{c_}">{d_}</span></div>'
+                                                 for a_, b_, d_, c_ in k4) + '</div>'
+                    + ('<div class="s">Em bancos, dívida e liquidez não se leem como nas outras empresas (o dinheiro dos '
+                       'clientes é passivo): Graham os trata à parte e olha o lucro e o patrimônio.</div>' if o["fin"] else "")
+                    + '</div>')
+    # ---- proventos da B3 ----
+    b3_ = o["b3"]
+    if b3_ and b3_.get("hist"):
+        lin = ""
+        for x in b3_["hist"][:5]:
+            dc = x["data_com"]
+            pg = x.get("pagamento")
+            lin += (f'<div class="pv"><span class="d">{dc[8:10]}/{dc[5:7]}/{dc[2:4]}</span>'
+                    f'<span class="tp">{esc(x["tipo"])}' + (f' · paga {pg[8:10]}/{pg[5:7]}' if pg else "") + '</span>'
+                    f'<b>R$ {_br(x["valor"], 4 if x["valor"] < 0.1 else 2)}</b></div>')
+        res_ = []
+        if b3_.get("soma_ano"):
+            res_.append(f"Soma {'do último ano' if b3_.get('ano_completo') else 'desde ' + b3_['desde'][8:10] + '/' + b3_['desde'][5:7] + '/' + b3_['desde'][:4]}: "
+                        f"<b>R$ {_br(b3_['soma_ano'], 2)} por ação</b>"
+                        + (f" ({_br(b3_['yield_ano'], 1)}% do preço de hoje)" if pd.notna(b3_.get("yield_ano")) else "") + ".")
+        if o["anuncios_queda"]:
+            d0, v0 = o["anuncios_queda"][-1]
+            res_.append(f"<b style='color:#7c3aed'>A empresa anunciou proventos durante a queda</b> (último em {d0[8:10]}/{d0[5:7]}, "
+                        f"R$ {_br(v0, 2)} por ação): quem distribui dinheiro mostra que o caixa segue de pé.")
+        if b3_.get("proxima"):
+            px_ = b3_["proxima"]
+            res_.append(f"Próxima data com: <b>{px_['data_com'][8:10]}/{px_['data_com'][5:7]}</b> "
+                        f"(R$ {_br(px_['valor'], 2)}, {esc(px_['tipo'])}).")
+        secs.append('<div class="sc"><div class="t">💵 Proventos anunciados <em>B3</em></div>'
+                    + lin + "".join(f'<div class="s">{x}</div>' for x in res_) + '</div>')
+    if not secs:
+        return ""
+    # ---- conclusão ----
+    lr = o["lucro"]
+    t, t0 = lr.get("ttm"), lr.get("ttm_ant")
+    vp = e["acao"]
+    cc, cor_cc = "", "#6b7280"
+    if t is not None and t0 and t0 > 0 and t > 0 and pd.notna(vp):
+        vl = (t / t0 - 1) * 100
+        if vl >= vp + 10:
+            cc, cor_cc = (f"Enquanto o preço variou <b>{_pct(vp, 0)}</b>, o lucro de 12 meses informado à CVM variou "
+                          f"<b>{_pct(vl, 0)}</b>: <b>o preço caiu mais que o valor da empresa</b>."), "#1f8a4c"
+        elif vl <= vp - 10:
+            cc, cor_cc = (f"O lucro de 12 meses informado à CVM caiu <b>{_pct(vl, 0)}</b>, mais que o preço "
+                          f"({_pct(vp, 0)}): <b>a queda acompanha uma piora real dos números</b>."), "#c23b3b"
+        else:
+            cc, cor_cc = (f"Preço ({_pct(vp, 0)}) e lucro de 12 meses informado à CVM ({_pct(vl, 0)}) andaram "
+                          "parecido: o mercado está cobrando a mesma coisa pelo lucro de antes."), "#b7791f"
+    elif t is not None and t <= 0:
+        cc, cor_cc = ("Os balanços na CVM mostram <b>prejuízo nos últimos 12 meses</b>: sem lucro, Graham não vê valor a "
+                      "proteger, por mais que o preço caia."), "#c23b3b"
+    if cc and o["anuncios_queda"] and cor_cc != "#c23b3b":
+        cc += " E a B3 registra proventos anunciados durante a queda."
+    h = ('<div class="qof"><div class="hd"><span class="ic">🏛️</span><div><b>O que dizem os dados oficiais</b>'
+         '<small>Balanços entregues à CVM e proventos registrados na B3, para separar o preço do valor.</small></div></div>'
+         + (f'<div class="cc" style="background:{_rgba_hex(cor_cc, .1)}">⚖️ {cc}</div>' if cc else "")
+         + "".join(secs) + '</div>')
+    return h
+
+
 def _qd_quando(tk, e):
     """Mês a mês (ou semana a semana): quando a queda aconteceu, contra o Ibovespa."""
     pr = e.get("periodos") or []
@@ -4205,13 +4516,13 @@ def por_que_caiu(tk):
     if not e:
         st.info("Sem histórico suficiente para explicar a queda.")
         return
-    caixa = {"bom": st.success, "ruim": st.error, "atencao": st.warning, "neutro": st.info}
-    icone = {"bom": "🟢", "ruim": "🔴", "atencao": "🟡", "neutro": "⚪"}
-    lic_ = next((t_ for r_, t_ in e["itens"] if "Graham" in r_), "")
-    caixa[e["tom"]]((f"**{icone[e['tom']]} {e['titulo']}**\n\n{e['frase']}"
-                     + (f"\n\n📘 {lic_}" if lic_ else "")).replace("$", "\\$"))
     l_ = tab.set_index("Ticker").loc[tk] if tk in set(tab["Ticker"]) else None
+    ofi_ = _qd_dados_oficiais(tk, e, l_)
+    st.markdown(QO_CSS + _qd_veredito(tk, e, ofi_), unsafe_allow_html=True)
     st.markdown(QD_CSS + _qd_diagnostico(tk, e), unsafe_allow_html=True)
+    h_ofi = _qd_oficiais(tk, e, ofi_)
+    if h_ofi:
+        st.markdown(h_ofi, unsafe_allow_html=True)
     _grafico_queda(tk, e)
     st.markdown(_qd_quando(tk, e), unsafe_allow_html=True)
 
