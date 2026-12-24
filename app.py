@@ -3070,7 +3070,7 @@ padding:3px 10px;font-size:.79rem;font-weight:700;text-decoration:none!important
 background:rgba(128,128,128,.04)}
 .aian{display:block;height:0;scroll-margin-top:64px}
 [data-testid="stElementContainer"]:has(.aian){margin-bottom:-1rem}
-.aitop{position:fixed;right:14px;bottom:20px;z-index:999;background:#257de0;color:#fff!important;border-radius:20px;
+.aitop{position:fixed;left:14px;bottom:20px;z-index:999;background:#257de0;color:#fff!important;border-radius:20px;
 padding:8px 14px;font-size:.8rem;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.22);text-decoration:none!important}
 .ainv{font-size:.78rem;opacity:.7;margin:-4px 0 2px;text-align:left}
 </style>"""
