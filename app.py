@@ -2062,6 +2062,95 @@ def _bz_calendario(tab, info, provs):
 
 
 
+MT_CSS = """<style>
+.mtx{border:1px solid rgba(31,138,76,.35);border-radius:14px;padding:10px 13px;margin:6px 0 10px;text-align:left}
+.mtx .pb{height:16px;border-radius:8px;background:rgba(128,128,128,.15);overflow:hidden;margin:6px 0 3px;position:relative}
+.mtx .pb i{display:block;height:100%;background:#1f8a4c;border-radius:8px}
+.mtx .pb span{position:absolute;right:6px;top:0;font-size:.7rem;font-weight:800;line-height:16px}
+.mtx .k{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}
+.mtx .k div{border-radius:10px;padding:7px 9px;background:rgba(128,128,128,.07);font-size:.76rem;line-height:1.3}
+.mtx .k b{display:block;font-size:1.05rem;margin:2px 0}
+.mtx .l{font-size:.86rem;line-height:1.5;margin:6px 0}
+.mtx table{width:100%;border-collapse:collapse;font-size:.83rem;margin-top:4px}
+.mtx td,.mtx th{padding:5px 3px;border:none;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.mtx td:first-child,.mtx th:first-child{text-align:left}.mtx th{font-size:.7rem;opacity:.65;font-weight:600}
+</style>"""
+
+
+def _anos_ate(ini, apo, dy_, cr, meta, max_anos=50):
+    """Primeiro ano em que a renda mensal reinvestindo chega à meta (None se não chegar em max_anos)."""
+    if meta <= 0 or dy_ <= 0:
+        return None
+    sim = dv.bola_de_neve(ini, apo, dy_, cr, max_anos)
+    ok = sim[sim["Reinveste"] & (sim["Renda mensal"] >= meta)]
+    return int(ok["Ano"].iloc[0]) if len(ok) else None
+
+
+def meta_dividendos(tab, dy_ab):
+    """Viver de dividendos: quanto capital a meta pede, quanto a carteira já cobre e em quanto tempo chega lá."""
+    st.subheader("🎯 Viver de dividendos")
+    st.caption("O objetivo do livro de Bazin: uma renda mensal que vem só dos dividendos, sem vender nenhuma ação.")
+    c1, c2 = st.columns(2)
+    meta = c1.number_input("Quanto quer receber por mês (R$)", 0.0, 1e7, 3000.0, 500.0, key="mt_meta")
+    apo = c2.number_input("Quanto consegue aportar por mês (R$)", 0.0, 1e7, 1000.0, 100.0, key="mt_apo")
+    if meta <= 0:
+        return
+    y_ = float(dy_ab) if pd.notna(dy_ab) and dy_ab > 0 else float(dy_min)
+    cap = meta * 12 / (y_ / 100)
+    cap_min = meta * 12 / (dy_min / 100)
+    cart = st.session_state.get("cart", [])
+    try:
+        t_ = (_carteira_base(cart)[0] if cart else tab).set_index("Ticker")
+    except Exception:
+        t_ = tab.set_index("Ticker")
+    renda_c, valor_c = 0.0, 0.0
+    for c in cart:
+        if c["t"] in t_.index:
+            l_ = t_.loc[c["t"]]
+            dm_ = l_.get("Dividendo médio 3a (R$)")
+            renda_c += c["q"] * (float(dm_) if pd.notna(dm_) else 0.0) / 12
+            valor_c += c["q"] * float(l_["Preço (R$)"])
+    prog = min(renda_c / meta * 100, 100) if meta else 0
+    h = MT_CSS + '<div class="mtx">'
+    if cart:
+        h += (f'<div class="l"><b>Sua carteira já paga R$ {_br(renda_c)} por mês</b> em média, '
+              f'{_br(renda_c / meta * 100, 1)}% da meta de R$ {_br(meta, 0)}.</div>'
+              f'<div class="pb"><i style="width:{prog:.1f}%"></i><span>{_br(prog, 0)}%</span></div>')
+    anos_r = _anos_ate(valor_c, apo, y_, 0.0, meta)
+    anos_c = _anos_ate(valor_c, apo, y_, 3.0, meta)
+    h += ('<div class="k">'
+          f'<div>Capital necessário<b>R$ {_br(cap, 0)}</b>rendendo {_br(y_, 1)}% ao ano'
+          + (" (média das aprovadas)" if pd.notna(dy_ab) else "") + '</div>'
+          f'<div>No mínimo de Bazin<b>R$ {_br(cap_min, 0)}</b>rendendo {dy_min:g}% ao ano</div>'
+          f'<div>Falta juntar<b>R$ {_br(max(cap - valor_c, 0), 0)}</b>'
+          + ("contando a carteira de hoje" if cart else "começando do zero") + '</div>'
+          f'<div>Tempo até a meta<b>{(str(anos_c) + " anos") if anos_c else "mais de 50 anos"}</b>'
+          f'aportando R$ {_br(apo, 0)}/mês e reinvestindo</div></div>')
+    if anos_c and anos_r and anos_r != anos_c:
+        h += (f'<div class="l">Com os dividendos crescendo 3% ao ano (perto da inflação), a meta chega em <b>{anos_c} '
+              f'anos</b>; se o dividendo ficar parado, em <b>{anos_r} anos</b>.</div>')
+    # o que muda com mais aporte
+    lin = []
+    for a_ in sorted({apo, apo * 1.5, apo * 2, apo + 500}):
+        if a_ <= 0:
+            continue
+        an_ = _anos_ate(valor_c, a_, y_, 3.0, meta)
+        lin.append((a_, an_))
+    if len(lin) > 1:
+        h += ('<table><tr><th>Aporte por mês</th><th>Tempo até a meta</th></tr>'
+              + "".join(f'<tr style="{"font-weight:700" if abs(a_ - apo) < .01 else ""}"><td>R$ {_br(a_, 0)}</td>'
+                        f'<td>{(str(an_) + " anos") if an_ else "mais de 50 anos"}</td></tr>' for a_, an_ in lin)
+              + '</table>')
+    rf_ = meta * 12 / (taxa_rf / 100) if taxa_rf else np.nan
+    if pd.notna(rf_):
+        h += (f'<div class="l" style="opacity:.8;font-size:.8rem">Na renda fixa ({_br(taxa_rf, 1)}% ao ano) a mesma renda '
+              f'pediria R$ {_br(rf_, 0)}, mas sem crescer com o tempo: a inflação come o juro. Bazin prefere o dividendo de '
+              'boas empresas porque ele tende a acompanhar o lucro.</div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.caption("Renda bruta pela média de dividendos dos 3 últimos anos, com o yield constante sobre o preço. Não "
+               "considera impostos, custos nem cortes de dividendos. Simulação, não promessa.")
+
+
 def simulador_bola_de_neve(dy_padrao):
     st.subheader("❄️ Bola de neve: reinvestir os dividendos")
     st.caption("Bazin: o investidor que reinveste os dividendos compra mais ações, que pagam mais dividendos, "
@@ -2086,6 +2175,10 @@ def simulador_bola_de_neve(dy_padrao):
         d_ = sim[sim["Reinveste"] == reinv]
         fig.add_trace(go.Bar(x=d_["Ano"], y=d_["Renda mensal"], name=nome_, marker_color=cor_,
                              hovertemplate="Ano %{x}: R$ %{y:,.0f} por mês<extra>" + nome_ + "</extra>"))
+    meta_ = float(st.session_state.get("mt_meta") or 0)
+    if meta_ > 0:
+        fig.add_hline(y=meta_, line_dash="dot", line_color="#d07a00",
+                      annotation_text=f"sua meta: R$ {_br(meta_, 0)}/mês", annotation_position="top left")
     fig.update_layout(barmode="group", margin=dict(l=10, r=10, t=30, b=10), title="Renda mensal em dividendos",
                       yaxis_tickprefix="R$ ", xaxis_title="Ano", legend=dict(orientation="h", y=-0.25))
     mostrar(fig, 380, 320)
@@ -6537,6 +6630,7 @@ if aba_bazin.open:
             "do mínimo por dois períodos seguidos.")
 
         st.markdown(_bz_hoje(tab, ab, info_bz, ag), unsafe_allow_html=True)
+        meta_dividendos(tab, dy_ab)
 
         st.subheader("Ações pela ótica de Bazin")
         listas_bazin(tab, info_bz, ag)
