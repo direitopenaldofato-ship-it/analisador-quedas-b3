@@ -6400,6 +6400,232 @@ def ranking_quedas():
 
 
 # ---------------- Quedas por setor ----------------
+SE_CSS = """<style>
+.sep{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 10px;margin:6px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.sep .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.sep .sb{font-size:.8rem;opacity:.72;margin:3px 0 8px;line-height:1.45}
+.sep .ld{font-size:.86rem;line-height:1.45;margin:0 0 10px;padding:8px 10px;border-radius:10px}
+.sep .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.73rem;margin-bottom:8px}
+.sep .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sep .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.sep .lgd i.ln{width:0;height:12px;border-radius:0;border-left:1.5px dashed #3b6fd6}
+.sep .lgd i.bl{border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 1px 2px rgba(0,0,0,.25)}
+.sep .rw{display:grid;grid-template-columns:124px 1fr 52px;align-items:center;gap:0 8px;padding:6px 0 5px;
+border-top:1px solid rgba(128,128,128,.10)}
+.sep .rw .t{font-weight:800;font-size:.8rem;line-height:1.15;word-break:keep-all;overflow-wrap:normal}
+.sep .rw .br{position:relative;height:18px}
+.sep .rw .br .z{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1px solid rgba(128,128,128,.55)}
+.sep .rw .br .i{position:absolute;top:-5px;bottom:-5px;width:0;border-left:1.5px dashed #3b6fd6;z-index:1}
+.sep .rw .br b{position:absolute;top:0;bottom:0}
+.sep .rw .v{text-align:right;font-weight:800;font-size:.92rem;font-variant-numeric:tabular-nums}
+.sep .rw .w{grid-column:1/4;font-size:.7rem;opacity:.75;margin-top:3px;line-height:1.3}
+.sep .rw .w a{font-weight:700;text-decoration:none!important}
+.sep .ib{display:grid;grid-template-columns:124px 1fr 52px;gap:0 8px;font-size:.66rem;margin:0 0 4px}
+.sep .ib span{grid-column:2/3;position:relative;height:13px}
+.sep .ib span b{position:absolute;transform:translateX(-50%);white-space:nowrap;font-weight:700;color:#3b6fd6}
+.sep .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:6px;padding-top:9px;font-size:.8rem;line-height:1.45}
+.sep .ft .ch{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 9px}
+.sep .ft .ch a{display:inline-block;border:1px solid rgba(59,111,214,.45);background:rgba(59,111,214,.06);border-radius:11px;
+padding:1px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.sep .ft .ch a small{font-weight:600;opacity:.7;margin-left:4px}
+.sep .pl{position:relative;margin:4px 4px 30px 30px}
+.sep .pl .q{position:absolute;width:50%;height:50%}
+.sep .pl .qn{position:absolute;font-size:.66rem;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px;
+opacity:.85}
+.sep .pl .qn i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.sep .pl .gy{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(128,128,128,.18)}
+.sep .pl .gx{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(128,128,128,.18)}
+.sep .pl .gy.z{border-top:1.5px solid rgba(128,128,128,.55)}.sep .pl .gx.z{border-left:1.5px solid rgba(128,128,128,.55)}
+.sep .pl .gy span{position:absolute;left:-32px;top:-7px;width:27px;text-align:right;font-size:.62rem;opacity:.6}
+.sep .pl .gx span{position:absolute;bottom:-18px;left:0;transform:translateX(-50%);font-size:.62rem;opacity:.6;
+white-space:nowrap}
+.sep .pl .pt{position:absolute;border-radius:50%;transform:translate(-50%,-50%);z-index:2;
+box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.28)}
+.sep .pl .lb{position:absolute;font-size:.68rem;font-weight:700;line-height:1;white-space:nowrap;z-index:3}
+.sep .xt{text-align:center;font-size:.68rem;opacity:.6;margin-top:-4px}
+.sep .yt{font-size:.68rem;opacity:.6;margin:0 0 4px}
+.sep .fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.sep .fs>div{border-radius:12px;padding:8px 10px;font-size:.76rem;line-height:1.35}
+.sep .fs .h{font-weight:800;font-size:.82rem;display:flex;align-items:center;gap:5px}
+.sep .fs .h i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.sep .fs .e{opacity:.7;font-size:.7rem;margin:1px 0 5px}
+.sep .fs .s{display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-top:1px solid rgba(128,128,128,.12)}
+.sep .fs .s b{font-weight:700}.sep .fs .s span{opacity:.75;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>"""
+_SE_FASE = {"Liderando": ("#1f8a4c", "melhor que o Ibovespa em 3 meses e no último mês"),
+            "Perdendo força": ("#b7791f", "melhor em 3 meses, mas pior no último mês"),
+            "Ficando para trás": ("#c23b3b", "pior que o Ibovespa em 3 meses e no último mês"),
+            "Melhorando": ("#3b6fd6", "pior em 3 meses, mas melhor no último mês")}
+
+
+def _pp(v):
+    """Diferença em pontos percentuais com sinal."""
+    return "—" if pd.isna(v) else (f'+{_br(v, 1)}' if v >= 0 else _br(v, 1).replace("-", "−")) + " p.p."
+
+
+def _se_painel(res, nl, ib_var, prom, cart_):
+    """Os setores em barras divergentes a partir do zero, com a linha do Ibovespa e onde olhar."""
+    from html import escape as esc
+    lk = lambda t_: f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>'
+    vals = list(res["var"]) + ([ib_var] if pd.notna(ib_var) else [])
+    lo, hi = min(min(vals), 0.0), max(max(vals), 0.0)
+    pad = max(hi - lo, 1.0) * .06
+    lo, hi = lo - (pad if lo < 0 else 0), hi + (pad if hi > 0 else 0)
+    P = lambda v: (v - lo) / (hi - lo) * 100
+    z = P(0)
+    caindo = int((res["var"] < 0).sum())
+    pior_ = res.iloc[0]
+    if pior_["var"] < 0:
+        gen_ = pior_["caindo"] >= 75
+        cor_l = "#c23b3b" if gen_ else "#d07a00"
+        ld = (f'<b>{esc(pior_["Setor"])}</b> é o setor que mais caiu ({_pct(pior_["var"], 1)} {esc(nl)}'
+              + (f', {_br(abs(pior_["vs_ibov"]), 1)} p.p. pior que o Ibovespa' if pd.notna(pior_["vs_ibov"])
+                 and pior_["vs_ibov"] < 0 else "") + '). '
+              + ("A queda é geral no setor: o motivo costuma ser o setor ou o mercado, não uma empresa."
+                 if gen_ else "A queda se concentra em poucas empresas: vale ver o que aconteceu com elas."))
+    else:
+        cor_l = "#1f8a4c"
+        ld = f'Nenhum setor caiu {esc(nl)}: com tudo subindo, promoções ficam raras.'
+    h = (SE_CSS + f'<div class="sep"><div class="hd">🏭 Os setores {esc(nl)}</div><div class="sb">'
+         + (f'Ibovespa {_pct(ib_var, 1)} · ' if pd.notna(ib_var) else "")
+         + f'{caindo} de {len(res)} setores caíram · cada barra é a mediana das ações do setor.</div>'
+         f'<div class="ld" style="background:{cor_l}12;border-left:3px solid {cor_l}">{ld}</div>'
+         '<div class="lgd"><span><i style="background:#c23b3b"></i>caiu</span>'
+         '<span><i style="background:#1f8a4c"></i>subiu</span>'
+         + ('<span><i class="ln"></i>Ibovespa</span>' if pd.notna(ib_var) else "") + '</div>')
+    if pd.notna(ib_var):
+        h += f'<div class="ib"><span><b style="left:{min(max(P(ib_var), 12), 88):.1f}%">Ibovespa {_pct(ib_var, 1)}</b></span></div>'
+    for _, r in res.iterrows():
+        v = float(r["var"])
+        cor = "#c23b3b" if v < 0 else "#1f8a4c"
+        a_, b_ = sorted((z, P(v)))
+        raio = "4px 0 0 4px" if v < 0 else "0 4px 4px 0"
+        nc = round(r["caindo"] / 100 * r["n"])
+        em_prom = [t_ for t_, *_ in r["acoes"] if t_ in prom]
+        meus = [t_ for t_, *_ in r["acoes"] if t_ in cart_]
+        w_ = [f'{nc} de {r["n"]} caíram']
+        if pd.notna(r["vs_ibov"]):
+            w_.append(f'{_pp(r["vs_ibov"])} vs Ibovespa')
+        if em_prom:
+            w_.append('🏷️ ' + ", ".join(lk(t_) for t_ in em_prom))
+        if meus:
+            w_.append('<span style="color:#3b6fd6">📂 ' + ", ".join(lk(t_) for t_ in meus) + '</span>')
+        h += (f'<div class="rw"><span class="t">{esc(r["Setor"])}</span><span class="br">'
+              f'<b style="left:{a_:.2f}%;width:{max(b_ - a_, .8):.2f}%;background:{cor};border-radius:{raio}"></b>'
+              f'<span class="z" style="left:{z:.2f}%"></span>'
+              + (f'<span class="i" style="left:{P(ib_var):.2f}%"></span>' if pd.notna(ib_var) else "")
+              + f'</span><span class="v" style="color:{cor}">{_pct(v, 1)}</span>'
+              f'<span class="w">{" · ".join(w_)}</span></div>')
+    olhar = [(t_, r_["Setor"]) for _, r_ in res.iterrows() if r_["var"] < 0
+             for t_, *_ in r_["acoes"] if t_ in prom]
+    h += '<div class="ft">'
+    if olhar:
+        h += ('<b style="color:#1f8a4c">🏷️ Onde olhar</b>: setores em queda com ações em promoção pelos livros.'
+              '<div class="ch">' + "".join(f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}'
+                                           f'<small>{esc(s_)}</small></a>' for t_, s_ in olhar) + '</div>')
+    meus_ = [(t_, r_["Setor"], r_["var"]) for _, r_ in res.iterrows() for t_, *_ in r_["acoes"] if t_ in cart_]
+    if meus_:
+        h += ('<b style="color:#3b6fd6">📂 Sua carteira por setor</b><div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}<small>{esc(s_)} {_pct(v_, 1)}</small></a>'
+            for t_, s_, v_ in meus_) + '</div>')
+    h += ('<span style="opacity:.8">Mediana: uma ação muito fora da curva não distorce o setor. Barra à esquerda da '
+          'linha azul = setor pior que o Ibovespa. 🏷️ = em promoção pelos livros (aprovada e abaixo do preço '
+          'máximo).</span></div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _se_rotacao(rot, aprov_fase):
+    """Rotação setorial desenhada em HTML: quadrantes, bolhas por setor e a lista de cada fase."""
+    from html import escape as esc
+    def faixa(v):
+        """Limites do eixo: os dados com folga e pelo menos 28% do espaço de cada lado do zero."""
+        neg, pos_ = max(-float(v.min()), 0.0), max(float(v.max()), 0.0)
+        tot = max(neg + pos_, 2.0)
+        neg, pos_ = neg + tot * .16, pos_ + tot * .16
+        neg, pos_ = max(neg, pos_ * .39), max(pos_, neg * .39)
+        return -neg, pos_
+    x0_, x1_ = faixa(rot["rel3"])
+    y0_, y1_ = faixa(rot["rel1"])
+    W, H = (300, 290) if CELULAR else (720, 400)
+    X = lambda v: (v - x0_) / (x1_ - x0_) * 100
+    Y = lambda v: (y1_ - v) / (y1_ - y0_) * 100
+    raio = lambda n_: min(max(9 + n_ * 1.2, 12), 24) / 2
+    pts = [(X(a_) * W / 100, Y(b_) * H / 100, raio(n_) + 2) for a_, b_, n_ in zip(rot["rel3"], rot["rel1"], rot["n"])]
+    caixas = [(0, 92, 0, 18), (W - 80, W, 0, 18), (0, 112, H - 18, H), (W - 100, W, H - 18, H)]
+    pos = {}
+
+    def custo(b):
+        a0, a1, b0, b1 = b
+        c = sum(1 for px_, py_, r_ in pts if a0 - r_ < px_ < a1 + r_ and b0 - r_ < py_ < b1 + r_)
+        c += sum(3 for c0, c1, d0, d1 in caixas if a0 < c1 and c0 < a1 and b0 < d1 and d0 < b1)
+        c += 6 * (a0 < -26 or a1 > W + 2 or b0 < 0 or b1 > H)
+        return c
+    for i, r in rot.sort_values("rel1", ascending=False).iterrows():
+        px_, py_ = X(r["rel3"]) * W / 100, Y(r["rel1"]) * H / 100
+        w_, h_, o = len(r["Setor"]) * 6.2 + 2, 12, raio(r["n"]) + 4
+        cand = [("t", (px_ - w_ / 2, px_ + w_ / 2, py_ - o - h_, py_ - o)),
+                ("b", (px_ - w_ / 2, px_ + w_ / 2, py_ + o, py_ + o + h_)),
+                ("r", (px_ + o, px_ + o + w_, py_ - h_ / 2, py_ + h_ / 2)),
+                ("l", (px_ - o - w_, px_ - o, py_ - h_ / 2, py_ + h_ / 2))]
+        k_, bx = min(cand, key=lambda c_: custo(c_[1]))
+        pos[i] = (k_, o)
+        caixas.append(bx)
+    def marcas(a0, a1):
+        pa = next(p_ for p_ in (.5, 1, 2, 5, 10, 20, 50, 100) if (a1 - a0) / p_ <= 4.5)
+        return [k * pa for k in range(int(np.ceil(a0 / pa)), int(np.floor(a1 / pa)) + 1)
+                if a0 + (a1 - a0) * .06 < k * pa < a1 - (a1 - a0) * .06 or k == 0]
+    fmt = lambda v: "0" if v == 0 else (f"+{v:g}" if v > 0 else f"−{abs(v):g}").replace(".", ",")
+    h = (SE_CSS + '<div class="sep"><div class="hd">🔄 Rotação setorial</div>'
+         '<div class="sb">Cada bolha é um setor (maior = mais ações), comparado ao Ibovespa. Para a <b>direita</b>: '
+         'melhor em 3 meses (tendência). Para <b>cima</b>: melhor no último mês (momento). Os setores costumam girar '
+         'no sentido horário: Melhorando → Liderando → Perdendo força → Ficando para trás.</div>'
+         '<div class="yt">↑ melhor no último mês</div>'
+         f'<div class="pl" style="height:{H}px">')
+    cx, cy = X(0), Y(0)
+    for (css_, f_) in ((f"left:0;top:0;width:{cx:.2f}%;height:{cy:.2f}%", "Melhorando"),
+                       (f"left:{cx:.2f}%;top:0;width:{100 - cx:.2f}%;height:{cy:.2f}%", "Liderando"),
+                       (f"left:{cx:.2f}%;top:{cy:.2f}%;width:{100 - cx:.2f}%;height:{100 - cy:.2f}%", "Perdendo força"),
+                       (f"left:0;top:{cy:.2f}%;width:{cx:.2f}%;height:{100 - cy:.2f}%", "Ficando para trás")):
+        h += f'<div class="q" style="{css_};background:{_SE_FASE[f_][0]}0d"></div>'
+    for (css_, f_) in (("left:6px;top:6px", "Melhorando"), ("right:6px;top:6px", "Liderando"),
+                       ("right:6px;bottom:6px", "Perdendo força"), ("left:6px;bottom:6px", "Ficando para trás")):
+        h += f'<div class="qn" style="{css_}"><i style="background:{_SE_FASE[f_][0]}"></i>{f_}</div>'
+    for v in marcas(y0_, y1_):
+        h += f'<div class="gy{" z" if v == 0 else ""}" style="top:{Y(v):.2f}%"><span>{fmt(v)}</span></div>'
+    for v in marcas(x0_, x1_):
+        h += f'<div class="gx{" z" if v == 0 else ""}" style="left:{X(v):.2f}%"><span>{fmt(v)}</span></div>'
+    for i, r in rot.iterrows():
+        c_ = _SE_FASE[r["Fase"]][0]
+        d_ = raio(r["n"]) * 2
+        tit = (f'{r["Setor"]} · 3 meses {_pct(r["r3"], 1)} ({_pp(r["rel3"])} vs Ibov) · 1 mês {_pct(r["r1"], 1)} '
+               f'({_pp(r["rel1"])})')
+        h += (f'<span class="pt" title="{esc(tit)}" style="left:{X(r["rel3"]):.2f}%;top:{Y(r["rel1"]):.2f}%;'
+              f'width:{d_:.0f}px;height:{d_:.0f}px;background:{c_}"></span>')
+        k_, o = pos[i]
+        tr = {"t": f"translate(-50%,calc(-100% - {o:.0f}px))", "r": f"translate({o:.0f}px,-50%)",
+              "l": f"translate(calc(-100% - {o:.0f}px),-50%)", "b": f"translate(-50%,{o:.0f}px)"}[k_]
+        h += (f'<span class="lb" style="left:{X(r["rel3"]):.2f}%;top:{Y(r["rel1"]):.2f}%;transform:{tr}">'
+              f'{esc(r["Setor"])}</span>')
+    h += '</div><div class="xt">vs Ibovespa em 3 meses, em p.p. · melhor →</div><div class="fs">'
+    for f_ in ("Melhorando", "Liderando", "Ficando para trás", "Perdendo força"):
+        c_, e_ = _SE_FASE[f_]
+        d_ = rot[rot["Fase"] == f_].sort_values("rel3", ascending=False)
+        h += (f'<div style="background:{c_}0f"><div class="h"><i style="background:{c_}"></i>{f_}</div>'
+              f'<div class="e">{e_}</div>'
+              + ("".join(f'<div class="s"><b>{esc(r_["Setor"])}</b><span>{_pp(r_["rel3"]).replace(" p.p.", "")} · '
+                         f'{_pp(r_["rel1"]).replace(" p.p.", "")}</span></div>' for _, r_ in d_.iterrows())
+                 if len(d_) else '<div class="s"><span>nenhum setor</span></div>') + '</div>')
+    h += ('</div><div class="sb" style="margin:2px 0 0">Números: 3 meses · 1 mês, em p.p. contra o Ibovespa.</div>'
+          '<div class="ft"><b>Graham:</b> o investidor não precisa adivinhar a próxima rotação. Setores ficando para '
+          'trás com empresas aprovadas pelos livros são onde o Sr. Mercado costuma oferecer preços melhores.')
+    if aprov_fase:
+        h += ('<div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}<small>{esc(s_)}</small></a>'
+            for t_, s_ in aprov_fase) + '</div>')
+    st.markdown(h + '</div></div>', unsafe_allow_html=True)
+
+
 def quedas_por_setor():
     from html import escape as esc
     per = st.segmented_control("Período", list(se.PERIODOS), default="1 mês", key="st_per") or "1 mês"
@@ -6414,64 +6640,9 @@ def quedas_por_setor():
         st.info("Sem setores para mostrar.")
         return
     nl = se.NOME_LONGO[per]
-    caindo = res[res["var"] < 0]
-    cartoes([("Mais castigado", res.iloc[0]["Setor"], f"{_pct(res.iloc[0]['var'], 1)} {nl}", "vermelho"),
-             ("Mais forte", res.iloc[-1]["Setor"], f"{_pct(res.iloc[-1]['var'], 1)} {nl}",
-              "verde" if res.iloc[-1]["var"] >= 0 else None),
-             ("Setores em queda", f"{len(caindo)} de {len(res)}", "pela mediana das ações", None),
-             ("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", nl,
-              ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None)])
-
-    # ---- leitura dos setores ----
     prom = set(pl.indicadas(tab)["Ticker"]) if len(tab) else set()
     cart_ = {c_["t"]: c_["q"] for c_ in st.session_state.get("cart", [])}
-    pior_ = res.iloc[0]
-    itens_ = []
-    if pior_["var"] < 0:
-        gen_ = pior_["caindo"] >= 75
-        itens_.append(f'<li><b>{esc(pior_["Setor"])}</b> é o setor que mais caiu ({_pct(pior_["var"], 1)} {esc(nl)}'
-                      + (f', {_br(abs(pior_["vs_ibov"]), 1)} p.p. pior que o Ibovespa' if pd.notna(pior_["vs_ibov"])
-                         and pior_["vs_ibov"] < 0 else "") + '). '
-                      + ("A queda é geral no setor: o motivo costuma ser o setor ou o mercado, não uma empresa."
-                         if gen_ else "A queda se concentra em poucas empresas: vale ver o que aconteceu com elas.")
-                      + '</li>')
-    else:
-        itens_.append(f'<li>Nenhum setor caiu {esc(nl)}: com tudo subindo, promoções ficam raras.</li>')
-    olhar = [(r_["Setor"], [t_ for t_, *_ in r_["acoes"] if t_ in prom]) for _, r_ in res.iterrows()
-             if r_["var"] < 0]
-    olhar = [(s_, ts) for s_, ts in olhar if ts]
-    if olhar:
-        itens_.append('<li><b style="color:#1f8a4c">Onde olhar:</b> setores em queda com ações em promoção pelos '
-                      'livros: ' + "; ".join(f'{esc(s_)} (' + ", ".join(
-                          f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts) + ')'
-                          for s_, ts in olhar) + '.</li>')
-    if cart_:
-        exp_ = []
-        for _, r_ in res.iterrows():
-            meus = [t_ for t_, *_ in r_["acoes"] if t_ in cart_]
-            if meus:
-                exp_.append(f'{esc(r_["Setor"])} {_pct(r_["var"], 1)} ({", ".join(meus)})')
-        if exp_:
-            itens_.append('<li><b style="color:#3b6fd6">Sua carteira:</b> ' + "; ".join(exp_) + '.</li>')
-    cor_ = "#c23b3b" if pior_["var"] < 0 and pior_["caindo"] >= 75 else "#3b6fd6"
-    st.markdown(SM_CSS, unsafe_allow_html=True)
-    st.markdown(f'<div class="rkv" style="background:{cor_}10;border-left:4px solid {cor_}">'
-                f'<b>📌 Leitura dos setores · {esc(nl)}</b><ul>{"".join(itens_)}</ul></div>', unsafe_allow_html=True)
-
-    # ---- barras por setor com a linha do Ibovespa ----
-    fig = go.Figure(go.Bar(x=res["var"], y=res["Setor"], orientation="h",
-                           marker_color=["#c23b3b" if x < 0 else "#2e9e5b" for x in res["var"]],
-                           text=[_pct(x, 1) for x in res["var"]], textposition="auto",
-                           hovertemplate="%{y}: %{x:+.1f}% (mediana)<extra></extra>"))
-    if pd.notna(ib_var):
-        fig.add_vline(x=ib_var, line_dash="dash", line_color="#3b6fd6",
-                      annotation_text=f"Ibovespa {_pct(ib_var, 1)}", annotation_position="bottom",
-                      annotation_font_color="#3b6fd6", annotation_yshift=-18)
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=40, b=34), xaxis_ticksuffix="%",
-                      title=f"Variação mediana por setor · {nl}", showlegend=False)
-    mostrar(fig, 40 * len(res) + 100, 34 * len(res) + 90)
-    st.caption("Mediana das ações de cada setor (uma ação muito fora da curva não distorce). A linha azul é o "
-               "Ibovespa no mesmo período: barras à esquerda dela foram piores que o mercado.")
+    _se_painel(res, nl, ib_var, prom, cart_)
 
     # ---- cartões por setor ----
     st.subheader("Setor a setor")
@@ -6527,41 +6698,12 @@ def quedas_por_setor():
                "e abaixo do preço máximo de compra. Toque num ticker para abrir a análise.")
 
     # ---- rotação setorial ----
-    st.subheader("🔄 Rotação setorial")
-    st.caption("Cada bolha é um setor, comparado ao Ibovespa. Para a direita: melhor que o mercado em 3 meses "
-               "(tendência). Para cima: melhor no último mês (momento). Setores costumam girar no sentido horário: "
-               "Melhorando → Liderando → Perdendo força → Ficando para trás.")
     rot = se.rotacao(px, tab, grupo, ib)
     if len(rot):
-        cores_f = {"Liderando": "#1f8a4c", "Perdendo força": "#b7791f", "Ficando para trás": "#c23b3b",
-                   "Melhorando": "#3b6fd6"}
-        fig = go.Figure()
-        for fase, c_ in cores_f.items():
-            d_ = rot[rot["Fase"] == fase]
-            if len(d_):
-                fig.add_trace(go.Scatter(
-                    x=d_["rel3"], y=d_["rel1"], mode="markers+text", name=fase, text=d_["Setor"],
-                    textposition="top center", textfont=dict(size=10 if CELULAR else 11),
-                    marker=dict(size=10 + d_["n"] * 2.5, color=c_, opacity=0.8, line=dict(width=1, color="#fff")),
-                    customdata=np.c_[d_["r3"], d_["r1"]],
-                    hovertemplate="%{text}<br>3 meses: %{customdata[0]:+.1f}% (%{x:+.1f} p.p. vs Ibov)"
-                                  "<br>1 mês: %{customdata[1]:+.1f}% (%{y:+.1f} p.p.)<extra></extra>"))
-        mx = max(rot["rel3"].abs().max(), rot["rel1"].abs().max(), 2) * 1.35
-        fig.add_hline(y=0, line_color="#9aa4b2", line_width=1)
-        fig.add_vline(x=0, line_color="#9aa4b2", line_width=1)
-        for (x_, y_, t_, c_) in ((mx, mx, "Liderando", "#1f8a4c"), (mx, -mx, "Perdendo força", "#b7791f"),
-                                 (-mx, -mx, "Ficando para trás", "#c23b3b"), (-mx, mx, "Melhorando", "#3b6fd6")):
-            fig.add_annotation(x=x_ * 0.97, y=y_ * 0.95, text=t_, showarrow=False, font=dict(color=c_, size=11),
-                               xanchor="right" if x_ > 0 else "left", yanchor="top" if y_ > 0 else "bottom")
-        fig.update_layout(xaxis=dict(range=[-mx, mx], title="vs Ibovespa em 3 meses (p.p.)", zeroline=False),
-                          yaxis=dict(range=[-mx, mx], title="vs Ibovespa em 1 mês (p.p.)", zeroline=False),
-                          margin=dict(l=10, r=10, t=10, b=10), showlegend=False)
-        mostrar(fig, 480, 420)
-        fr = {f: list(rot.loc[rot["Fase"] == f, "Setor"]) for f in cores_f}
-        txt = " · ".join(f"**{f}:** {', '.join(v)}" for f, v in fr.items() if v)
-        st.markdown(txt)
-        st.caption("Graham lembra que o investidor não precisa adivinhar a próxima rotação: setores \"ficando para "
-                   "trás\" com empresas aprovadas pelos livros são onde o Sr. Mercado costuma oferecer preços melhores.")
+        atras = set(rot.loc[rot["Fase"] == "Ficando para trás", "Setor"])
+        tg_ = tab.assign(_g=grupo.values)
+        aprov_fase = [(r_["Ticker"], r_["_g"]) for _, r_ in tg_[tg_["Aprovada"] & tg_["_g"].isin(atras)].iterrows()]
+        _se_rotacao(rot, aprov_fase)
 
     # ---- evolução ----
     with st.expander("📈 Evolução dos setores (base 100)"):
