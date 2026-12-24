@@ -2406,6 +2406,56 @@ MT_CSS = """<style>
 .mtx table{width:100%;border-collapse:collapse;font-size:.83rem;margin-top:4px}
 .mtx td,.mtx th{padding:5px 3px;border:none;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
 .mtx td:first-child,.mtx th:first-child{text-align:left}.mtx th{font-size:.7rem;opacity:.65;font-weight:600}
+.mtv{border:1px solid rgba(31,138,76,.28);border-radius:20px;padding:14px 14px 12px;margin:6px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(31,138,76,.10) 0%,rgba(31,138,76,0) 42%);box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.mtv .hd{display:flex;align-items:center;gap:12px}
+.mtv .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem;background:rgba(31,138,76,.15)}
+.mtv .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.mtv .hd b{display:block;font-size:1.35rem;line-height:1.2;color:#1f8a4c}
+.mtv .hd b span{font-size:.85rem;font-weight:700;opacity:.75}
+.mtv .pg{margin:14px 0 4px;border-radius:15px;background:rgba(255,255,255,.75);border:1px solid rgba(128,128,128,.12);
+padding:10px 12px}
+.mtv .pg .tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.8rem}
+.mtv .pg .tp b{font-size:1.15rem;color:#1f8a4c}
+.mtv .pg .tp em{font-style:normal;font-weight:800;border-radius:999px;padding:1px 9px;font-size:.74rem;
+background:rgba(31,138,76,.12);color:#1f8a4c;white-space:nowrap}
+.mtv .pb{position:relative;height:14px;border-radius:99px;background:rgba(128,128,128,.14);margin:9px 0 4px;overflow:hidden}
+.mtv .pb i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#6fcf97 0%,#1f8a4c 100%)}
+.mtv .pb u{position:absolute;top:3px;bottom:3px;width:1px;background:rgba(128,128,128,.4)}
+.mtv .pg .sc{display:flex;justify-content:space-between;font-size:.66rem;opacity:.6;font-weight:700}
+.mtv .k4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.mtv .k4>div{border-radius:15px;padding:10px 11px;min-width:0;border:1px solid rgba(128,128,128,.12)}
+.mtv .k4 .i{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+.mtv .k4 small{display:block;font-size:.72rem;font-weight:800;margin-top:8px;opacity:.75}
+.mtv .k4 b{display:block;font-size:1.22rem;line-height:1.2;margin-top:1px;white-space:nowrap}
+.mtv .k4 span{display:block;font-size:.7rem;opacity:.68;line-height:1.35;margin-top:3px}
+.mtv .sec{margin-top:14px;padding-top:11px;border-top:1px solid rgba(128,128,128,.14)}
+.mtv .sec .t{font-weight:800;font-size:.9rem}.mtv .sec .s{font-size:.76rem;opacity:.7;line-height:1.45;margin-top:2px}
+.mtv .ch{position:relative;display:flex;align-items:flex-end;gap:3px;height:110px;margin:12px 0 0;padding-top:4px}
+.mtv .ch i{flex:1;min-width:0;border-radius:5px 5px 2px 2px;background:rgba(31,138,76,.35)}
+.mtv .ch i.f{background:#1f8a4c}
+.mtv .ch .ml{position:absolute;left:0;right:0;border-top:2px dashed #b7791f}
+.mtv .ch .ml span{position:absolute;left:0;top:-17px;font-size:.64rem;font-weight:800;color:#b7791f;
+background:rgba(255,255,255,.85);border-radius:5px;padding:0 4px}
+.mtv .ax{display:flex;justify-content:space-between;font-size:.64rem;opacity:.65;font-weight:700;margin-top:4px}
+.mtv .cp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.mtv .cp>div{border-radius:13px;padding:8px 10px;background:rgba(128,128,128,.07);font-size:.72rem;line-height:1.35}
+.mtv .cp b{display:block;font-size:1.05rem;margin-top:2px}
+.mtv .ap{display:grid;grid-template-columns:5.2rem minmax(0,1fr) 4.4rem;gap:8px;align-items:center;padding:7px 0;
+border-bottom:1px solid rgba(128,128,128,.1);font-size:.82rem}
+.mtv .ap:last-child{border-bottom:none}
+.mtv .ap .bx{height:10px;border-radius:99px;background:rgba(128,128,128,.12);position:relative;overflow:hidden}
+.mtv .ap .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.mtv .ap .r{text-align:right;white-space:nowrap;font-weight:800}
+.mtv .ap .r small{display:block;font-size:.64rem;font-weight:600;opacity:.65}
+.mtv .ap>span:first-child{white-space:nowrap}
+.mtv .ap .vc{display:table;font-style:normal;font-size:.6rem;font-weight:800;border-radius:6px;padding:0 5px;margin-top:2px;
+background:rgba(31,138,76,.14);color:#1f8a4c}
+.mtv .rf{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:12px;font-size:.8rem;
+line-height:1.45;background:rgba(59,111,214,.08)}
+.mtv .rf .i2{font-size:1.2rem;line-height:1.1}
+@media (min-width:700px){.mtv .k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>"""
 
 
@@ -2443,41 +2493,71 @@ def meta_dividendos(tab, dy_ab):
             renda_c += c["q"] * (float(dm_) if pd.notna(dm_) else 0.0) / 12
             valor_c += c["q"] * float(l_["Preço (R$)"])
     prog = min(renda_c / meta * 100, 100) if meta else 0
-    h = MT_CSS + '<div class="mtx">'
-    if cart:
-        h += (f'<div class="l"><b>Sua carteira já paga R$ {_br(renda_c)} por mês</b> em média, '
-              f'{_br(renda_c / meta * 100, 1)}% da meta de R$ {_br(meta, 0)}.</div>'
-              f'<div class="pb"><i style="width:{prog:.1f}%"></i><span>{_br(prog, 0)}%</span></div>')
+    ano0 = pd.Timestamp.now(tz="America/Sao_Paulo").year
     anos_r = _anos_ate(valor_c, apo, y_, 0.0, meta)
     anos_c = _anos_ate(valor_c, apo, y_, 3.0, meta)
-    h += ('<div class="k">'
-          f'<div>Capital necessário<b>R$ {_br(cap, 0)}</b>rendendo {_br(y_, 1)}% ao ano'
-          + (" (média das aprovadas)" if pd.notna(dy_ab) else "") + '</div>'
-          f'<div>No mínimo de Bazin<b>R$ {_br(cap_min, 0)}</b>rendendo {dy_min:g}% ao ano</div>'
-          f'<div>Falta juntar<b>R$ {_br(max(cap - valor_c, 0), 0)}</b>'
-          + ("contando a carteira de hoje" if cart else "começando do zero") + '</div>'
-          f'<div>Tempo até a meta<b>{(str(anos_c) + " anos") if anos_c else "mais de 50 anos"}</b>'
-          f'aportando R$ {_br(apo, 0)}/mês e reinvestindo</div></div>')
-    if anos_c and anos_r and anos_r != anos_c:
-        h += (f'<div class="l">Com os dividendos crescendo 3% ao ano (perto da inflação), a meta chega em <b>{anos_c} '
-              f'anos</b>; se o dividendo ficar parado, em <b>{anos_r} anos</b>.</div>')
+    t_anos = lambda n: (f"{n} ano{'s' if n > 1 else ''}") if n else "mais de 50 anos"
+    h = (MT_CSS + '<div class="mtv"><div class="hd"><span class="ic">🎯</span><div><small>Sua meta de renda</small>'
+         f'<b>R$ {_br(meta, 0)} <span>por mês</span></b></div></div>')
+    if cart:
+        h += ('<div class="pg"><div class="tp"><span>Sua carteira já paga <b>R$ ' + _br(renda_c) + '</b> por mês</span>'
+              f'<em>{_br(renda_c / meta * 100, 1)}% da meta</em></div>'
+              f'<div class="pb"><i style="width:{max(prog, 1.2):.1f}%"></i><u style="left:25%"></u><u style="left:50%"></u>'
+              '<u style="left:75%"></u></div>'
+              f'<div class="sc"><span>R$ 0</span><span>25%</span><span>50%</span><span>75%</span>'
+              f'<span>R$ {_br(meta, 0)}</span></div></div>')
+    else:
+        h += ('<div class="pg"><div class="tp"><span>Cadastre suas ações em <b style="font-size:.85rem">Minha carteira</b> '
+              'para ver quanto ela já paga por mês.</span></div></div>')
+    k4 = [("🏦", "Capital necessário", f"R$ {_br(cap, 0)}", f"rendendo {_br(y_, 1)}% ao ano"
+           + (", a média das aprovadas" if pd.notna(dy_ab) else ""), "#3b6fd6"),
+          ("📗", "No mínimo de Bazin", f"R$ {_br(cap_min, 0)}", f"se as ações renderem só {dy_min:g}% ao ano", "#b7791f"),
+          ("🧱", "Falta juntar", f"R$ {_br(max(cap - valor_c, 0), 0)}",
+           "além da carteira de hoje" if cart else "começando do zero", "#7c3aed"),
+          ("⏳", "Tempo até a meta", t_anos(anos_c),
+           (f"em {ano0 + anos_c}, " if anos_c else "") + f"aportando R$ {_br(apo, 0)} por mês e reinvestindo", "#1f8a4c")]
+    h += '<div class="k4">' + "".join(
+        f'<div style="background:linear-gradient(160deg,{_rgba_hex(c_, .1)} 0%,{_rgba_hex(c_, .02)} 70%)">'
+        f'<span class="i" style="background:{_rgba_hex(c_, .15)}">{i_}</span><small>{t_}</small>'
+        f'<b style="color:{c_}">{v_}</b><span>{d_}</span></div>' for i_, t_, v_, d_, c_ in k4) + '</div>'
+    # o caminho até a meta, ano a ano
+    if anos_c:
+        sim_ = dv.bola_de_neve(valor_c, apo, y_, 3.0, anos_c)
+        sim_ = sim_[sim_["Reinveste"]].sort_values("Ano")
+        rendas = [renda_c] + sim_["Renda mensal"].tolist()
+        top_ = max(max(rendas), meta) * 1.08 or 1
+        barras = "".join(f'<i class="{"f" if k_ == len(rendas) - 1 else ""}" style="height:{max(r_ / top_ * 100, 1.5):.1f}%"'
+                         f' title="{ano0 + k_}: R$ {_br(r_, 0)} por mês"></i>' for k_, r_ in enumerate(rendas))
+        h += ('<div class="sec"><div class="t">📈 Sua renda por mês, ano a ano</div>'
+              '<div class="s">Aportando todo mês e reinvestindo os dividendos, com eles crescendo 3% ao ano.</div>'
+              f'<div class="ch">{barras}<div class="ml" style="bottom:{meta / top_ * 100:.1f}%"><span>meta R$ {_br(meta, 0)}</span></div></div>'
+              f'<div class="ax"><span>hoje · R$ {_br(renda_c, 0)}</span><span>{ano0 + anos_c} · R$ {_br(rendas[-1], 0)}</span></div>')
+        if anos_r:
+            h += ('<div class="cp">'
+                  f'<div>📈 Dividendos crescendo 3% ao ano (perto da inflação)<b style="color:#1f8a4c">{t_anos(anos_c)}</b></div>'
+                  f'<div>➖ Dividendos parados no valor de hoje<b style="color:#b7791f">{t_anos(anos_r)}</b></div></div>')
+        h += '</div>'
     # o que muda com mais aporte
     lin = []
     for a_ in sorted({apo, apo * 1.5, apo * 2, apo + 500}):
         if a_ <= 0:
             continue
-        an_ = _anos_ate(valor_c, a_, y_, 3.0, meta)
-        lin.append((a_, an_))
+        lin.append((a_, _anos_ate(valor_c, a_, y_, 3.0, meta)))
     if len(lin) > 1:
-        h += ('<table><tr><th>Aporte por mês</th><th>Tempo até a meta</th></tr>'
-              + "".join(f'<tr style="{"font-weight:700" if abs(a_ - apo) < .01 else ""}"><td>R$ {_br(a_, 0)}</td>'
-                        f'<td>{(str(an_) + " anos") if an_ else "mais de 50 anos"}</td></tr>' for a_, an_ in lin)
-              + '</table>')
+        mx_ = max((an_ or 50) for _, an_ in lin) or 1
+        h += ('<div class="sec"><div class="t">💪 E se aportar mais?</div>'
+              '<div class="s">Quanto antes a meta chega com cada aporte por mês.</div>'
+              + "".join(f'<div class="ap"><span style="font-weight:{800 if abs(a_ - apo) < .01 else 600}">R$ {_br(a_, 0)}'
+                        + ('<em class="vc">você</em>' if abs(a_ - apo) < .01 else "") + '</span>'
+                        f'<div class="bx"><i style="width:{(an_ or 50) / mx_ * 100:.1f}%;background:'
+                        f'{"#1f8a4c" if abs(a_ - apo) < .01 else "rgba(31,138,76,.45)"}"></i></div>'
+                        f'<span class="r">{t_anos(an_)}<small>{("em " + str(ano0 + an_)) if an_ else ""}</small></span></div>'
+                        for a_, an_ in lin) + '</div>')
     rf_ = meta * 12 / (taxa_rf / 100) if taxa_rf else np.nan
     if pd.notna(rf_):
-        h += (f'<div class="l" style="opacity:.8;font-size:.8rem">Na renda fixa ({_br(taxa_rf, 1)}% ao ano) a mesma renda '
-              f'pediria R$ {_br(rf_, 0)}, mas sem crescer com o tempo: a inflação come o juro. Bazin prefere o dividendo de '
-              'boas empresas porque ele tende a acompanhar o lucro.</div>')
+        h += (f'<div class="rf"><span class="i2">🏛️</span><div><b>E na renda fixa?</b> A {_br(taxa_rf, 1)}% ao ano, a mesma '
+              f'renda pediria <b>R$ {_br(rf_, 0)}</b>, mas sem crescer com o tempo: a inflação come o juro. Bazin prefere o '
+              'dividendo de boas empresas porque ele tende a acompanhar o lucro.</div></div>')
     st.markdown(h + '</div>', unsafe_allow_html=True)
     st.caption("Renda bruta pela média de dividendos dos 3 últimos anos, com o yield constante sobre o preço. Não "
                "considera impostos, custos nem cortes de dividendos. Simulação, não promessa.")
