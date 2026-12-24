@@ -766,7 +766,8 @@ def reavaliar(l: pd.Series, av: dict, bv: dict, lr: dict, negativos: list, dy_mi
 
 
 def simular_compra(valor: float, l: pd.Series, bv: dict, modo: str = "hoje", cart: list | None = None,
-                   precos: dict | None = None, dy_min: float = 6.0) -> dict:
+                   precos: dict | None = None, dy_min: float = 6.0, taxa_rf: float | None = None,
+                   close: pd.Series | None = None) -> dict:
     """Simula a compra de `valor` reais da ação: quantas ações, renda, desconto pelos livros, cenários em 1 ano,
     compra em 3 partes (Graham) e o efeito na carteira do usuário."""
     preco = float(l["Preço (R$)"])
@@ -834,6 +835,45 @@ def simular_compra(valor: float, l: pd.Series, bv: dict, modo: str = "hoje", car
         cen.append({"cenario": nome, "preco": p, "final": fim, "ganho": fim - custo, "pct": (fim / custo - 1) * 100})
     out["cenarios"] = cen
     out["div_ano"] = div_ano
+
+    # ---- lote padrão (100 ações) e fracionário ----
+    out["lotes"], out["frac"] = divmod(n, 100)
+
+    # ---- contra a renda fixa ----
+    if _ok(taxa_rf) and taxa_rf > 0:
+        y = div_ano / custo * 100 if custo else 0.0
+        out["rf"] = {"taxa": taxa_rf, "rf_ano": custo * taxa_rf / 100, "div_ano": div_ano, "y": y,
+                     "alta_nec": max(taxa_rf - y, 0.0)}
+        # 5 anos: dividendos reinvestidos com o preço parado contra a renda fixa (sem impostos)
+        out["proj"] = [{"ano": a, "acao": custo * (1 + y / 100) ** a, "rf": custo * (1 + taxa_rf / 100) ** a}
+                       for a in range(1, 6)]
+
+    # ---- metas de renda mensal ----
+    if _ok(div_m) and div_m > 0:
+        metas = []
+        for m in (100, 500, 1000, 3000):
+            q = -int(-(m * 12) // div_m)
+            metas.append({"mes": m, "acoes": q, "custo": q * preco})
+        out["metas"] = metas
+
+    # ---- comprando no preço dos livros ----
+    if ate and preco > ate:
+        n_ate = int(valor // ate)
+        out["no_limite"] = {"preco": ate, "acoes": n_ate, "a_mais": n_ate - n,
+                            "yield": div_m / ate * 100 if _ok(div_m) and div_m > 0 else None}
+
+    # ---- o maior tombo dos últimos 5 anos ----
+    if close is not None and len(close) > 60:
+        c = close[close.index >= close.index[-1] - pd.Timedelta(days=5 * 365)].dropna()
+        if len(c) > 60:
+            dd = c / c.cummax() - 1
+            fim_ = dd.idxmin()
+            ini_ = c[:fim_].idxmax()
+            depois = c[fim_:]
+            volta = depois[depois >= c[ini_]]
+            out["tombo"] = {"pct": float(dd.min() * 100), "de": ini_, "ate": fim_, "perda": float(custo * dd.min()),
+                            "anos": (c.index[-1] - c.index[0]).days / 365,
+                            "voltou": volta.index[0] if len(volta) else None}
 
     # ---- na sua carteira ----
     if cart:

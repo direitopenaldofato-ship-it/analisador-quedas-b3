@@ -4898,16 +4898,28 @@ SC_CSS = """<style>
 .scx td,.scx th{padding:5px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.15);text-align:right;
 white-space:nowrap}.scx td:first-child{white-space:normal}
 .scx td:first-child,.scx th:first-child{text-align:left}.scx th{font-size:.72rem;opacity:.7;font-weight:600}
+.scx .sc-bar{display:grid;grid-template-columns:5.6rem 1fr 5.4rem;gap:4px 8px;align-items:center;font-size:.8rem;margin:3px 0}
+.scx .sc-bar .bx{height:12px;border-radius:6px;background:rgba(128,128,128,.12);overflow:hidden}
+.scx .sc-bar .bx i{display:block;height:100%;border-radius:6px}
+.scx .sc-bar b{text-align:right}
+.scx .sc-kp div small{display:block;font-size:.7rem;opacity:.8}
 </style>"""
 
 
 def simular_compra(tk, k=""):
     from html import escape as esc
     l_ = tab.set_index("Ticker").loc[tk]
-    valor = st.number_input("Quanto você investiria nesta ação (R$)", 0.0, 1e9, 1000.0, 500.0, key=f"simc_{k}{tk}")
+    px0 = float(l_["Preço (R$)"])
+    modo_ = st.radio("Simular por", ["Valor em R$", "Quantidade de ações"], horizontal=True, key=f"simm_{k}{tk}")
+    if modo_ == "Valor em R$":
+        valor = st.number_input("Quanto você investiria nesta ação (R$)", 0.0, 1e9, 1000.0, 500.0, key=f"simc_{k}{tk}")
+    else:
+        q_in = st.number_input("Quantas ações você compraria", 1, 10_000_000, 100, 10, key=f"simq_{k}{tk}")
+        valor = q_in * px0 + 1e-6
     cart_ = st.session_state.get("cart", [])
     precos_ = dict(zip(tab["Ticker"], tab["Preço (R$)"]))
-    s_ = pc.simular_compra(valor, l_, avb[tk], "partes", cart_, precos_, dy_min)
+    s_ = pc.simular_compra(valor, l_, avb[tk], "partes", cart_, precos_, dy_min, taxa_rf,
+                           dados[tk]["Close"] if tk in dados else None)
     if not s_.get("acoes"):
         st.info(f"Com R$ {_br(valor)} não dá para comprar nem uma ação (cada uma custa R$ {_br(s_['preco'])}).")
         return
@@ -4927,13 +4939,46 @@ def simular_compra(tk, k=""):
     # a compra
     h += ('<div class="sc-hd">🛒 Comprando tudo hoje</div><div class="sc-kp">'
           f'<div>Ações<b>{s_["acoes"]}</b>a R$ {_br(s_["preco"])}</div>'
-          f'<div>Investido<b>R$ {_br(s_["custo"])}</b>sobra R$ {_br(s_["sobra"])}</div>')
+          f'<div>Investido<b>R$ {_br(s_["custo"])}</b>sobra R$ {_br(max(s_["sobra"], 0))}</div>')
     if s_.get("renda_ano"):
         h += (f'<div>Dividendos por ano<b style="color:#1f8a4c">R$ {_br(s_["renda_ano"])}</b>'
               f'{_br(s_["yield"], 1)}% sobre o que pagou</div>'
               f'<div>Por mês, em média<b>R$ {_br(s_["renda_mes"])}</b>'
               f'{_br(s_["anos_volta"], 0)} anos de dividendos pagam a compra</div>')
     h += '</div>'
+    lo_, fr_ = s_.get("lotes", 0), s_.get("frac", 0)
+    h += (f'<div class="sc-sb" style="margin-top:4px">🧾 Na corretora: '
+          + (f'{lo_} lote{"s" if lo_ > 1 else ""} de 100 com o código {tk}' if lo_ else "")
+          + (" e " if lo_ and fr_ else "")
+          + (f'{fr_} {"ações" if fr_ > 1 else "ação"} no fracionário, com o código {tk}F' if fr_ else "") + '.</div>')
+
+    # renda fixa
+    rf_ = s_.get("rf")
+    if rf_:
+        mx_ = max(rf_["rf_ano"], rf_["div_ano"], 1e-9)
+        h += ('<div class="sc-hd">🏦 Contra a renda fixa, em 1 ano</div>'
+              f'<div class="sc-sb">O mesmo dinheiro rendendo {_br(rf_["taxa"], 1)}% ao ano na renda fixa, contra só os '
+              'dividendos (preço parado).</div>'
+              f'<div class="sc-bar"><span>Renda fixa</span><div class="bx"><i style="width:{rf_["rf_ano"] / mx_ * 100:.0f}%;'
+              f'background:#3b6fd6"></i></div><b>R$ {_br(rf_["rf_ano"])}</b></div>'
+              f'<div class="sc-bar"><span>Dividendos</span><div class="bx"><i style="width:{rf_["div_ano"] / mx_ * 100:.0f}%;'
+              f'background:#1f8a4c"></i></div><b>R$ {_br(rf_["div_ano"])}</b></div>')
+        if rf_["alta_nec"] > 0:
+            h += (f'<div class="sc-it"><span>⚖️</span><span>Os dividendos rendem {_br(rf_["y"], 1)}%: para empatar com '
+                  f'a renda fixa, o preço precisa subir pelo menos <b>{_br(rf_["alta_nec"], 1)}% em 1 ano</b>. O resto '
+                  'do retorno depende do Sr. Mercado.</span></div>')
+        else:
+            h += (f'<div class="sc-it"><span>✅</span><span>Só os dividendos ({_br(rf_["y"], 1)}%) já rendem mais que a '
+                  'renda fixa, mesmo que o preço não suba. É o que Bazin procura.</span></div>')
+        pj = s_.get("proj") or []
+        if pj:
+            h += ('<table style="margin-top:4px"><tr><th>Em</th><th>Ação (dividendos reinvestidos)</th><th>Renda fixa</th></tr>'
+                  + "".join(f'<tr><td>{p_["ano"]} ano{"s" if p_["ano"] > 1 else ""}</td>'
+                            f'<td style="color:{"#1f8a4c" if p_["acao"] >= p_["rf"] else "inherit"}">R$ {_br(p_["acao"], 0)}</td>'
+                            f'<td style="color:{"#3b6fd6" if p_["rf"] > p_["acao"] else "inherit"}">R$ {_br(p_["rf"], 0)}</td></tr>'
+                            for p_ in pj if p_["ano"] in (1, 3, 5)) + '</table>'
+                  '<div class="sc-sb">Ação com o preço parado e os dividendos recomprando ações; sem impostos nem '
+                  'custos. Se o preço subir ou cair, o resultado muda.</div>')
     # pelos livros
     itens = []
     if s_.get("valor_graham"):
@@ -4964,6 +5009,33 @@ def simular_compra(tk, k=""):
                   f'<td style="color:{cor};font-weight:700">{"+" if c_["ganho"] >= 0 else "−"}{_br(abs(c_["pct"]), 0)}%'
                   '</td></tr>')
         h += '</table>'
+    # o maior tombo
+    tb_ = s_.get("tombo")
+    if tb_ and tb_["pct"] <= -10:
+        h += ('<div class="sc-hd">🎢 O pior que já aconteceu</div>'
+              f'<div class="sc-it"><span>📉</span><span>Nos últimos {_br(min(tb_["anos"], 5), 0)} anos, a maior queda foi de '
+              f'<b style="color:#c23b3b">{_br(tb_["pct"], 0)}%</b> ({tb_["de"]:%m/%Y} a {tb_["ate"]:%m/%Y}). Com esta '
+              f'compra, seria uma perda de <b>R$ {_br(abs(tb_["perda"]))}</b> no papel'
+              + (f', recuperada em {tb_["voltou"]:%m/%Y}.' if tb_["voltou"] is not None else ', ainda não recuperada.')
+              + ' Só compre se aguentar ver isso sem vender: Graham diz que o investidor não deve se deixar levar '
+                'pelo humor do Sr. Mercado.</span></div>')
+    # no preço dos livros
+    nl_ = s_.get("no_limite")
+    if nl_ and nl_["acoes"] > 0:
+        h += ('<div class="sc-hd">⏳ Se esperar o preço dos livros</div>'
+              f'<div class="sc-it"><span>🎯</span><span>A R$ {_br(nl_["preco"])} (“comprar até”), o mesmo dinheiro compra '
+              f'<b>{nl_["acoes"]} ações</b> ({nl_["a_mais"]} a mais)'
+              + (f', e o dividendo médio renderia <b>{_br(nl_["yield"], 1)}%</b> ao ano' if nl_["yield"] else "")
+              + '. Graham prefere esperar o preço certo a pagar caro por uma boa empresa.</span></div>')
+    # metas de renda
+    if s_.get("metas"):
+        h += ('<div class="sc-hd">🎯 Quanto precisa para viver de renda</div><div class="sc-sb">Ações necessárias para '
+              'receber cada valor por mês, em média, pelos dividendos dos 3 últimos anos.</div>'
+              '<table><tr><th>Renda por mês</th><th>Ações</th><th>Investimento hoje</th></tr>'
+              + "".join(f'<tr><td>R$ {_br(m_["mes"], 0)}</td><td>{_br(m_["acoes"], 0)}</td><td>R$ {_br(m_["custo"], 0)}</td></tr>'
+                        for m_ in s_["metas"]) + '</table>'
+              '<div class="sc-sb">Bazin recomenda espalhar a renda por várias empresas: nenhuma deve carregar a carteira '
+              'sozinha.</div>')
     # em 3 partes
     if s_.get("partes"):
         h += ('<div class="sc-hd">🪜 Ou em 3 partes, como Graham sugere</div><div class="sc-sb">Um terço hoje e o '
