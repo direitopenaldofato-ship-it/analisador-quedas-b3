@@ -4962,6 +4962,57 @@ background:rgba(255,255,255,.75);font-size:1.05rem;flex:none}
 .hjk .tl .tt{font-weight:800;font-size:.8rem;margin-top:7px;line-height:1.2}
 .hjk .tl .ts{font-size:.7rem;opacity:.7;margin-top:2px;line-height:1.3}
 .hjk .tl .go{font-size:.7rem;font-weight:700;margin-top:5px;opacity:.9}
+.hjr{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:13px 14px 12px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(59,111,214,.09) 0%,rgba(59,111,214,0) 45%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.hjr .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hjr .lb{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.62}
+.hjr .dt{font-size:.74rem;opacity:.62}
+.hjr .f{font-size:1.08rem;line-height:1.7;margin:6px 0 12px;font-weight:600}
+.hjr .f a{font-weight:800;text-decoration:none!important;border-radius:8px;padding:1px 6px;white-space:nowrap}
+.hjr .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hjr .k3>div{border-radius:13px;background:rgba(128,128,128,.08);padding:8px 9px;min-width:0}
+.hjr .k3 small{display:block;font-size:.64rem;opacity:.62;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hjr .k3 b{display:block;font-size:.98rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.hjr .k3 span{display:block;font-size:.64rem;opacity:.62;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hjx{display:flex;gap:12px;align-items:flex-start;border-radius:18px;padding:13px 14px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(150deg,rgba(124,58,237,.10) 0%,rgba(214,69,69,.06) 100%);border:1px solid rgba(124,58,237,.2)}
+.hjx .ic{width:42px;height:42px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;
+font-size:1.35rem;background:rgba(255,255,255,.8)}
+.hjx b{display:block;font-size:.98rem}.hjx span{display:block;font-size:.82rem;opacity:.75;line-height:1.45;margin:2px 0 8px}
+.hjx a{display:inline-block;border-radius:999px;padding:5px 13px;font-size:.8rem;font-weight:800;color:#fff!important;
+text-decoration:none!important;background:linear-gradient(135deg,#d64545 0%,#a8326e 100%)}
+.hjp{border:1px solid rgba(31,138,76,.25);border-radius:20px;padding:13px 14px 8px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(31,138,76,.10) 0%,rgba(31,138,76,0) 50%)}
+.hjp .hd{display:flex;align-items:center;gap:10px}
+.hjp .hd .ic,.hjc2 .hd .ic{width:36px;height:36px;flex:none;border-radius:11px;display:flex;align-items:center;
+justify-content:center;font-size:1.15rem}
+.hjp .hd b{display:block;font-size:1rem}.hjp .hd small{display:block;font-size:.74rem;opacity:.68;line-height:1.35}
+.hjp .r{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:4px 9px;align-items:center;padding:9px 0;
+border-bottom:1px solid rgba(128,128,128,.12)}
+.hjp .r:last-child{border-bottom:none}
+.hjp .n{width:24px;height:24px;border-radius:50%;background:#1f8a4c;color:#fff;font-size:.74rem;font-weight:800;
+display:flex;align-items:center;justify-content:center}
+.hjtk{display:inline-block;border-radius:10px;padding:3px 9px;font-size:.84rem;font-weight:800;text-decoration:none!important;
+white-space:nowrap;border:1px solid}
+.hjtg{display:flex;flex-wrap:wrap;gap:4px}
+.hjtg span{border-radius:8px;padding:2px 7px;font-size:.7rem;font-weight:700;background:rgba(128,128,128,.11);white-space:nowrap}
+.hjg{display:flex;align-items:center;gap:8px}
+.hjg i{font-style:normal;border-radius:999px;padding:1px 9px;font-size:.74rem;font-weight:800;color:#fff}
+.hjc2{border:1px solid rgba(128,128,128,.2);border-radius:18px;padding:12px 14px 10px;margin:8px 0;text-align:left;
+box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.hjc2 .hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.hjc2 .hd b{flex:1;font-size:.95rem;line-height:1.25}
+.hjc2 .hd em{font-style:normal;font-size:.74rem;font-weight:800;border-radius:999px;padding:1px 8px}
+.hjc2 .r{display:grid;grid-template-columns:86px minmax(0,1fr);gap:9px;align-items:center;padding:8px 0;
+border-bottom:1px solid rgba(128,128,128,.12)}
+.hjc2 .r:last-of-type{border-bottom:none}
+.hjc2 .r .tx{font-size:.84rem;line-height:1.4}
+.hjc2 .r .hjtk{justify-self:start}
+.hjc2 .d{font-size:.74rem;opacity:.75;margin-top:6px;line-height:1.45;border-radius:10px;padding:7px 9px;
+background:rgba(128,128,128,.07)}
+.hjc2 .mais{margin-top:8px}
+.hjc2 .mais a{display:inline-block;border-radius:999px;padding:4px 12px;font-size:.76rem;font-weight:800;
+text-decoration:none!important;border:1px solid}
 </style>"""
 _DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -4971,11 +5022,11 @@ _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho
 def o_que_fazer_hoje():
     """Primeira aba: o que pede ação ou atenção hoje, da carteira e das listas do app."""
     from datetime import date
+    import re
     from html import escape as esc
     from urllib.parse import quote
     hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").date()
-    st.markdown(HJ_CSS + f'<div class="hjd">{_DIAS_SEM[hoje_.weekday()]}, {hoje_.day} de '
-                f'{_MESES_EXT[hoje_.month - 1]} de {hoje_.year}</div>', unsafe_allow_html=True)
+    st.markdown(HJ_CSS, unsafe_allow_html=True)
     cart = st.session_state.get("cart", [])
     pos, prov = None, None
     if cart:
@@ -5031,26 +5082,36 @@ def o_que_fazer_hoje():
     except Exception:
         hm_, ib_dia = None, np.nan
     n_g = {g_: sum(len(i["linhas"]) for i in itens if i["grupo"] == g_) for g_ in hj.GRUPOS}
+    COR_G = {"atencao": "#c23b3b", "novidade": "#d07a00", "agenda": "#3b6fd6", "oportunidade": "#1f8a4c"}
+    def _pt(g_, txt):        # cada parte da frase leva direto ao seu grupo, mais abaixo
+        return (f'<a href="#hj-{g_}" target="_self" style="color:{COR_G[g_]};background:{_rgba_hex(COR_G[g_], .1)}">'
+                f'{txt}</a>')
     partes_ = []
     if n_g["atencao"]:
-        partes_.append(f"<b style='color:#c23b3b'>{n_g['atencao']} das suas ações pede{'m' if n_g['atencao'] > 1 else ''} atenção</b>")
+        partes_.append(_pt("atencao", f"{n_g['atencao']} das suas ações pede{'m' if n_g['atencao'] > 1 else ''} atenção"))
     if n_g["novidade"]:
-        partes_.append(f"{n_g['novidade']} comunicado{'s' if n_g['novidade'] > 1 else ''} novo{'s' if n_g['novidade'] > 1 else ''}")
+        partes_.append(_pt("novidade", f"{n_g['novidade']} comunicado{'s' if n_g['novidade'] > 1 else ''} "
+                                       f"novo{'s' if n_g['novidade'] > 1 else ''}"))
     if n_g["agenda"]:
-        partes_.append(f"{n_g['agenda']} data{'s' if n_g['agenda'] > 1 else ''} na agenda")
+        partes_.append(_pt("agenda", f"{n_g['agenda']} data{'s' if n_g['agenda'] > 1 else ''} na agenda"))
     if n_g["oportunidade"]:
-        partes_.append(f"<b style='color:#1f8a4c'>{n_g['oportunidade']} oportunidade{'s' if n_g['oportunidade'] > 1 else ''}</b>")
+        partes_.append(_pt("oportunidade", f"{n_g['oportunidade']} oportunidade{'s' if n_g['oportunidade'] > 1 else ''}"))
     frase_ = ("Hoje: " + ", ".join(partes_[:-1]) + (" e " if len(partes_) > 1 else "") + partes_[-1] + "."
               if partes_ else "Hoje: nada pede ação. Dia de deixar o Sr. Mercado falando sozinho.")
-    chips_ = []
+    k3_ = []
     if pd.notna(ib_dia):
-        chips_.append(f'<span style="color:{"#1f8a4c" if ib_dia >= 0 else "#c23b3b"}">Ibovespa {_pct(ib_dia, 2)} no último pregão</span>')
+        k3_.append(("📊 Ibovespa", _pct(ib_dia, 2), "#1f8a4c" if ib_dia >= 0 else "#c23b3b", "último pregão"))
     if hm_:
-        chips_.append(f'<span style="color:{hm_["cor"]}">Sr. Mercado: {hm_["faixa"].lower()}</span>')
+        k3_.append(("🎭 Sr. Mercado", hm_["faixa"], hm_["cor"], f'humor {hm_["valor"]:.0f} de 100'))
     if hm_ and pd.notna(hm_.get("rend_lucros", np.nan)):
-        chips_.append(f'<span>Ações rendem {_br(hm_["rend_lucros"], 1)}% · renda fixa {_br(taxa_rf, 1)}%</span>')
-    st.markdown(f'<div class="hjb"><div class="f">{frase_}</div><div class="ch">{"".join(chips_)}</div></div>',
-                unsafe_allow_html=True)
+        k3_.append(("💵 Ações rendem", f'{_br(hm_["rend_lucros"], 1)}%',
+                    "#1f8a4c" if hm_["rend_lucros"] >= taxa_rf else "#b7791f", f"renda fixa {_br(taxa_rf, 1)}%"))
+    st.markdown(f'<div class="hjr"><div class="hd"><span class="lb">🗓️ Resumo de hoje</span>'
+                f'<span class="dt">{_DIAS_SEM[hoje_.weekday()]}, {hoje_.day} de {_MESES_EXT[hoje_.month - 1]}</span></div>'
+                f'<div class="f">{frase_}</div>'
+                + '<div class="k3">' + "".join(f'<div><small>{a_}</small><b style="color:{c_}">{esc(b_)}</b>'
+                                               f'<span>{esc(d_)}</span></div>' for a_, b_, c_, d_ in k3_)
+                + '</div></div>', unsafe_allow_html=True)
 
     # resumo
     if pos is not None and not pos.empty:
@@ -5115,17 +5176,34 @@ def o_que_fazer_hoje():
                   '<div class="ts">nenhuma das suas ações</div></div>')
         st.markdown(h + '</div></div>', unsafe_allow_html=True)
     elif not cart:
-        st.info("Cadastre suas ações em **Minha carteira** para ver aqui datas com, pagamentos e alertas das suas "
-                "ações. Enquanto isso, veja as oportunidades do dia.")
+        st.markdown(f'<div class="hjx"><div class="ic">💼</div><div><b>Cadastre a sua carteira</b>'
+                    '<span>Com as suas ações cadastradas, esta tela mostra as datas com, os pagamentos e os alertas '
+                    'de cada uma. Enquanto isso, veja as oportunidades do dia.</span>'
+                    f'<a href="?aba={quote("Minha carteira")}{"" if so_besst else "&todos=1"}" target="_self">'
+                    'Abrir Minha carteira ›</a></div></div>', unsafe_allow_html=True)
 
     # se for aportar hoje
     ap_ = hj.aporte(pos, ind)
     if ap_:
-        st.markdown('<div class="hja"><div class="t">💡 Se for aportar hoje</div>'
-                    '<div class="d" style="font-size:.78rem;opacity:.7;margin:2px 0 4px">Uma que você já tem e está barata, '
-                    'outra nova para diversificar, como Bazin sugere: partes iguais em várias boas empresas.</div>'
-                    + "".join(f'<div class="l"><span class="n">{i_ + 1}</span><a href="{link_acao(x["t"])}" '
-                              f'target="_self">{esc(x["t"])} ›</a><span>{esc(x["txt"])}</span></div>'
+        def _tags_ap(x):
+            partes = [p_.strip() for p_ in re.split(r" · |; ", x["txt"]) if p_.strip()]
+            out = ""
+            for k_, p_ in enumerate(partes):
+                if k_ == 0:
+                    c_ = "#3b6fd6" if x["tipo"] == "nova" else "#1f8a4c"
+                    out += f'<span style="background:{_rgba_hex(c_, .12)};color:{c_}">{esc(p_)}</span>'
+                elif p_.startswith("Graham") or p_.startswith("Bazin"):
+                    out += f'<span style="background:rgba(124,58,237,.1);color:#7c3aed">📚 {esc(p_)}</span>'
+                else:
+                    out += f'<span>{esc(p_)}</span>'
+            return out
+        st.markdown('<div class="hjp"><div class="hd"><span class="ic" style="background:rgba(31,138,76,.14)">💡</span>'
+                    '<div><b>Se for aportar hoje</b><small>Uma que você já tem e está barata, outra nova para '
+                    'diversificar: partes iguais em várias boas empresas, como Bazin sugere.</small></div></div>'
+                    + "".join(f'<div class="r"><span class="n">{i_ + 1}</span>'
+                              f'<a class="hjtk" href="{link_acao(x["t"])}" target="_self" style="color:#1f8a4c;'
+                              f'border-color:rgba(31,138,76,.35);background:rgba(31,138,76,.07)">{esc(x["t"])} ›</a>'
+                              f'<div class="hjtg">{_tags_ap(x)}</div></div>'
                               for i_, x in enumerate(ap_)) + '</div>', unsafe_allow_html=True)
 
     def _licao_dia():
@@ -5143,24 +5221,35 @@ def o_que_fazer_hoje():
                     'do Sr. Mercado, não sua.</i></div>', unsafe_allow_html=True)
         _licao_dia()
         return
+    def _texto_linha(txt):
+        partes = [p_.strip() for p_ in txt.split(" · ")]
+        if len(partes) >= 2 and all(len(p_) <= 26 for p_ in partes):
+            return '<div class="hjtg">' + "".join(f'<span>{esc(p_)}</span>' for p_ in partes) + '</div>'
+        return f'<div class="tx">{esc(txt)}</div>'
     h = ""
     for g_, nome in hj.GRUPOS.items():
         do_grupo = [i for i in itens if i["grupo"] == g_]
         if not do_grupo:
             continue
-        h += f'<div class="hjg" id="hj-{g_}">{nome}</div>'
+        cg_ = COR_G[g_]
+        h += (f'<div class="hjg" id="hj-{g_}">{nome}<i style="background:{cg_}">{n_g[g_]}</i></div>')
         for it in do_grupo:
-            h += f'<div class="hjc {g_}"><div class="t">{it["icone"]} {esc(it["titulo"])}</div>'
+            h += (f'<div class="hjc2" style="background:linear-gradient(170deg,{_rgba_hex(cg_, .08)} 0%,'
+                  f'{_rgba_hex(cg_, 0)} 45%)"><div class="hd"><span class="ic" style="background:{_rgba_hex(cg_, .13)}">'
+                  f'{it["icone"]}</span><b>{esc(it["titulo"])}</b>'
+                  f'<em style="background:{_rgba_hex(cg_, .12)};color:{cg_}">{len(it["linhas"])}</em></div>')
             for tk_, txt in it["linhas"][:6]:
-                h += ('<div class="l">' + (f'<a class="tk" href="{link_acao(tk_)}" target="_self">{esc(tk_)} ›</a>'
-                                            if tk_ else "") + f'<span>{esc(txt)}</span></div>')
+                h += ('<div class="r">' + (f'<a class="hjtk" href="{link_acao(tk_)}" target="_self" style="color:{cg_};'
+                                           f'border-color:{_rgba_hex(cg_, .35)};background:{_rgba_hex(cg_, .06)}">'
+                                           f'{esc(tk_)} ›</a>' if tk_ else "<span></span>")
+                      + _texto_linha(txt) + '</div>')
             if len(it["linhas"]) > 6:
                 h += f'<div class="d">e mais {len(it["linhas"]) - 6}.</div>'
             if it.get("dica"):
-                h += f'<div class="d">{esc(it["dica"])}</div>'
+                h += f'<div class="d">💡 {esc(it["dica"])}</div>'
             if it.get("aba") and it["aba"] in ABAS:
                 h += (f'<div class="mais"><a href="?aba={quote(it["aba"])}{"" if so_besst else "&todos=1"}" '
-                      f'target="_self">Ver em {esc(it["aba"])} ›</a></div>')
+                      f'target="_self" style="color:{cg_};border-color:{_rgba_hex(cg_, .4)}">Ver em {esc(it["aba"])} ›</a></div>')
             h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
     _licao_dia()
