@@ -2151,6 +2151,170 @@ def meta_dividendos(tab, dy_ab):
                "considera impostos, custos nem cortes de dividendos. Simulação, não promessa.")
 
 
+CA_CSS = """<style>
+.cah{background:#13262b;color:#fff;border-radius:16px 16px 0 0;padding:16px 16px 30px;margin-top:8px;text-align:left}
+.cah small{opacity:.85;font-size:.86rem}.cah b{display:block;font-size:1.5rem;margin-top:4px}
+.cab{background:var(--background-color,#fff);border:1px solid rgba(128,128,128,.22);border-top:none;
+border-radius:0 0 16px 16px;margin-top:-16px;padding:16px 14px 10px;position:relative;text-align:left}
+.cab .tg{display:flex;align-items:center;gap:10px;background:rgba(128,128,128,.09);border-radius:12px;padding:11px 13px;
+font-weight:700;font-size:.92rem}
+.cab .rt{display:flex;justify-content:space-between;margin:16px 0 4px}
+.cab .rt div{line-height:1.3}.cab .rt div:last-child{text-align:right}
+.cab .rt b{font-size:.92rem;display:block}.cab .rt span{font-size:1.15rem;font-weight:600}
+.cab .pe{font-size:.82rem;margin:4px 0 8px}
+.cab .av{font-size:.78rem;opacity:.75;line-height:1.45}
+.cab h5{font-size:1.08rem;font-weight:800;margin:16px 0 8px;padding:0}
+.cab .ch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.cab .ch span{background:#1f4a50;color:#fff;border-radius:6px;padding:2px 9px;font-size:.8rem}
+.cab .ds{font-size:.88rem;line-height:1.55}
+.cab .it{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(128,128,128,.18)}
+.cab .it:last-child{border-bottom:none}
+.cab .lg{flex:none;width:38px;height:38px;border-radius:9px;color:#fff;font-weight:800;font-size:.78rem;
+display:flex;align-items:center;justify-content:center}
+.cab .it .nm{flex:1;line-height:1.3}.cab .it .nm b{font-size:.9rem;text-transform:uppercase}
+.cab .it .nm a{text-decoration:none}
+.cab .it .nm small{display:block;font-size:.74rem;opacity:.7}
+.cab .it .pc{text-align:right;line-height:1.2}.cab .it .pc b{font-size:1.05rem;display:block}.cab .it .pc small{font-size:.74rem}
+</style>"""
+_CA_CORES = ["#e8590c", "#1c4f9c", "#2b8a3e", "#c2255c", "#5f3dc4", "#0b7285", "#495057"]
+
+
+def _ca_escolher(tab, info, tipo, n=5, max_setor=2):
+    """Escolhe as ações de cada carteira automatizada, no máximo `max_setor` por setor."""
+    t_ = tab.assign(_nb=tab["Ticker"].map(lambda x: info[x]["nota"]), _ng=tab["Ticker"].map(NOTAS["Nota"]))
+    if tipo == "div":
+        c = t_[t_["Bazin aprovada"]].sort_values(["_nb", "DY médio 3a %"], ascending=False)
+    elif tipo == "valor":
+        c = t_[t_["Bazin aprovada"] & t_["Aprovada Graham"]].sort_values("_ng", ascending=False)
+    else:
+        c = t_[t_["Bazin aprovada"] & (t_["Da máx. 52s %"] <= -15)].sort_values("Margem Bazin %", ascending=False)
+    c = c.assign(_ql=False)
+    if tipo == "div":
+        # completa até 5 com as "quase lá": yield de 3 anos de pelo menos 5% e a melhor nota Bazin
+        q_ = t_[~t_["Bazin aprovada"] & (t_["DY médio 3a %"] >= 5)].sort_values("_nb", ascending=False)
+        c = pd.concat([c, q_.assign(_ql=True)])
+    out, por_setor = [], {}
+    for _, r in c.iterrows():
+        if por_setor.get(r["Setor"], 0) >= max_setor:
+            continue
+        out.append(r)
+        por_setor[r["Setor"]] = por_setor.get(r["Setor"], 0) + 1
+        if len(out) == n:
+            break
+    return pd.DataFrame(out)
+
+
+def _ca_rentab(tks, ano):
+    """Rentabilidade no ano, pesos iguais: preço do 1º pregão do ano até hoje mais os dividendos com data ex no ano."""
+    rs = []
+    for tk in tks:
+        c = dados.get(tk, {}).get("Close") if tk in dados else None
+        if c is None or c.dropna().empty:
+            continue
+        c = c.dropna()
+        ant = c[c.index < pd.Timestamp(f"{ano}-01-01")]
+        if ant.empty:
+            continue
+        p0 = float(ant.iloc[-1])
+        dv_ = sum(v for d, v in (fund.get(tk, {}).get("div_datas") or []) if str(d)[:4] == str(ano))
+        rs.append((float(c.iloc[-1]) + dv_) / p0 - 1)
+    ib = ibov_hist()
+    ib = ib.dropna() if ib is not None else None
+    ri = np.nan
+    if ib is not None and len(ib):
+        ia = ib[ib.index < pd.Timestamp(f"{ano}-01-01")]
+        if len(ia):
+            ri = (float(ib.iloc[-1]) / float(ia.iloc[-1]) - 1) * 100
+    return (np.mean(rs) * 100 if rs else np.nan), ri, len(rs)
+
+
+def carteiras_automatizadas(tab, info):
+    """Indicações: carteiras automatizadas de 5 ações com pesos iguais, montadas pelos critérios de Bazin."""
+    from html import escape as esc
+    st.subheader("⭐ Indicações: carteiras automatizadas")
+    st.caption("Três carteiras de 5 ações com pesos iguais, montadas sozinhas pelos critérios do app e refeitas todo "
+               "dia. Escolha uma para ver a estratégia e a composição.")
+    tipos = {"Dividendos": ("div", "Boas pagadoras de dividendos", "💲",
+                            ["Risco alto", "Ações", "Longo prazo", "Renda"],
+                            "Carteira com as cinco ações de maior nota Bazin entre as aprovadas pelo livro: pagaram pelo "
+                            f"menos {dy_min:g}% ao ano em dividendos nos três últimos anos, com regularidade, lucro e "
+                            "dívida sob controle, e estão abaixo do preço teto. Os papéis têm pesos iguais, como Bazin "
+                            "recomenda, e no máximo duas ações por setor."),
+             "Valor e renda": ("valor", "Aprovadas pelos dois livros", "📚",
+                               ["Risco moderado", "Ações", "Longo prazo", "Valor"],
+                               "Carteira com as ações que passam ao mesmo tempo nos critérios de Graham (investidor "
+                               "defensivo, com margem de segurança) e de Bazin (dividendos), ordenadas pela nota geral "
+                               "do app. Pesos iguais e no máximo duas ações por setor."),
+             "Renda em promoção": ("promo", "Pagadoras com o Sr. Mercado deprimido", "🏷️",
+                                   ["Risco alto", "Ações", "Longo prazo", "Oportunidade"],
+                                   "Carteira com as pagadoras aprovadas por Bazin que caíram 15% ou mais desde a máxima "
+                                   "de 52 semanas, ordenadas pelo maior desconto até o preço teto. É a ideia de Graham "
+                                   "de comprar quando o Sr. Mercado está pessimista. Pesos iguais e no máximo duas por "
+                                   "setor.")}
+    esc_ = st.segmented_control("Carteira", list(tipos), default="Dividendos", key="ca_tipo",
+                                label_visibility="collapsed") or "Dividendos"
+    tipo, sub, ic, tags, desc = tipos[esc_]
+    comp = _ca_escolher(tab, info, tipo)
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo")
+    ano = hoje_.year if hoje_.dayofyear > 15 else hoje_.year - 1
+    h = CA_CSS + f'<div class="cah"><small>Carteira automatizada</small><b>{esc(esc_)}</b></div><div class="cab">'
+    h += f'<div class="tg"><span style="font-size:1.2rem">{ic}</span>{esc(sub)}</div>'
+    if comp.empty:
+        st.markdown(h + '<div class="ds" style="margin-top:12px">Nenhuma ação passa nos critérios desta carteira hoje. '
+                    'Quando nada passa, Bazin deixa o dinheiro na renda fixa e espera.</div></div>',
+                    unsafe_allow_html=True)
+        return
+    rc, ri, n_r = _ca_rentab(list(comp["Ticker"]), ano)
+    seta = lambda v: (f'<span style="color:{"#1f8a4c" if v >= 0 else "#c23b3b"}">{"↑" if v >= 0 else "↓"}'
+                      f'{_br(abs(v), 1)}%</span>') if pd.notna(v) else '<span>—</span>'
+    mes_ = hoje_.month if ano == hoje_.year else 12
+    h += (f'<div class="rt"><div><b>Rentabilidade {ano}</b>{seta(rc)}</div><div><b>Ibovespa {ano}</b>{seta(ri)}</div></div>'
+          f'<div class="pe">Período: 01/{ano} a {mes_:02d}/{ano}</div>'
+          '<div class="av">Simulação com a composição de hoje desde o 1º pregão do ano, incluindo os dividendos. A '
+          'carteira é refeita todo dia, então não é o resultado de uma carteira real. Desempenho passado não garante '
+          'resultado futuro.</div>')
+    h += (f'<h5>Estratégia</h5><div class="ch">' + "".join(f'<span>{esc(t)}</span>' for t in tags) + '</div>'
+          f'<div class="ds">{esc(desc)}</div>')
+    n = len(comp)
+    h += f'<h5>Composição atual da carteira</h5><div style="font-size:.88rem;margin:-4px 0 2px">{n} ativos</div>'
+    for i, (_, r) in enumerate(comp.iterrows()):
+        tk = r["Ticker"]
+        nm = nome_empresa(tk) or tk
+        h += (f'<div class="it"><span class="lg" style="background:{_CA_CORES[i % 7]}">{esc(tk[:4])}</span>'
+              f'<span class="nm"><a href="{link_acao(tk)}" target="_self"><b>{esc(nm)}</b></a><small>{esc(tk)} · '
+              f'{esc(r["Setor"])}</small><small>yield 3 anos {_br(r["DY médio 3a %"], 1)}% · nota Bazin {r["_nb"]} · '
+              f'teto R$ {_br(r["Preço teto Bazin (R$)"])}</small>'
+              + (f'<small style="color:#b7791f;opacity:1">quase lá: {esc(_bz_falha(tk) or "não passa em todos os critérios")}'
+                 '</small>' if r.get("_ql") else "") + '</span>'
+              f'<span class="pc"><b>{_br(100 / n, 0)}%</b><small>da carteira</small></span></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    if comp["_ql"].any():
+        st.caption(f"Só {int((~comp['_ql']).sum())} ações passam em todos os critérios de Bazin hoje; a carteira foi "
+                   "completada com as de melhor nota que rendem pelo menos 5% (marcadas como “quase lá”).")
+    if n < 5:
+        st.caption(f"Só {n} ações passam nos critérios desta carteira hoje; o peso é dividido entre elas.")
+    with st.expander("➜ Simular investimento nesta carteira"):
+        v_ = st.number_input("Quanto investir (R$)", 0.0, 1e9, 5000.0, 500.0, key=f"ca_val_{tipo}")
+        cota = v_ / n
+        lin, tot_i, tot_d = [], 0.0, 0.0
+        for _, r in comp.iterrows():
+            q_ = int(cota // r["Preço (R$)"])
+            dm_ = r["Dividendo médio 3a (R$)"] if pd.notna(r["Dividendo médio 3a (R$)"]) else 0
+            lin.append((r["Ticker"], q_, q_ * r["Preço (R$)"], q_ * dm_))
+            tot_i += q_ * r["Preço (R$)"]
+            tot_d += q_ * dm_
+        st.markdown(CA_CSS + '<div class="cab" style="border-radius:12px;border-top:1px solid rgba(128,128,128,.22);'
+                    'margin:0;padding:6px 12px">' + "".join(
+                        f'<div class="it"><span class="nm"><b>{esc(t_)}</b><small>{q_} ações</small></span>'
+                        f'<span class="pc"><b>R$ {_br(i_)}</b><small>R$ {_br(d_)}/ano em dividendos</small></span></div>'
+                        for t_, q_, i_, d_ in lin) + '</div>', unsafe_allow_html=True)
+        st.caption(f"Total R$ {_br(tot_i)} (sobra R$ {_br(v_ - tot_i)}) · dividendos estimados R$ {_br(tot_d)} por ano, "
+                   f"cerca de R$ {_br(tot_d / 12)} por mês, pela média de 3 anos. Compre pelo app da sua corretora; "
+                   "abaixo de 100 ações, use o código com F (fracionário).")
+    st.caption("Indicação automática pelos critérios dos livros de Graham e Bazin, com os dados da CVM, da B3 e do "
+               "Yahoo. Não é recomendação de investimento: confira cada empresa na análise individual.")
+
+
 def simulador_bola_de_neve(dy_padrao):
     st.subheader("❄️ Bola de neve: reinvestir os dividendos")
     st.caption("Bazin: o investidor que reinveste os dividendos compra mais ações, que pagam mais dividendos, "
@@ -6718,6 +6882,8 @@ if aba_bazin.open:
                              "Margem Bazin %": st.column_config.NumberColumn("Margem", format="%+.0f%%"),
                              "Da máx. 52s %": st.column_config.NumberColumn("Da máx. 52s", format="%.0f%%"),
                          })
+        st.divider()
+        carteiras_automatizadas(tab, info_bz)
 
 if aba_rank.open:
     with aba_rank:
