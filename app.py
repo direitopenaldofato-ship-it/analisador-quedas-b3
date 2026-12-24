@@ -1696,6 +1696,16 @@ def termometro_sr_mercado(dados, tab):
                   f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda fixa '
                   f'({_br(taxa_rf, 1)}%)', "#1f8a4c" if hm["premio_rf"] >= 0 else "#b7791f", list(pl_["Ticker"]),
                   {"vals": {r["Ticker"]: f'rende {_br(r["EY"], 1)}%' for _, r in pl_.iterrows()}}))
+    # perto da mínima de 52 semanas: o pessimismo no auge costuma deixar muitas ações no fundo do ano
+    mn_ = tab.dropna(subset=["Mín. 52s (R$)", "Preço (R$)"])
+    mn_ = mn_[mn_["Mín. 52s (R$)"] > 0].assign(DM=lambda d: (d["Preço (R$)"] / d["Mín. 52s (R$)"] - 1) * 100)
+    if len(mn_):
+        perto_ = mn_[mn_["DM"] <= 5].sort_values("DM")
+        k.append(("🧊", "Perto da mínima", f"{len(perto_)} de {len(mn_)}", "a até 5% da mínima do ano", "#0e7c86",
+                  list(perto_["Ticker"]),
+                  {"vals": {r["Ticker"]: ("na mínima" if r["DM"] < 0.5 else f'+{_br(r["DM"], 1)}% da mínima')
+                            for _, r in perto_.iterrows()},
+                   "vazio": "nenhuma no fundo do ano: o pessimismo ainda não virou pânico"}))
     dmx, vmx = hm["maximo"]
     k.append(("🎭", "Mais deprimido que", f'{hm["percentil"]:.0f}%', f'dos dias desde {hm["desde"]:%m/%Y}', "#7c3aed", [],
               {"vazio": f"recorde: {vmx:.0f} de 100 em {dmx:%m/%Y}"}))
