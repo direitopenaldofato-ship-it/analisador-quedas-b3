@@ -5835,28 +5835,66 @@ def _of_cfg():
 
 
 def _of_autorizado(cfg) -> bool:
-    """Este aparelho já digitou o PIN (cookie com um resumo do PIN, válido por 400 dias)."""
-    if not cfg or st.session_state.get("of_desligado"):
+    """Este aparelho já digitou o PIN: ele guarda um resumo do PIN (cookie e localStorage) e o devolve ao abrir."""
+    if not cfg or not cfg["pin"] or st.session_state.get("of_desligado"):
         return False
     if st.session_state.get("of_ok"):
         return True
-    if not cfg["pin"]:
-        return False
+    import hmac
+    certo = ofn.token_aparelho(cfg["pin"], cfg["client_id"])
     try:
         tok = st.context.cookies.get(OF_COOKIE)
     except Exception:
         tok = None
-    ok = bool(tok) and tok == ofn.token_aparelho(cfg["pin"], cfg["client_id"])
-    if ok:
+    if any(hmac.compare_digest(str(t or "").encode(), certo.encode())
+           for t in (tok, st.session_state.get("of_sync"))):
         st.session_state["of_ok"] = True
-    return ok
+        return True
+    return False
 
 
-def _of_cookie(valor):
-    """Grava (ou apaga) o cookie do aparelho autorizado."""
-    idade = 34560000 if valor else 0
-    components.html(f"""<script>(function(){{let D=document;try{{D=window.parent.document}}catch(e){{}}
-D.cookie="{OF_COOKIE}={valor or ''}; path=/; SameSite=Lax; Secure; max-age={idade}";}})();</script>""", height=0)
+def _of_lembrar(cfg):
+    """Guarda a autorização no aparelho e, numa sessão nova, a devolve ao Python pelo campo escondido "of_sync".
+
+    Chamada no fim de toda execução (como a carteira), e não só logo depois do PIN: um script que aparece numa
+    única execução pode sumir da página antes de rodar, e aí o PIN era pedido de novo.
+    """
+    if not cfg or not cfg["pin"]:
+        return
+    st.markdown("<style>.st-key-ofsync{display:none!important}</style>", unsafe_allow_html=True)
+    with st.container(key="ofsync"):
+        st.text_input("autorização", key="of_sync", label_visibility="collapsed")
+    if not st.session_state.get("of_ok") and _of_autorizado(cfg):
+        st.rerun()                                       # a autorização guardada chegou agora
+    modo = ("apagar" if st.session_state.get("of_desligado") else
+            "gravar" if st.session_state.get("of_ok") else "ler")
+    tok = ofn.token_aparelho(cfg["pin"], cfg["client_id"]) if modo == "gravar" else ""
+    components.html(f"""<script>
+(function () {{
+  const K = "{OF_COOKIE}", modo = "{modo}", tok = "{tok}";
+  let W = window, D = document;
+  try {{ W = window.parent; D = W.document; }} catch (e) {{}}
+  let LS = null; try {{ LS = W.localStorage; }} catch (e) {{}}
+  const ck = (x) => {{ try {{
+    D.cookie = K + "=" + x + "; path=/; SameSite=Lax; Secure; max-age=" + (x ? 34560000 : 0); }} catch (e) {{}} }};
+  if (modo === "gravar") {{ try {{ LS.setItem(K, tok); }} catch (e) {{}} ck(tok); return; }}
+  if (modo === "apagar") {{ try {{ LS.removeItem(K); }} catch (e) {{}} ck(""); return; }}
+  let s = ""; try {{ s = LS.getItem(K) || ""; }} catch (e) {{}}
+  if (!s) try {{ s = (D.cookie.match(new RegExp("(?:^|; )" + K + "=([^;]*)")) || [])[1] || ""; }} catch (e) {{}}
+  if (!s) return;
+  let n = 0;
+  const entregar = () => {{
+    const el = D.querySelector('.st-key-ofsync input');
+    if (!el) {{ if (n++ < 240) setTimeout(entregar, 250); return; }}
+    if (el.value === s) return;
+    Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set.call(el, s);
+    el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+    el.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }}));
+    el.dispatchEvent(new FocusEvent('focusout', {{ bubbles: true }}));
+  }};
+  entregar();
+}})();
+</script>""", height=0)
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
@@ -5940,22 +5978,20 @@ def _of_painel():
                            "endereço do app veria a sua carteira, então a conexão fica desligada.")
                 return
             st.markdown("O Open Finance está configurado. Digite o **PIN** que você colocou nos Secrets para "
-                        "autorizar **este aparelho** (o app lembra por 400 dias).")
+                        "autorizar **este aparelho**. É só uma vez: o app lembra nas próximas visitas. Se o celular "
+                        "oferecer para salvar a senha, aceite: ele preenche o PIN se um dia for pedido de novo.")
             with st.form("of_pin_f", clear_on_submit=True, border=False):
-                pin_ = st.text_input("PIN", type="password", key="of_pin")
+                pin_ = st.text_input("PIN", type="password", key="of_pin", autocomplete="current-password")
                 if st.form_submit_button("Autorizar este aparelho", type="primary"):
                     import hmac
-                    if hmac.compare_digest(str(pin_), cfg["pin"]):
+                    if hmac.compare_digest(str(pin_).strip().encode(), cfg["pin"].strip().encode()):
                         st.session_state["of_ok"] = True
                         st.session_state.pop("of_desligado", None)
-                        st.session_state["of_set_cookie"] = True
                         st.session_state.pop("of_feito", None)
                         st.rerun()
                     else:
                         st.error("PIN errado.")
             return
-        if st.session_state.pop("of_set_cookie", False):
-            _of_cookie(ofn.token_aparelho(cfg["pin"], cfg["client_id"]))
         if info.get("erro"):
             st.error(f"Não deu para atualizar: {info['erro']}.")
         elif info:
@@ -6002,9 +6038,8 @@ def _of_painel():
             st.rerun()
         if c2.button("Desconectar este aparelho", key="of_sair", width="stretch"):
             st.session_state["of_ok"] = False
-            st.session_state["of_desligado"] = True          # o cookie antigo ainda vem nesta sessão
+            st.session_state["of_desligado"] = True          # _of_lembrar apaga o que o aparelho guardou
             st.session_state.pop("of_info", None)
-            _of_cookie(None)
             st.toast("Este aparelho não atualiza mais pelo Open Finance (a carteira continua aqui).")
         st.caption("As posições vêm da sua corretora pela Pluggy, que sincroniza uma vez por dia. Ações novas "
                    "entram com o preço das compras; quando a corretora não manda o histórico, o preço médio é "
@@ -6329,3 +6364,4 @@ st.caption("Como ler: **Pontuação de queda** (0–100) combina variação do d
            "verifique fundamentos e notícias antes de qualquer decisão.")
 
 sincronizar_carteira()
+_of_lembrar(_OF_CFG)
