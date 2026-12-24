@@ -6547,6 +6547,98 @@ def simular_compra(tk, k=""):
                f"fracionário, com o código {tk}F.")
 
 
+PV_CSS = """<style>
+.pvx{border-radius:20px;padding:14px 15px 13px;margin:6px 0 14px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.pvx .hd{display:flex;align-items:center;gap:12px}
+.pvx .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.pvx .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.pvx .hd b{display:block;font-size:1.16rem;line-height:1.25;margin-top:1px}
+.pvx .tx{font-size:.9rem;line-height:1.55;margin:11px 0 0;opacity:.88;text-align:left}
+.pvx .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.pvx .k3>div{border-radius:13px;background:rgba(255,255,255,.72);padding:8px 10px;min-width:0;
+border:1px solid rgba(128,128,128,.12)}
+.pvx .k3 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvx .k3 b{display:block;font-size:1.02rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.pvx .k3 span{display:block;font-size:.64rem;opacity:.6;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvx .br{position:relative;height:10px;border-radius:99px;background:rgba(128,128,128,.16);margin:16px 2px 4px}
+.pvx .br .fl{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.pvx .br .lm{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#374151}
+.pvx .br .pt{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);
+border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pvx .bl{position:relative;height:16px;font-size:.66rem;font-weight:700;opacity:.7;margin:0 2px}
+.pvx .bl span{position:absolute;top:0;white-space:nowrap}
+.pvx .sr{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:11px;font-size:.84rem;
+line-height:1.45}
+.pvx .sr .i{font-size:1.25rem;line-height:1.1}
+.pvx .sr b{display:block;font-size:.88rem}
+.pvx .lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.pvx .lk a{display:inline-block;border-radius:999px;padding:4px 12px;font-size:.76rem;font-weight:800;
+text-decoration:none!important;border:1px solid;background:rgba(255,255,255,.6)}
+</style>"""
+
+
+def quadro_parecer(tk, pr, k=""):
+    """Veredito dos livros no topo da análise: título, resumo, preço contra o limite de compra e o Sr. Mercado."""
+    import re
+    from html import escape as esc
+    l = tab.set_index("Ticker").loc[tk]
+    cor = {"otimo": "#1f8a4c", "bom": "#1f8a4c", "atencao": "#b7791f", "ruim": "#c23b3b", "neutro": "#6b7280"}[pr["tom"]]
+    ico = {"otimo": "🏆", "bom": "✅", "atencao": "⏳", "ruim": "⛔", "neutro": "⚖️"}[pr["tom"]]
+    md = lambda t: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(t))
+    rs = lambda v: "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    preco = float(l["Preço (R$)"])
+    h = (f'<div class="pvx" style="background:linear-gradient(165deg,{_rgba_hex(cor, .13)} 0%,{_rgba_hex(cor, .03)} 62%);'
+         f'border:1px solid {_rgba_hex(cor, .3)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .16)}">'
+         f'{ico}</span><div><small>Parecer dos livros</small><b style="color:{cor}">{esc(pr["titulo"])}</b></div></div>'
+         f'<div class="tx">{md(pr.get("base") or pr["resumo"])}</div>')
+    ca = pr.get("comprar_ate")
+    if ca:
+        lim = float(ca[1])
+        folga = (lim / preco - 1) * 100
+        dentro = preco <= lim
+        c3 = "#1f8a4c" if dentro else "#b7791f"
+        h += ('<div class="k3">'
+              f'<div><small>Preço hoje</small><b>{rs(preco)}</b><span>{_pct(l["Dia %"], 2)} hoje</span></div>'
+              f'<div><small>Comprar até</small><b>{rs(lim)}</b><span>{esc(ca[0])}</span></div>'
+              + (f'<div><small>Folga</small><b style="color:{c3}">+{_br(folga, 1)}%</b><span>até o limite</span></div>'
+                 if dentro else
+                 f'<div><small>Precisa cair</small><b style="color:{c3}">{_br((1 - lim / preco) * 100, 1)}%</b>'
+                 '<span>para ter margem</span></div>') + '</div>')
+        esc_ = max(preco, lim) * 1.12
+        xp, xl = preco / esc_ * 100, lim / esc_ * 100
+        h += (f'<div class="br"><div class="fl" style="width:{xp:.1f}%;background:linear-gradient(90deg,'
+              f'{_rgba_hex(c3, .35)} 0%,{c3} 100%)"></div><i class="lm" style="left:calc({xl:.1f}% - 1.5px)"></i>'
+              f'<i class="pt" style="left:{xp:.1f}%;background:{c3}"></i></div>'
+              f'<div class="bl"><span style="left:{min(xp, 70):.0f}%;transform:translateX(-50%)">hoje</span>'
+              f'<span style="left:{xl:.1f}%;transform:translateX(-{"0" if xl > 80 and not dentro else "50"}%)">limite</span></div>')
+    else:
+        ng, teto = l["Nº de Graham (R$)"], l["Preço teto Bazin (R$)"]
+        k3 = [("Preço hoje", rs(preco), f'{_pct(l["Dia %"], 2)} hoje', "")]
+        for nm_, v_ in (("Nº de Graham", ng), ("Teto de Bazin", teto)):
+            if pd.notna(v_) and v_ > 0:
+                d_ = (preco / v_ - 1) * 100
+                k3.append((nm_, rs(v_), f"{_br(abs(d_), 0)}% {'abaixo' if d_ < 0 else 'acima'} dele",
+                           "#1f8a4c" if d_ < 0 else "#c23b3b"))
+        if len(k3) > 1:
+            h += '<div class="k3">' + "".join(f'<div><small>{a_}</small><b>{b_}</b><span style="color:{c_ or "inherit"};'
+                                              f'opacity:{1 if c_ else .6}">{d_}</span></div>' for a_, b_, d_, c_ in k3) + '</div>'
+    ex = pr.get("extra")
+    if ex:
+        ce = "#7c3aed" if ex[0] == "bom" else "#b7791f"
+        h += (f'<div class="sr" style="background:{_rgba_hex(ce, .1)}"><span class="i">{"🎭" if ex[0] == "bom" else "📉"}</span>'
+              f'<div><b style="color:{ce}">{esc(ex[1])}</b>{esc(ex[2])}</div></div>')
+    lk = []
+    if pr.get("ap_g") is False and pr["tom"] in ("otimo", "bom", "atencao"):
+        lk.append(("graham", "📘 O que falta para Graham"))
+    if pr.get("ap_b") is False and pr["tom"] in ("otimo", "bom", "atencao"):
+        lk.append(("bazin", "📗 O que falta para Bazin"))
+    lk.append(("livros", "📚 O que cada livro diria"))
+    h += ('<div class="lk">' + "".join(f'<a href="#ai-{n_}{k}" target="_self" style="color:{cor};'
+                                       f'border-color:{_rgba_hex(cor, .4)}">{t_} ›</a>' for n_, t_ in lk) + '</div></div>')
+    st.markdown(PV_CSS + h, unsafe_allow_html=True)
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -6559,9 +6651,7 @@ def analise_individual(tk: str, k: str = ""):
 
     # ---- Parecer escrito: Graham + Bazin ----
     pr = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
-    caixa = {"otimo": st.success, "bom": st.success, "atencao": st.warning, "ruim": st.error, "neutro": st.info}
-    icone = {"otimo": "🟢", "bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
-    caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
+    quadro_parecer(tk, pr, k)
     quadro_recomendacao(tk, pr, aval[tk], avb[tk])
     _ancora("queda", k)
     por_que_caiu(tk)

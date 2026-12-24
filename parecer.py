@@ -97,10 +97,14 @@ def parecer(l: pd.Series, av: dict, bv: dict, taxa_rf: float, dy_min: float) -> 
     else:
         tom, titulo = "neutro", "Fora dos critérios dos dois livros"
         resumo = "Nem Graham nem Bazin comprariam a este preço. Pode ser boa empresa, mas não oferece margem de segurança."
+    base, extra = resumo, None          # extra: o Sr. Mercado, mostrado à parte no quadro do parecer
     if caiu and tom in ("otimo", "bom"):
+        extra = ("bom", "Sr. Mercado deprimido", f"a ação está {_p(abs(da_max), 0)} abaixo da máxima de 52 semanas, "
+                 "o momento que Graham considera favorável para comprar.")
         resumo += (f" Além disso, o **Sr. Mercado está deprimido**: a ação está {_p(abs(da_max), 0)} abaixo da máxima de "
                    "52 semanas, o momento que Graham considera favorável para comprar.")
     elif caiu and tom == "atencao" and limites:
+        extra = ("atencao", "Já caiu bastante", "mas ainda não o suficiente para os critérios dos livros.")
         resumo += " A ação já caiu bastante, mas ainda não o suficiente para os critérios."
 
     # ---- O que Graham diria ----
@@ -168,7 +172,8 @@ def parecer(l: pd.Series, av: dict, bv: dict, taxa_rf: float, dy_min: float) -> 
             sim = (f"Com **R$ 1.000** hoje: {n_acoes} ações, cerca de **{_r(n_acoes * div)} por ano** em dividendos "
                    "se a média dos últimos 3 anos se repetir.")
 
-    return {"tom": tom, "titulo": titulo, "resumo": resumo, "comprar_ate": comprar_ate, "graham": g, "bazin": b,
+    return {"tom": tom, "titulo": titulo, "resumo": resumo, "base": base, "extra": extra, "ap_g": ap_g, "ap_b": ap_b,
+            "comprar_ate": comprar_ate, "graham": g, "bazin": b,
             "fortes": fortes[:6], "atencao": atencao[:6], "gatilhos": gatilhos, "simulacao": sim}
 
 
