@@ -2152,7 +2152,12 @@ def meta_dividendos(tab, dy_ab):
 
 
 CA_CSS = """<style>
-.cah{background:#13262b;color:#fff;border-radius:16px 16px 0 0;padding:16px 16px 30px;margin-top:8px;text-align:left}
+.cah{color:#fff;border-radius:16px 16px 0 0;padding:16px 16px 30px;margin-top:8px;text-align:left;position:relative;
+overflow:hidden}
+.cah:before,.cah:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}
+.cah:before{width:150px;height:150px;right:-40px;top:-60px}.cah:after{width:90px;height:90px;right:60px;bottom:-50px}
+.cah .ic{position:absolute;right:18px;top:20px;font-size:1.6rem;z-index:1;width:50px;height:50px;border-radius:50%;
+background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .cah small{opacity:.85;font-size:.86rem}.cah b{display:block;font-size:1.5rem;margin-top:4px}
 .cab{background:var(--background-color,#fff);border:1px solid rgba(128,128,128,.22);border-top:none;
 border-radius:0 0 16px 16px;margin-top:-16px;padding:16px 14px 10px;position:relative;text-align:left}
@@ -2309,7 +2314,11 @@ def carteiras_automatizadas(tab, info):
     comp = _ca_escolher(tab, info, tipo)
     hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo")
     ano = hoje_.year if hoje_.dayofyear > 15 else hoje_.year - 1
-    h = CA_CSS + f'<div class="cah"><small>Carteira automatizada</small><b>{esc(esc_)}</b></div><div class="cab">'
+    cor_ca, grad_ca = {"div": ("#1f8a4c", "linear-gradient(135deg,#167a41 0%,#2fae66 100%)"),
+                       "valor": ("#2f5fd0", "linear-gradient(135deg,#2a54bd 0%,#5a8cf0 100%)"),
+                       "promo": ("#7a4cc2", "linear-gradient(135deg,#6a3fb5 0%,#a77be0 100%)")}[tipo]
+    h = CA_CSS + (f'<div class="cah" style="background:{grad_ca}"><span class="ic">{ic}</span>'
+                  f'<small>Carteira automatizada</small><b>{esc(esc_)}</b></div><div class="cab">')
     h += f'<div class="tg"><span style="font-size:1.2rem">{ic}</span>{esc(sub)}</div>'
     if comp.empty:
         st.markdown(h + '<div class="ds" style="margin-top:12px">Nenhuma ação passa nos critérios desta carteira hoje. '
@@ -2334,7 +2343,7 @@ def carteiras_automatizadas(tab, info):
                          label_visibility="collapsed")
     if cart_s is not None:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(x=cart_s.index, y=cart_s - 100, name="Carteira", line=dict(color="#1f4a50", width=2.5),
+        fig.add_trace(go.Scatter(x=cart_s.index, y=cart_s - 100, name="Carteira", line=dict(color=cor_ca, width=2.5),
                                  hovertemplate="%{y:+.1f}%<extra>Carteira</extra>"))
         if ib_s is not None:
             fig.add_trace(go.Scatter(x=ib_s.index, y=ib_s - 100, name="Ibovespa", line=dict(color="#9aa4b2", width=1.6),
@@ -2351,7 +2360,7 @@ def carteiras_automatizadas(tab, info):
     n = len(comp)
     tem_ = {c["t"] for c in st.session_state.get("cart", [])}
     h = CA_CSS + '<div class="cab so">'
-    h += (f'<h5 style="margin-top:2px">Estratégia</h5><div class="ch">' + "".join(f'<span>{esc(t)}</span>' for t in tags)
+    h += (f'<h5 style="margin-top:2px">Estratégia</h5><div class="ch">' + "".join(f'<span style="background:{cor_ca}">{esc(t)}</span>' for t in tags)
           + f'</div><div class="ds">{esc(desc)}</div>')
     # indicadores
     dy_m = comp["DY médio 3a %"].mean()
@@ -2366,7 +2375,7 @@ def carteiras_automatizadas(tab, info):
           '</div>')
     # setores
     st_ = comp["Setor"].value_counts()
-    pal_ = ["#1f4a50", "#3b8f8a", "#d08c3c", "#7a5ea8", "#c25b5b", "#8a8f98"]
+    pal_ = [cor_ca, "#3b8f8a", "#d08c3c", "#c25b5b", "#5b7fd6", "#8a8f98"]
     h += ('<div class="sb">' + "".join(f'<span style="width:{v / n * 100:.1f}%;background:{pal_[i % 6]}"></span>'
                                        for i, v in enumerate(st_.values)) + '</div><div class="cas">'
           + "".join(f'<span><i style="background:{pal_[i % 6]}"></i>{esc(k)} {_br(v / n * 100, 0)}%</span>'
