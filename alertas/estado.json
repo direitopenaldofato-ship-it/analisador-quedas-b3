@@ -1,5 +1,5 @@
 {
- "atualizado": "2026-12-23T22:30-03:00",
+ "atualizado": "2026-12-24T18:18-03:00",
  "universo": "BESST",
  "lista": {
   "ABCB4": {
@@ -37,7 +37,7 @@
    "selo": "Graham",
    "preco": 13.07,
    "da_max_52s": -34.6,
-   "margem_graham": 138.5,
+   "margem_graham": 139.5,
    "preco_teto_bazin": 21.42,
    "margem_bazin": 63.9,
    "dy_3a": 9.8
@@ -47,7 +47,7 @@
    "selo": "Graham",
    "preco": 14.22,
    "da_max_52s": -37.6,
-   "margem_graham": 119.2,
+   "margem_graham": 120.1,
    "preco_teto_bazin": 23.56,
    "margem_bazin": 65.7,
    "dy_3a": 9.9
@@ -77,7 +77,7 @@
    "selo": "Graham",
    "preco": 39.23,
    "da_max_52s": -22.3,
-   "margem_graham": 13.0,
+   "margem_graham": 13.4,
    "preco_teto_bazin": 42.81,
    "margem_bazin": 9.1,
    "dy_3a": 6.5
