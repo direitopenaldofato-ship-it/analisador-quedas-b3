@@ -3986,6 +3986,25 @@ font-size:.86rem;text-align:left}
 .hjc .mais{font-size:.8rem;margin-top:5px}.hjc .mais a{text-decoration:none}
 .hjz{border-radius:14px;padding:14px;background:rgba(31,138,76,.07);border:1px solid rgba(31,138,76,.3);
 font-size:.92rem;line-height:1.5;text-align:left}
+.hjc.novidade{border-left:4px solid #d07a00}
+.hjb{border-radius:16px;padding:12px 14px;margin:2px 0 10px;background:rgba(59,111,214,.06);
+border:1px solid rgba(59,111,214,.25);text-align:left}
+.hjb .f{font-size:.95rem;line-height:1.5}
+.hjb .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hjb .ch span{font-size:.76rem;font-weight:700;border-radius:999px;padding:2px 9px;background:rgba(128,128,128,.12)}
+.hjm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
+.hjm>div{border-radius:10px;padding:7px 9px;background:rgba(128,128,128,.07);font-size:.8rem;line-height:1.45}
+.hjm>div>div{padding:2px 0}
+.hjm div b.h{display:block;font-size:.78rem;opacity:.75;margin-bottom:2px}
+.hjm a{text-decoration:none;font-weight:700}
+.hja{border:1px solid rgba(31,138,76,.35);border-radius:14px;padding:10px 13px;margin:8px 0;background:rgba(31,138,76,.05)}
+.hja .t{font-weight:800;font-size:.98rem}
+.hja .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#1f8a4c;color:#fff;font-size:.72rem;
+font-weight:800;align-items:center;justify-content:center;margin-right:8px;flex:none}
+.hja .l{display:flex;align-items:baseline;padding:5px 0;font-size:.86rem;border-bottom:1px solid rgba(128,128,128,.12)}
+.hja .l:last-of-type{border-bottom:none}.hja .l a{font-weight:700;text-decoration:none;margin-right:8px;white-space:nowrap}
+.hjl{border-radius:14px;padding:11px 13px;margin:14px 0 6px;background:rgba(128,128,128,.07);text-align:left;
+font-size:.86rem;line-height:1.5}.hjl .q{font-style:italic;font-size:.92rem;margin:4px 0}
 </style>"""
 _DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -4023,7 +4042,58 @@ def o_que_fazer_hoje():
     if len(ag):
         pr_ = tab.set_index("Ticker")["Preço (R$)"]
         ag = ag.assign(**{"Yield %": ag["Valor (R$)"] / ag["Ticker"].map(pr_) * 100})
-    itens = hj.montar(pos, prov, ind, novas_, pm.na_mira(tab), sai, ag, hoje_)
+    # comunicados novos (5 dias) e balanços previstos (30 dias) das suas ações
+    docs_n, bals = [], []
+    if pos is not None and not pos.empty:
+        lim_doc = (pd.Timestamp(hoje_) - pd.Timedelta(days=5)).date().isoformat()
+        for t_ in pos["Ticker"]:
+            try:
+                for d_ in do.documentos(t_)[0]:
+                    if d_["data"][:10] < lim_doc:
+                        break
+                    if qd._rotina(d_):
+                        continue
+                    tm_, tom_ = qd.tema(d_)
+                    docs_n.append((t_, d_["data"][:10], tm_, tom_, d_["assunto"] or d_["tipo"]))
+            except Exception:
+                pass
+            try:
+                pb_ = hj.proximo_balanco(qd.lucro_recente(_f.get(t_, {})).get("fim"), hoje_)
+                if pb_ and 0 <= (pb_[1] - hoje_).days <= 30:
+                    bals.append((t_, pb_[0], pb_[1]))
+            except Exception:
+                pass
+        docs_n.sort(key=lambda x: x[1], reverse=True)
+    itens = hj.montar(pos, prov, ind, novas_, pm.na_mira(tab), sai, ag, hoje_, docs_novos=docs_n, balancos=bals)
+
+    # resumo do dia
+    try:
+        _ib, _hist, hm_ = _humor_dados()
+        ibs = _ib.dropna() if _ib is not None else None
+        ib_dia = float((ibs.iloc[-1] / ibs.iloc[-2] - 1) * 100) if ibs is not None and len(ibs) > 1 else np.nan
+    except Exception:
+        hm_, ib_dia = None, np.nan
+    n_g = {g_: sum(len(i["linhas"]) for i in itens if i["grupo"] == g_) for g_ in hj.GRUPOS}
+    partes_ = []
+    if n_g["atencao"]:
+        partes_.append(f"<b style='color:#c23b3b'>{n_g['atencao']} das suas ações pede{'m' if n_g['atencao'] > 1 else ''} atenção</b>")
+    if n_g["novidade"]:
+        partes_.append(f"{n_g['novidade']} comunicado{'s' if n_g['novidade'] > 1 else ''} novo{'s' if n_g['novidade'] > 1 else ''}")
+    if n_g["agenda"]:
+        partes_.append(f"{n_g['agenda']} data{'s' if n_g['agenda'] > 1 else ''} na agenda")
+    if n_g["oportunidade"]:
+        partes_.append(f"<b style='color:#1f8a4c'>{n_g['oportunidade']} oportunidade{'s' if n_g['oportunidade'] > 1 else ''}</b>")
+    frase_ = ("Hoje: " + ", ".join(partes_[:-1]) + (" e " if len(partes_) > 1 else "") + partes_[-1] + "."
+              if partes_ else "Hoje: nada pede ação. Dia de deixar o Sr. Mercado falando sozinho.")
+    chips_ = []
+    if pd.notna(ib_dia):
+        chips_.append(f'<span style="color:{"#1f8a4c" if ib_dia >= 0 else "#c23b3b"}">Ibovespa {_pct(ib_dia, 2)} no último pregão</span>')
+    if hm_:
+        chips_.append(f'<span style="color:{hm_["cor"]}">Sr. Mercado: {hm_["faixa"].lower()}</span>')
+    if hm_ and pd.notna(hm_.get("rend_lucros", np.nan)):
+        chips_.append(f'<span>Ações rendem {_br(hm_["rend_lucros"], 1)}% · renda fixa {_br(taxa_rf, 1)}%</span>')
+    st.markdown(f'<div class="hjb"><div class="f">{frase_}</div><div class="ch">{"".join(chips_)}</div></div>',
+                unsafe_allow_html=True)
 
     # resumo
     if pos is not None and not pos.empty:
@@ -4035,19 +4105,50 @@ def o_que_fazer_hoje():
         cartoes([("Sua carteira", f"R$ {_br(valor, 0)}",
                   f"{'+' if dia >= 0 else '−'}R$ {_br(abs(dia), 0)} hoje ({_pct(dia / (valor - dia) * 100 if valor - dia else 0, 2)})",
                   "verde" if dia >= 0 else "vermelho"),
-                 ("Cai na conta em 30 dias", f"R$ {_br(rec, 0)}", "proventos já anunciados",
+                 ("Cai na conta em 30 dias", f"R$ {_br(rec, 2 if rec < 100 else 0)}", "proventos já anunciados",
                   "verde" if rec else None),
                  ("Pedem atenção", f"{n_at}", "das suas ações" if n_at else "nenhuma das suas ações",
                   "vermelho" if n_at else "verde")])
+        # quem mexeu na carteira hoje
+        mv = pos.dropna(subset=["Dia %"]).assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
+        if len(mv) >= 2:
+            sob, desc = mv.nlargest(3, "Dia %"), mv.nsmallest(3, "Dia %")
+            col = lambda d, c: "".join(
+                f'<div><a href="{link_acao(r["Ticker"])}" target="_self">{esc(r["Ticker"])}</a> '
+                f'<span style="color:{c}">{_pct(r["Dia %"], 1)}</span> '
+                f'<span style="opacity:.65">({"+" if r["R$ dia"] >= 0 else "−"}R$ {_br(abs(r["R$ dia"]), 0)})</span></div>'
+                for _, r in d.iterrows())
+            st.markdown(f'<div class="hjm"><div><b class="h">⬆️ Mais subiram hoje</b>{col(sob[sob["Dia %"] > 0], "#1f8a4c") or "nenhuma"}</div>'
+                        f'<div><b class="h">⬇️ Mais caíram hoje</b>{col(desc[desc["Dia %"] < 0], "#c23b3b") or "nenhuma"}</div></div>',
+                        unsafe_allow_html=True)
     elif not cart:
         st.info("Cadastre suas ações em **Minha carteira** para ver aqui datas com, pagamentos e alertas das suas "
                 "ações. Enquanto isso, veja as oportunidades do dia.")
+
+    # se for aportar hoje
+    ap_ = hj.aporte(pos, ind)
+    if ap_:
+        st.markdown('<div class="hja"><div class="t">💡 Se for aportar hoje</div>'
+                    '<div class="d" style="font-size:.78rem;opacity:.7;margin:2px 0 4px">Uma que você já tem e está barata, '
+                    'outra nova para diversificar, como Bazin sugere: partes iguais em várias boas empresas.</div>'
+                    + "".join(f'<div class="l"><span class="n">{i_ + 1}</span><a href="{link_acao(x["t"])}" '
+                              f'target="_self">{esc(x["t"])} ›</a><span>{esc(x["txt"])}</span></div>'
+                              for i_, x in enumerate(ap_)) + '</div>', unsafe_allow_html=True)
+
+    def _licao_dia():
+        lc_ = lv.LICOES[hoje_.toordinal() % len(lv.LICOES)]
+        st.markdown(f'<div class="hjl"><b>{lc_[1]} Lição do dia · {esc(lc_[2])}</b> '
+                    f'<span style="opacity:.6">({lc_[0]}, {esc(lc_[3])})</span><div class="q">“{esc(lc_[4])}”</div>'
+                    f'<a href="?aba={quote("Lições")}{"" if so_besst else "&todos=1"}" target="_self" '
+                    'style="text-decoration:none;font-size:.82rem">Ler a lição completa ›</a></div>',
+                    unsafe_allow_html=True)
 
     if not itens:
         st.markdown('<div class="hjz">✅ <b>Nada pede ação hoje.</b> Nenhuma das suas ações acendeu sinal de venda, '
                     'não há data com nos próximos dias e nenhuma ação nova entrou na lista de promoções.<br>'
                     '<i>Graham: o investidor defensivo não precisa fazer nada na maior parte dos dias; a pressa é '
                     'do Sr. Mercado, não sua.</i></div>', unsafe_allow_html=True)
+        _licao_dia()
         return
     h = ""
     for g_, nome in hj.GRUPOS.items():
@@ -4069,8 +4170,9 @@ def o_que_fazer_hoje():
                       f'target="_self">Ver em {esc(it["aba"])} ›</a></div>')
             h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
-    st.caption("Toque num ticker para abrir a análise. A lista junta sinais mecânicos dos livros e anúncios da B3: "
-               "não é recomendação de investimento.")
+    _licao_dia()
+    st.caption("Toque num ticker para abrir a análise. A lista junta sinais mecânicos dos livros, anúncios da B3 e "
+               "documentos da CVM: não é recomendação de investimento.")
 
 
 
