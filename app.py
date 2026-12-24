@@ -1338,6 +1338,9 @@ border-bottom:1px solid rgba(128,128,128,.2)}
 .smf .bar{height:6px;border-radius:3px;background:rgba(128,128,128,.18);margin-top:4px;overflow:hidden}
 .smf .bar div{height:6px}
 .smsub{font-size:.8rem;opacity:.75}
+.smhd{display:flex;align-items:center;gap:12px;margin:2px 0 0}
+.smhd .fc{font-size:2.6rem;line-height:1}.smhd .fx{font-size:1.6rem;font-weight:800;line-height:1.1}
+.smhd .sb{font-size:.8rem;opacity:.7}
 </style>"""
 
 _ORIG_COR = {"mercado": "#8a8f98", "do_setor": "#3b6fd6", "empresa": "#c23b3b"}
@@ -1347,6 +1350,114 @@ _VAL_COR = {"Valor intacto": "#1f8a4c", "Valor caiu um pouco": "#b7791f", "Valor
 
 def _nota_cor(n):
     return "#1f8a4c" if n >= 65 else "#b7791f" if n >= 45 else "#8a8f98"
+
+
+SMX_CSS = """<style>
+.smx{border-radius:14px;padding:12px 14px;margin:8px 0 12px;border:1px solid rgba(128,128,128,.25);text-align:left}
+.smx .t{font-weight:800;font-size:1.02rem;margin-bottom:6px}
+.smx .a{display:grid;grid-template-columns:30px 1fr;gap:2px 8px;padding:8px 0;border-top:1px solid rgba(128,128,128,.15)}
+.smx .a:first-of-type{border-top:none}
+.smx .a .e{font-size:1.25rem;line-height:1.3;text-align:center}
+.smx .a b{font-size:.9rem}.smx .a .d{font-size:.84rem;line-height:1.45;opacity:.9}
+.smx .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.smx .ch a{display:inline-block;border:1px solid rgba(128,128,128,.4);border-radius:11px;padding:1px 9px;font-size:.8rem;
+font-weight:700;text-decoration:none!important}
+.smx .ch a small{font-weight:500;opacity:.7;margin-left:3px}
+.smdp{width:100%;border-collapse:collapse;font-size:.84rem;margin:4px 0}
+.smdp td,.smdp th{padding:7px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.smdp td:first-child,.smdp th:first-child{text-align:left}.smdp th{font-size:.68rem;opacity:.65;font-weight:600}
+.smdp tr.on td{background:rgba(59,111,214,.09);font-weight:700}
+.smdp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.smal{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.14);font-size:.86rem;text-align:left}
+.smal .w{flex:none;width:68px;font-size:.74rem;opacity:.65;padding-top:2px}
+.smal .ev{font-weight:800}
+</style>"""
+_ROSTO = {"Eufórico": "🤩", "Otimista": "🙂", "Indeciso": "😐", "Pessimista": "😟", "Deprimido": "😭"}
+
+
+def _sm_graham_hoje(tab, hm):
+    """O que Graham faria hoje: comprar, esperar, evitar e o que fazer com a sua carteira."""
+    from html import escape as esc
+    dep = pl.deprimidas(tab)
+    fila = sm.na_fila(tab)
+    arm = sm.armadilhas(tab)
+    lk = lambda tks, sub=None: '<div class="ch">' + "".join(
+        f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)}'
+        + (f'<small>{esc(sub(t))}</small>' if sub else "") + '</a>' for t in tks) + '</div>' if len(tks) else ""
+    t_ = tab.set_index("Ticker")
+    da = lambda t: _pct(t_.loc[t, "Da máx. 52s %"], 0)
+    fx = hm.get("faixa", "")
+    intro = {"Eufórico": "Com euforia, Graham é vendedor, não comprador: o preço está acima do valor na maior parte do mercado.",
+             "Otimista": "Com otimismo, as promoções são poucas. Compre só o que tiver margem e guarde caixa.",
+             "Indeciso": "Sem um humor claro, olhe ação por ação: a margem de cada preço é que decide.",
+             "Pessimista": "Com pessimismo, aparecem boas empresas a preço baixo. É hora de estudar e comprar com margem.",
+             "Deprimido": "Com o mercado deprimido, é o melhor momento para quem tem caixa e sabe o que compra."}.get(fx, "")
+    h = SMX_CSS + f'<div class="smx"><div class="t">🧭 O que Graham faria hoje</div><div style="font-size:.86rem;margin-bottom:4px">{esc(intro)}</div>'
+    top = dep.head(5)["Ticker"].tolist()
+    h += (f'<div class="a"><span class="e">🛒</span><div><b>Estudar para comprar: {len(dep)} '
+          f'{"ação" if len(dep) == 1 else "ações"}</b><div class="d">Caíram forte e ainda passam em Graham ou Bazin. '
+          'Comece pelas de cima.</div>' + lk(top, da) + '</div></div>')
+    if len(fila):
+        perto = fila.sort_values("Falta cair %", ascending=False, na_position="last").head(5)["Ticker"].tolist()
+        h += (f'<div class="a"><span class="e">⏳</span><div><b>Esperar o preço: {len(fila)}</b><div class="d">Boas empresas '
+              'que ainda não entraram em promoção. Mais perto do preço de compra:</div>' + lk(perto) + '</div></div>')
+    if len(arm):
+        h += (f'<div class="a"><span class="e">🚫</span><div><b>Evitar: {len(arm)}</b><div class="d">Caíram, mas sem lucro '
+              'ou sem margem. Preço baixo não é sinônimo de barato.</div>' + lk(arm.head(5)["Ticker"].tolist(), da)
+              + '</div></div>')
+    cart = st.session_state.get("cart", [])
+    if cart:
+        tem = [c["t"] for c in cart if c["t"] in t_.index]
+        dep_s = set(dep["Ticker"])
+        baratas = [t for t in tem if t in dep_s]
+        caras = []
+        for t in tem:
+            r = t_.loc[t]
+            lim = sm.limite_compra(r)
+            if t in dep_s:
+                continue
+            if (pd.notna(r["Da máx. 52s %"]) and r["Da máx. 52s %"] >= -5) and (pd.isna(lim) or r["Preço (R$)"] > lim):
+                caras.append(t)
+        txt = []
+        if baratas:
+            txt.append(f'O Sr. Mercado oferece barato <b>{len(baratas)}</b> das suas: bom lugar para um aporte, se a '
+                       'empresa continua boa.')
+        if caras:
+            txt.append(f'<b>{len(caras)}</b> estão perto da máxima de 52 semanas e acima do preço de compra: Graham '
+                       'não compraria mais delas agora.')
+        if not txt:
+            txt.append('Nenhuma das suas ações está em promoção nem perto da máxima: nada pede pressa.')
+        h += ('<div class="a"><span class="e">💼</span><div><b>Sua carteira</b><div class="d">' + " ".join(txt)
+              + '</div>' + lk(baratas, lambda t: "barata") + lk(caras, lambda t: "perto da máxima") + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
+def _sm_depois(hist, hm):
+    """Tabela: o que o Ibovespa fez depois de cada humor, no histórico disponível."""
+    dp = sm.depois(hist)
+    if dp.empty or dp["n12"].sum() < 50:
+        return
+    st.markdown("##### 📊 O que aconteceu depois de cada humor")
+    fx = hm.get("faixa")
+    linhas = ""
+    for _, r in dp.iterrows():
+        if r["dias"] == 0:
+            continue
+        f6 = _pct(r["med6"], 0) if pd.notna(r["med6"]) else "—"
+        f12 = _pct(r["med12"], 0) if pd.notna(r["med12"]) else "—"
+        al = f'{r["alta12"]:.0f}%' if pd.notna(r["alta12"]) else "—"
+        linhas += (f'<tr class="{"on" if r["faixa"] == fx else ""}"><td><i style="background:{r["cor"]}"></i>{r["faixa"]}'
+                   f'</td><td>{r["dias"]}</td><td>{f6}</td><td>{f12}</td><td>{al}</td></tr>')
+    st.markdown(SMX_CSS + '<table class="smdp"><tr><th>Humor</th><th>Dias</th><th>Ibov. 6 meses depois</th>'
+                '<th>12 meses depois</th><th>Subiu em 12m</th></tr>' + linhas + '</table>', unsafe_allow_html=True)
+    atual = dp[dp["faixa"] == fx]
+    frase = ""
+    if len(atual) and pd.notna(atual["med12"].iloc[0]):
+        a_ = atual.iloc[0]
+        frase = (f"Nos dias em que o Sr. Mercado estava {fx.lower()}, o Ibovespa andou {_pct(a_['med12'], 0)} nos 12 meses "
+                 f"seguintes (mediana) e subiu em {a_['alta12']:.0f}% das vezes. ")
+    st.caption(frase + f"Histórico desde {hist.index[0]:%m/%Y}: poucos anos e dias seguidos parecidos, então é uma "
+               "pista, não uma previsão. Graham: ninguém sabe o humor de amanhã; o que se controla é o preço que se paga.")
 
 
 def termometro_sr_mercado(dados, tab):
@@ -1359,7 +1470,12 @@ def termometro_sr_mercado(dados, tab):
         return hist, ib
     v = hm["valor"]
     var = v - hm["um_mes"] if pd.notna(hm["um_mes"]) else np.nan
-    h = SM_CSS + (f'<div style="font-size:1.6rem;font-weight:700;color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+    h = SM_CSS + (f'<div class="smhd"><span class="fc">{_ROSTO.get(hm["faixa"], "")}</span><div>'
+                            f'<div class="fx" style="color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+                            f'<div class="sb">índice {v:.0f} de 100 · '
+                            + ("estável em um mês" if pd.isna(var) or abs(var) < 1 else
+                               f'{"mais deprimido" if var > 0 else "mais animado"} que há um mês ({var:+.0f})')
+                            + '</div></div></div>'
                   f'<div class="smg"><div class="smpt" style="left:{v:.1f}%"></div>'
                   f'<div class="pv" style="left:{min(max(v, 6), 94):.1f}%">{v:.0f}</div></div>'
                   '<div class="smgl"><span>Eufórico</span><span>Otimista</span><span>Indeciso</span>'
@@ -1374,13 +1490,12 @@ def termometro_sr_mercado(dados, tab):
                   f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda '
                   f'fixa ({_br(taxa_rf, 1)}%)'))
     k.append(("Mais deprimido que", f'{hm["percentil"]:.0f}% dos dias', f'desde {hm["desde"]:%m/%Y}'))
-    if pd.notna(var):
-        k.append(("Em um mês", "estável" if abs(var) < 1 else f'{var:+.0f} pontos',
-                  f'era {hm["um_mes"]:.0f} há um mês'))
     h += '<div class="smk">' + "".join(
         f'<div><span class="cr">{esc(a_)}</span><b>{esc(b_)}</b><span class="smsub">{esc(c_)}</span></div>'
         for a_, b_, c_ in k) + '</div>'
     st.markdown(h, unsafe_allow_html=True)
+    _sm_graham_hoje(tab, hm)
+    _sm_depois(hist, hm)
 
     with st.expander("Como o humor é medido e onde ele está mais deprimido"):
         st.markdown(
@@ -6980,13 +7095,19 @@ if aba_graham.open:
             novas = set(hist[(hist["evento"] == "entrou") & (hist["data"] >= limite)]["ticker"])
             if len(rec):
                 st.subheader("🔔 Alertas recentes")
+                from html import escape as _esc
+                h_al = SMX_CSS
                 for _, e in rec.sort_values("data", ascending=False).head(12).iterrows():
                     quando = e["data"].strftime("%d/%m %H:%M")
                     if e["evento"] == "entrou":
-                        st.success(f"**{e['ticker']}** entrou na lista ({e['selo']}) em {quando}: R$ {e['preco']:.2f}, "
-                                   f"{e['da_max_52s']:.0f}% da máxima.")
+                        cor_, txt_ = "#1f8a4c", (f'entrou na lista ({_esc(str(e["selo"]))}) a R$&nbsp;{_br(e["preco"])}, '
+                                                 f'{_br(e["da_max_52s"], 0)}% da máxima')
                     else:
-                        st.info(f"**{e['ticker']}** saiu da lista em {quando}.")
+                        cor_, txt_ = "#8a8f98", "saiu da lista"
+                    h_al += (f'<div class="smal"><span class="w">{quando}</span><div><a class="tk" href="'
+                             f'{link_acao(e["ticker"])}" target="_self"><span class="ev" style="color:{cor_}">'
+                             f'{_esc(str(e["ticker"]))} ›</span></a> {txt_}</div></div>')
+                st.markdown(h_al, unsafe_allow_html=True)
         # ---- Listas: deprimidas, na fila e armadilhas ----
         lista_sr_mercado(tab, dados, _ib, hist, novas)
         with st.expander("🔔 Receber alertas no iPhone"):
