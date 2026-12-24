@@ -2175,6 +2175,21 @@ display:flex;align-items:center;justify-content:center}
 .cab .it .nm a{text-decoration:none}
 .cab .it .nm small{display:block;font-size:.74rem;opacity:.7}
 .cab .it .pc{text-align:right;line-height:1.2}.cab .it .pc b{font-size:1.05rem;display:block}.cab .it .pc small{font-size:.74rem}
+.cab.so{border-top:1px solid rgba(128,128,128,.22);border-radius:16px;margin-top:4px}
+.cab .kp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 6px}
+.cab .kp div{background:rgba(128,128,128,.08);border-radius:10px;padding:7px 10px;font-size:.74rem;line-height:1.3}
+.cab .kp b{display:block;font-size:1.05rem;margin:1px 0}
+.cab .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:4px 0 4px}
+.cab .cas{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.76rem;background:none;padding:0}.cab .cas i{display:inline-block;width:9px;height:9px;
+border-radius:50%;margin-right:4px}
+.cab .it .nm .vc{display:inline-block;background:#1f8a4c;color:#fff;border-radius:7px;padding:0 6px;font-size:.66rem;
+font-weight:700;margin-left:4px;vertical-align:middle;text-transform:none}
+.cab .it .pc .r{display:block;font-size:.74rem;font-weight:700;margin-top:2px}
+.cab .lv3{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:0;font-size:.8rem;margin-top:4px}
+.cab .lv3 span{padding:6px 3px;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.cab .lv3 span:nth-child(4n+1){text-align:left;font-weight:700}.cab .lv3 .hd{font-size:.68rem;opacity:.65;font-weight:600!important}
+.cab .lv3 .on{background:rgba(31,138,76,.08)}
+.cab .lv3 .lt{font-size:.72rem;opacity:.7;font-weight:500}
 </style>"""
 _CA_CORES = ["#e8590c", "#1c4f9c", "#2b8a3e", "#c2255c", "#5f3dc4", "#0b7285", "#495057"]
 
@@ -2228,6 +2243,43 @@ def _ca_rentab(tks, ano):
     return (np.mean(rs) * 100 if rs else np.nan), ri, len(rs)
 
 
+def _ca_serie(tks, ini):
+    """Carteira de pesos iguais comprada em `ini` (sem rebalancear), com os dividendos somados ao preço, e o
+    Ibovespa no mesmo período. As duas em base 100. Devolve (carteira, ibovespa, retorno por ação em %)."""
+    ini = pd.Timestamp(ini)
+    cols, por = {}, {}
+    for tk in tks:
+        c = dados.get(tk, {}).get("Close") if tk in dados else None
+        if c is None:
+            continue
+        c = c.dropna()
+        if getattr(c.index, "tz", None) is not None:
+            c.index = c.index.tz_localize(None)
+        c = c[c.index >= ini]
+        if len(c) < 5:
+            continue
+        dv_ = pd.Series(0.0, index=c.index)
+        for d, v in (fund.get(tk, {}).get("div_datas") or []):
+            d = pd.Timestamp(d)
+            if d >= ini and d <= c.index[-1]:
+                dv_.iloc[dv_.index.searchsorted(d)] += v
+        tr = (c + dv_.cumsum()) / float(c.iloc[0])
+        cols[tk] = tr
+        por[tk] = (float(tr.iloc[-1]) - 1) * 100
+    if not cols:
+        return None, None, {}
+    df = pd.DataFrame(cols).sort_index().ffill().bfill()
+    cart = df.mean(axis=1) * 100
+    ib = ibov_hist()
+    ibs = None
+    if ib is not None:
+        ib = ib.dropna()
+        ib = ib[ib.index >= ini]
+        if len(ib) > 2:
+            ibs = ib / float(ib.iloc[0]) * 100
+    return cart, ibs, por
+
+
 def carteiras_automatizadas(tab, info):
     """Indicações: carteiras automatizadas de 5 ações com pesos iguais, montadas pelos critérios de Bazin."""
     from html import escape as esc
@@ -2264,29 +2316,100 @@ def carteiras_automatizadas(tab, info):
                     'Quando nada passa, Bazin deixa o dinheiro na renda fixa e espera.</div></div>',
                     unsafe_allow_html=True)
         return
-    rc, ri, n_r = _ca_rentab(list(comp["Ticker"]), ano)
     seta = lambda v: (f'<span style="color:{"#1f8a4c" if v >= 0 else "#c23b3b"}">{"↑" if v >= 0 else "↓"}'
                       f'{_br(abs(v), 1)}%</span>') if pd.notna(v) else '<span>—</span>'
-    mes_ = hoje_.month if ano == hoje_.year else 12
-    h += (f'<div class="rt"><div><b>Rentabilidade {ano}</b>{seta(rc)}</div><div><b>Ibovespa {ano}</b>{seta(ri)}</div></div>'
-          f'<div class="pe">Período: 01/{ano} a {mes_:02d}/{ano}</div>'
-          '<div class="av">Simulação com a composição de hoje desde o 1º pregão do ano, incluindo os dividendos. A '
-          'carteira é refeita todo dia, então não é o resultado de uma carteira real. Desempenho passado não garante '
-          'resultado futuro.</div>')
-    h += (f'<h5>Estratégia</h5><div class="ch">' + "".join(f'<span>{esc(t)}</span>' for t in tags) + '</div>'
-          f'<div class="ds">{esc(desc)}</div>')
+    per_ = st.session_state.get("ca_per") or "No ano"
+    ini_ = {"No ano": pd.Timestamp(f"{ano}-01-01"), "12 meses": hoje_.tz_localize(None).normalize() - pd.DateOffset(years=1),
+            "3 anos": hoje_.tz_localize(None).normalize() - pd.DateOffset(years=3)}[per_]
+    cart_s, ib_s, por_ = _ca_serie(list(comp["Ticker"]), ini_)
+    rc = float(cart_s.iloc[-1]) - 100 if cart_s is not None else np.nan
+    ri = float(ib_s.iloc[-1]) - 100 if ib_s is not None else np.nan
+    rot_ = {"No ano": str(ano), "12 meses": "12 meses", "3 anos": "3 anos"}[per_]
+    h += (f'<div class="rt"><div><b>Rentabilidade {rot_}</b>{seta(rc)}</div><div><b>Ibovespa {rot_}</b>{seta(ri)}</div></div>'
+          f'<div class="pe">Período: {ini_:%m/%Y} a {hoje_:%m/%Y}'
+          + (f' · <b style="color:{"#1f8a4c" if rc >= ri else "#c23b3b"}">{_br(abs(rc - ri), 1)} pontos '
+             f'{"acima" if rc >= ri else "abaixo"} do Ibovespa</b>' if pd.notna(rc) and pd.notna(ri) else "") + '</div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.segmented_control("Período", ["No ano", "12 meses", "3 anos"], default="No ano", key="ca_per",
+                         label_visibility="collapsed")
+    if cart_s is not None:
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=cart_s.index, y=cart_s - 100, name="Carteira", line=dict(color="#1f4a50", width=2.5),
+                                 hovertemplate="%{y:+.1f}%<extra>Carteira</extra>"))
+        if ib_s is not None:
+            fig.add_trace(go.Scatter(x=ib_s.index, y=ib_s - 100, name="Ibovespa", line=dict(color="#9aa4b2", width=1.6),
+                                     hovertemplate="%{y:+.1f}%<extra>Ibovespa</extra>"))
+        fig.add_hline(y=0, line_color="rgba(128,128,128,.4)", line_width=1)
+        fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), yaxis_ticksuffix="%", hovermode="x unified",
+                          xaxis=dict(tickformat="%m/%Y", hoverformat="%d/%m/%Y"),
+                          legend=dict(orientation="h", y=1.08, x=0))
+        mostrar(fig, 300, 250)
+    st.caption("Simulação: a composição de hoje comprada em pesos iguais no início do período, sem rebalancear, com os "
+               "dividendos somados. A carteira é refeita todo dia, então não é o resultado de uma carteira real. "
+               "Desempenho passado não garante resultado futuro.")
+
     n = len(comp)
-    h += f'<h5>Composição atual da carteira</h5><div style="font-size:.88rem;margin:-4px 0 2px">{n} ativos</div>'
+    tem_ = {c["t"] for c in st.session_state.get("cart", [])}
+    h = CA_CSS + '<div class="cab so">'
+    h += (f'<h5 style="margin-top:2px">Estratégia</h5><div class="ch">' + "".join(f'<span>{esc(t)}</span>' for t in tags)
+          + f'</div><div class="ds">{esc(desc)}</div>')
+    # indicadores
+    dy_m = comp["DY médio 3a %"].mean()
+    mg_m = comp["Margem Bazin %"].mean()
+    renda10 = 10000 * dy_m / 100 / 12 if pd.notna(dy_m) else np.nan
+    h += ('<h5>Indicadores</h5><div class="kp">'
+          f'<div>Yield médio (3 anos)<b>{_br(dy_m, 1)}%</b>{"acima" if dy_m >= taxa_rf else "abaixo"} da renda fixa '
+          f'({_br(taxa_rf, 1)}%)</div>'
+          f'<div>Renda por R$ 10 mil<b>R$ {_br(renda10, 0)}/mês</b>em média, antes de impostos</div>'
+          f'<div>Nota Bazin média<b>{_br(comp["_nb"].mean(), 0)}</b>de 0 a 100</div>'
+          f'<div>Folga até o teto<b>{_pct(mg_m, 0) if pd.notna(mg_m) else "—"}</b>em média, preço × teto de Bazin</div>'
+          '</div>')
+    # setores
+    st_ = comp["Setor"].value_counts()
+    pal_ = ["#1f4a50", "#3b8f8a", "#d08c3c", "#7a5ea8", "#c25b5b", "#8a8f98"]
+    h += ('<div class="sb">' + "".join(f'<span style="width:{v / n * 100:.1f}%;background:{pal_[i % 6]}"></span>'
+                                       for i, v in enumerate(st_.values)) + '</div><div class="cas">'
+          + "".join(f'<span><i style="background:{pal_[i % 6]}"></i>{esc(k)} {_br(v / n * 100, 0)}%</span>'
+                    for i, (k, v) in enumerate(st_.items())) + '</div>')
+    # composição
+    ja = [t for t in comp["Ticker"] if t in tem_]
+    h += (f'<h5>Composição atual da carteira</h5><div style="font-size:.88rem;margin:-4px 0 2px">{n} ativos'
+          + (f' · você já tem {len(ja)}' if ja else "") + '</div>')
     for i, (_, r) in enumerate(comp.iterrows()):
         tk = r["Ticker"]
         nm = nome_empresa(tk) or tk
+        rr = por_.get(tk, np.nan)
+        mb = r["Margem Bazin %"]
         h += (f'<div class="it"><span class="lg" style="background:{_CA_CORES[i % 7]}">{esc(tk[:4])}</span>'
-              f'<span class="nm"><a href="{link_acao(tk)}" target="_self"><b>{esc(nm)}</b></a><small>{esc(tk)} · '
-              f'{esc(r["Setor"])}</small><small>yield 3 anos {_br(r["DY médio 3a %"], 1)}% · nota Bazin {r["_nb"]} · '
-              f'teto R$ {_br(r["Preço teto Bazin (R$)"])}</small>'
+              f'<span class="nm"><a href="{link_acao(tk)}" target="_self"><b>{esc(nm)}</b></a>'
+              + ('<span class="vc">você tem</span>' if tk in tem_ else "")
+              + f'<small>{esc(tk)} · {esc(r["Setor"])} · R$&nbsp;{_br(r["Preço (R$)"])}</small>'
+              f'<small>yield 3 anos {_br(r["DY médio 3a %"], 1)}% · nota Bazin {r["_nb"]} · '
+              f'teto R$ {_br(r["Preço teto Bazin (R$)"])}'
+              + (f' ({_pct(mb, 0)} de folga)' if pd.notna(mb) and mb > 0 else "") + '</small>'
               + (f'<small style="color:#b7791f;opacity:1">quase lá: {esc(_bz_falha(tk) or "não passa em todos os critérios")}'
                  '</small>' if r.get("_ql") else "") + '</span>'
-              f'<span class="pc"><b>{_br(100 / n, 0)}%</b><small>da carteira</small></span></div>')
+              f'<span class="pc"><b>{_br(100 / n, 0)}%</b><small>da carteira</small>'
+              + (f'<span class="r" style="color:{"#1f8a4c" if rr >= 0 else "#c23b3b"}">{_pct(rr, 1)} {esc(rot_)}</span>'
+                 if pd.notna(rr) else "") + '</span></div>')
+    # as três lado a lado
+    linhas3 = []
+    for nome3, v3 in tipos.items():
+        c3 = comp if nome3 == esc_ else _ca_escolher(tab, info, v3[0])
+        if c3.empty:
+            linhas3.append((nome3, np.nan, np.nan, 0))
+            continue
+        s3 = cart_s if nome3 == esc_ else _ca_serie(list(c3["Ticker"]), ini_)[0]
+        linhas3.append((nome3, (float(s3.iloc[-1]) - 100) if s3 is not None else np.nan, c3["DY médio 3a %"].mean(),
+                        len(c3)))
+    h += ('<h5>As três carteiras</h5><div class="lv3"><span class="hd">Carteira</span><span class="hd">'
+          f'{esc(rot_)}</span><span class="hd">Yield</span><span class="hd">Ações</span>'
+          + "".join(f'<span class="{"on" if nm3 == esc_ else ""}">{esc(nm3)}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{_pct(r3, 1) if pd.notna(r3) else "—"}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{(_br(y3, 1) + "%") if pd.notna(y3) else "—"}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{n3}</span>' for nm3, r3, y3, n3 in linhas3)
+          + f'<span class="lt">Ibovespa</span><span class="lt">{_pct(ri, 1) if pd.notna(ri) else "—"}</span>'
+          '<span class="lt"></span><span class="lt"></span></div>')
     st.markdown(h + '</div>', unsafe_allow_html=True)
     if comp["_ql"].any():
         st.caption(f"Só {int((~comp['_ql']).sum())} ações passam em todos os critérios de Bazin hoje; a carteira foi "
