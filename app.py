@@ -2157,6 +2157,50 @@ border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem;text-align:left}
 .bzme{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
 .bzme .bzme-v{margin-left:auto;text-align:right;white-space:nowrap}
 .bzme .bzme-st{display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;color:#fff;margin-top:3px}
+.bzm{margin:4px 0 12px;text-align:left}
+.bzm .hd{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:7px}
+.bzm .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bzm .g>div{border-radius:15px;padding:10px 11px;border:1px solid rgba(128,128,128,.13);min-width:0}
+.bzm .g .i{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+.bzm .g b{display:block;font-size:.88rem;margin-top:8px;line-height:1.25}
+.bzm .g span{display:block;font-size:.74rem;opacity:.72;line-height:1.4;margin-top:3px}
+.bzm .g em{font-style:normal;font-weight:800;opacity:1}
+@media (min-width:700px){.bzm .g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bzx{border-radius:20px;padding:14px 14px 12px;margin:6px 0 14px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.bzx .hd{display:flex;align-items:center;gap:12px}
+.bzx .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.bzx .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.bzx .hd b{display:block;font-size:1.2rem;line-height:1.25}
+.bzx .tx{font-size:.86rem;line-height:1.5;opacity:.85;margin-top:9px}
+.bzx .cmp{margin-top:12px;border-radius:15px;background:rgba(255,255,255,.75);border:1px solid rgba(128,128,128,.12);
+padding:10px 12px}
+.bzx .cmp .r{display:grid;grid-template-columns:7.2rem minmax(0,1fr) 3.4rem;gap:9px;align-items:center;margin:5px 0;
+font-size:.78rem}
+.bzx .cmp .r .bx{height:12px;border-radius:99px;background:rgba(128,128,128,.12);position:relative;overflow:hidden}
+.bzx .cmp .r .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.bzx .cmp .r b{text-align:right;font-size:.95rem}
+.bzx .cmp .v{font-size:.76rem;line-height:1.45;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.12)}
+.bzx .cmp .v span{opacity:.75}
+.bzx .st{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.6;margin:14px 0 7px}
+.bzx .pd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.bzx .pd a{display:block;border-radius:15px;padding:10px 10px 9px;text-decoration:none!important;color:inherit!important;
+background:rgba(255,255,255,.8);border:1px solid rgba(31,138,76,.22);min-width:0}
+.bzx .pd .m{display:flex;justify-content:space-between;align-items:center;font-size:1.15rem;line-height:1}
+.bzx .pd .m em{font-style:normal;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 7px;
+background:rgba(31,138,76,.12);color:#1f8a4c}
+.bzx .pd .t{display:block;font-weight:800;font-size:.98rem;color:#1f8a4c;margin-top:5px}
+.bzx .pd .nb{height:6px;border-radius:99px;background:rgba(128,128,128,.14);margin:7px 0 4px;overflow:hidden}
+.bzx .pd .nb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6fcf97 0%,#1f8a4c 100%)}
+.bzx .pd small{display:block;font-size:.68rem;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bzx .pd small b{opacity:1}
+.bzx .al{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:9px;font-size:.82rem;
+line-height:1.45}
+.bzx .al .i2{font-size:1.15rem;line-height:1.15}
+.bzx .al b.h{display:block;font-size:.86rem}
+.bzx .al .tg{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.bzx .al .tg a{border-radius:9px;padding:2px 9px;font-size:.76rem;font-weight:800;text-decoration:none!important;
+background:rgba(255,255,255,.75);border:1px solid}
 </style>"""
 
 
@@ -2172,40 +2216,72 @@ def _bz_falha(tk):
     return "; ".join(out)
 
 
+def _bz_metodo():
+    """As regras do método de Bazin em quatro blocos (no lugar do parágrafo corrido)."""
+    regras = [("💵", "#1f8a4c", "O dividendo é a razão", "a única razão para ter ações, segundo Bazin"),
+              ("🏷️", "#3b6fd6", "Preço teto", f"no máximo <em>{_br(100 / dy_min, 2)}×</em> o dividendo anual "
+                                             f"(yield de {dy_min:g}%)"),
+              ("📅", "#b7791f", "Três anos pagando", f"pelo menos {dy_min:g}% ao ano, com regularidade e sem dívida "
+                                                    "excessiva"),
+              ("🚪", "#c23b3b", "Regra de venda", f"yield abaixo de {dy_min:g}% por dois anos seguidos")]
+    return (BZT_CSS + '<div class="bzm"><div class="hd">📗 O método de Bazin em 4 regras</div><div class="g">'
+            + "".join(f'<div style="background:linear-gradient(160deg,{_rgba_hex(c_, .1)} 0%,{_rgba_hex(c_, .02)} 70%)">'
+                      f'<span class="i" style="background:{_rgba_hex(c_, .15)}">{i_}</span><b>{t_}</b><span>{d_}</span></div>'
+                      for i_, c_, t_, d_ in regras) + '</div></div>')
+
+
 def _bz_hoje(tab, ab, info, ag):
     """Resumo no topo: o que Bazin faria hoje."""
     from html import escape as esc
     dy_ab = ab["DY médio 3a %"].mean() if len(ab) else np.nan
     vd_ = dv.venderia(tab)
-    if ab.empty:
-        h = (f'<div class="bzh neg"><div class="t">🧭 Bazin hoje: nada passa</div><div class="l">Nenhuma ação paga '
-             f'{dy_min:g}% ao ano há 3 anos pelo preço de hoje. Para Bazin, então, o dinheiro fica na renda fixa '
-             f'({_br(taxa_rf, 1)}% ao ano) até o Sr. Mercado baixar os preços.</div></div>')
-        return BZT_CSS + h
-    top = ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False).head(3)
-    comp_ = (f'{_br(dy_ab - taxa_rf, 1)} p.p. acima da renda fixa ({_br(taxa_rf, 1)}%).' if dy_ab >= taxa_rf else
-             f'abaixo da renda fixa ({_br(taxa_rf, 1)}%). Bazin comparava sempre os dois: a ação só compensa porque o '
-             f'dividendo de uma boa empresa cresce com o lucro, e o juro da renda fixa não.')
-    h = (f'<div class="bzh"><div class="t">🧭 Bazin hoje: {len(ab)} '
-         f'{"ação aprovada" if len(ab) == 1 else "ações aprovadas"}</div>'
-         f'<div class="l">Passam em todos os critérios do livro e rendem em média <b>{_br(dy_ab, 1)}% ao ano</b> em '
-         f'dividendos (média de 3 anos sobre o preço de hoje), {comp_}</div>'
-         '<div class="l"><b>Melhores notas:</b></div><div class="ch">'
-         + "".join(f'<a class="tk" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
-                   f'<small>nota {r["_n"]} · {_br(r["DY médio 3a %"], 1)}%</small></a>' for _, r in top.iterrows())
-         + '</div>')
+    ok_ = not ab.empty
+    cor = "#1f8a4c" if ok_ else "#c23b3b"
+    titulo = (f'{len(ab)} {"ação aprovada" if len(ab) == 1 else "ações aprovadas"}' if ok_ else "nenhuma ação passa")
+    h = (f'<div class="bzx" style="background:linear-gradient(165deg,{_rgba_hex(cor, .12)} 0%,{_rgba_hex(cor, .02)} 60%);'
+         f'border:1px solid {_rgba_hex(cor, .28)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .15)}">'
+         f'🧭</span><div><small>Bazin hoje</small><b style="color:{cor}">{titulo}</b></div></div>')
+    if not ok_:
+        h += (f'<div class="tx">Nenhuma ação paga {dy_min:g}% ao ano há 3 anos pelo preço de hoje. Para Bazin, então, o '
+              f'dinheiro fica na renda fixa ({_br(taxa_rf, 1)}% ao ano) até o Sr. Mercado baixar os preços.</div>')
+    else:
+        h += ('<div class="tx">Passam em todos os critérios do livro. Quanto rendem em dividendos (média de 3 anos sobre '
+              'o preço de hoje), contra a renda fixa:</div>')
+        mx_ = max(dy_ab, taxa_rf, dy_min) * 1.1
+        barras = [("Aprovadas por Bazin", dy_ab, "#1f8a4c"), ("Renda fixa", taxa_rf, "#3b6fd6"),
+                  ("Mínimo de Bazin", dy_min, "#b7791f")]
+        h += ('<div class="cmp">' + "".join(
+            f'<div class="r"><span>{n_}</span><div class="bx"><i style="width:{v_ / mx_ * 100:.1f}%;background:{c_}"></i></div>'
+            f'<b style="color:{c_}">{_br(v_, 1)}%</b></div>' for n_, v_, c_ in barras)
+            + (f'<div class="v"><b style="color:#1f8a4c">✓ {_br(dy_ab - taxa_rf, 1)} p.p. acima da renda fixa.</b> '
+               '<span>E o dividendo ainda cresce com o lucro; o juro não.</span></div>' if dy_ab >= taxa_rf else
+               f'<div class="v"><b style="color:#b7791f">{_br(taxa_rf - dy_ab, 1)} p.p. abaixo da renda fixa.</b> '
+               '<span>Bazin comparava sempre os dois: a ação compensa porque o dividendo de uma boa empresa cresce com o '
+               'lucro, e o juro da renda fixa não.</span></div>') + '</div>')
+        top = ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False).head(3)
+        med = ["🥇", "🥈", "🥉"]
+        h += ('<div class="st">Melhores notas</div><div class="pd">' + "".join(
+            f'<a href="{link_acao(r["Ticker"])}" target="_self"><span class="m">{med[k_]}<em>nota {r["_n"]}</em></span>'
+            f'<span class="t">{esc(r["Ticker"])} ›</span><div class="nb"><i style="width:{min(max(r["_n"], 0), 100):.0f}%"></i></div>'
+            f'<small>rende <b>{_br(r["DY médio 3a %"], 1)}%</b></small></a>'
+            for k_, (_, r) in enumerate(top.iterrows())) + '</div>')
     prox = ag[ag["Ainda dá tempo"] & ag["Ticker"].isin(tab["Ticker"])].sort_values("Data com")
     if len(prox):
         u = prox.iloc[0]
         pr_ = tab.set_index("Ticker")["Preço (R$)"].get(u["Ticker"], np.nan)
-        h += (f'<div class="l">💰 <b>Próxima data com:</b> {esc(u["Ticker"])} em {u["Data com"]:%d/%m}, '
+        h += (f'<div class="al" style="background:rgba(59,111,214,.09)"><span class="i2">💰</span><div>'
+              f'<b class="h" style="color:#3b6fd6">Próxima data com: {esc(u["Ticker"])} em {u["Data com"]:%d/%m}</b>'
               f'R$ {_br(u["Valor (R$)"], 4).rstrip("0").rstrip(",")} por ação'
               + (f' ({_br(u["Valor (R$)"] / pr_ * 100, 2)}% do preço)' if pd.notna(pr_) and pr_ else "")
-              + '. Quem tiver a ação no fim desse dia recebe.</div>')
+              + '. Quem tiver a ação no fim desse dia recebe.</div></div>')
     if len(vd_):
-        h += (f'<div class="l">🔴 <b>{len(vd_)} {"ação está" if len(vd_) == 1 else "ações estão"} na regra de venda</b> '
-              f'(yield abaixo de {dy_min:g}% por 2 anos): ' + ", ".join(esc(t) for t in vd_["Ticker"].head(6))
-              + ("…" if len(vd_) > 6 else "") + '.</div>')
+        h += (f'<div class="al" style="background:rgba(194,59,59,.08)"><span class="i2">🚪</span><div>'
+              f'<b class="h" style="color:#c23b3b">{len(vd_)} {"ação está" if len(vd_) == 1 else "ações estão"} na regra '
+              f'de venda</b>Yield abaixo de {dy_min:g}% por 2 anos: Bazin trocaria por uma ação que pague mais.'
+              '<div class="tg">' + "".join(f'<a href="{link_acao(t)}" target="_self" style="color:#c23b3b;'
+                                           f'border-color:rgba(194,59,59,.35)">{esc(t)} ›</a>' for t in vd_["Ticker"].head(8))
+              + ('<span style="font-size:.74rem;opacity:.7;align-self:center">e mais ' + str(len(vd_) - 8) + '</span>'
+                 if len(vd_) > 8 else "") + '</div></div></div>')
     return BZT_CSS + h + '</div>'
 
 
@@ -8855,11 +8931,7 @@ if aba_bazin.open:
              {"vals": {r["Ticker"]: f'data com {r["Data com"]:%d/%m}' for _, r in tempo_.iterrows()},
               "vazio": "nenhuma data com à vista"}),
         ])
-        st.markdown(
-            f"Para Bazin, **o dividendo é a única razão para ter ações**. O preço justo é no máximo **{100 / dy_min:.2f} "
-            f"vezes o dividendo anual** (yield de {dy_min:g}%). Ele só comprava empresas que pagaram pelo menos isso nos "
-            "**três últimos anos**, com regularidade e sem endividamento excessivo, e vendia quando o yield ficava abaixo "
-            "do mínimo por dois períodos seguidos.")
+        st.markdown(_bz_metodo(), unsafe_allow_html=True)
 
         st.markdown(_bz_hoje(tab, ab, info_bz, ag), unsafe_allow_html=True)
         meta_dividendos(tab, dy_ab)
