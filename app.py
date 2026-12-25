@@ -64,18 +64,6 @@ for (const w of [window.parent, window.top]) {{
       m.content = v;
     }}
     d.title = 'Quedas B3';
-    // O botão "Ajustes e filtros" do cabeçalho abre (ou fecha) a lateral, já que o » do topo fica escondido.
-    if (!w.__ajLat) {{
-      w.__ajLat = true;
-      d.addEventListener('click', ev => {{
-        const a = ev.target && ev.target.closest ? ev.target.closest('.aj-lat') : null;
-        if (!a) return;
-        ev.preventDefault();
-        const b = d.querySelector('[data-testid="stExpandSidebarButton"]')
-          || d.querySelector('[data-testid="stSidebarCollapseButton"] button');
-        if (b) b.click();
-      }}, true);
-    }}
     d.documentElement.lang = 'pt-BR';   // permite hifenizar o texto justificado
     // Esconde o botão "Manage app" do Streamlit Cloud (só aparece para o dono, na página externa).
     if (!d.getElementById('esconde-manage')) {{
@@ -109,10 +97,6 @@ except Exception:
 CELULAR = any(k in _ua for k in ("iPhone", "iPad", "Android", "Mobile"))
 
 st.markdown("""<style>
-/* botões do topo (Share, estrela, editar, GitHub, Deploy, menu ⋮ e o » da lateral): fica só o indicador de carregando.
-   A lateral abre pelo botão "Ajustes e filtros" do cabeçalho do app. */
-[data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],[data-testid="stMainMenu"],
-[data-testid="stExpandSidebarButton"],[data-testid="stStatusWidget"] button{display:none!important}
 @media (max-width: 640px){
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
@@ -466,14 +450,11 @@ color:transparent;-webkit-text-fill-color:transparent;display:inline-block}
 .aps{font-size:.86rem;opacity:.68;line-height:1.5;margin:0 0 14px;text-align:left}
 .aps .lv{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .aps .lv span{border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:700;background:rgba(128,128,128,.11)}
-.aps .lv span.aj-lat{cursor:pointer;color:#fff;background:linear-gradient(135deg,#7c3aed 0%,#d64545 100%);
--webkit-user-select:none;user-select:none}
 </style><div class="apph"><div class="ic">🎭</div><div><div class="t1">Senhor Mercado</div>
 <div class="t2">Maníaco depressivo</div></div></div>
 <div class="aps">Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e
 dividendos de pelo menos 6% (Bazin).<div class="lv"><span>📘 O Investidor Inteligente</span>
-<span>📗 Faça Fortuna com Ações</span><span class="aj-lat" role="button">⚙️ Ajustes e filtros</span></div></div>""",
-            unsafe_allow_html=True)
+<span>📗 Faça Fortuna com Ações</span></div></div>""", unsafe_allow_html=True)
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
