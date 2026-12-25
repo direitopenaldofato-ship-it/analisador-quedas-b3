@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7c3aed">
+<title>Senhor Mercado · Maníaco depressivo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎭</text></svg>">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<div class="casca">
+  <header class="topo">
+    <div class="ic" aria-hidden="true">🎭</div>
+    <div>
+      <div class="t1">Senhor Mercado</div>
+      <div class="t2">Maníaco depressivo</div>
+    </div>
+    <div class="dir"><button class="btn-aj" type="button" data-ac="gaveta">⚙️ Ajustes</button></div>
+  </header>
+  <p class="sub">Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e
+    dividendos de pelo menos 6% (Bazin).<span class="lv"><span>📘 O Investidor Inteligente</span><span>📗 Faça Fortuna com Ações</span></span></p>
+  <div class="status" id="status"></div>
+  <nav class="abas" id="abas" aria-label="Abas"></nav>
+  <main id="pagina"><div class="carregando">Carregando…</div></main>
+  <footer class="rod">📘 O Investidor Inteligente · 📗 Faça Fortuna com Ações<br>
+    Dados públicos de Yahoo Finance, CVM e B3, gerados por <code>site/gerar_dados.py</code>. Não é recomendação de investimento.<br>
+    Versão para navegador do app Senhor Mercado: sua carteira fica só neste navegador.</footer>
+</div>
+<div class="veu" id="veu" data-ac="gaveta"></div>
+<aside class="gaveta" id="gaveta" aria-label="Ajustes"></aside>
+<script src="dados/dados.js"></script>
+<script src="js/base.js"></script>
+<script src="js/feriados.js"></script>
+<script src="js/carteira.js"></script>
+<script src="js/p_mercado.js"></script>
+<script src="js/p_carteira.js"></script>
+<script src="js/p_dividendos.js"></script>
+<script src="js/p_quedas.js"></script>
+<script src="js/p_acao.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
