@@ -32,6 +32,7 @@
   }
 
   S.render = (manter) => {
+    if (document.body.classList.contains("trancado")) return;   // tela de entrada aberta
     const [p, arg] = rota();
     const ativa = S.paginas[p] ? p : "hoje";
     document.getElementById("abas").innerHTML = ABAS.map(([id, nome]) =>
@@ -62,7 +63,11 @@
     g.classList.toggle("on", on); v.classList.toggle("on", on);
     if (!on) return;
     const m = S.D.meta, nB = S.D.universos.besst.tickers.length, nT = S.D.universos.todos.tickers.length;
+    const ss = S.acesso && S.acesso.config() && S.acesso.sessao();
     g.innerHTML = `<div class="linha"><b style="font-size:1.1rem">⚙️ Ajustes</b><button class="btn sec2 mini dir" data-ac="gaveta">Fechar ✕</button></div>
+      ${ss ? `<h3>🔐 Acesso</h3><div class="cartao fino peq"><div class="linha"><div>Você entrou como <b>${S.esc(ss.u)}</b>.
+        <br><span class="mut">${ss.lembrar ? "Este aparelho fica conectado por 30 dias." : "A sessão termina quando você fecha a aba."}</span></div>
+        <button class="btn sec2 mini dir" data-ac="sair">🚪 Sair</button></div></div>` : ""}
       <h3>🧭 Universo de ações</h3>
       <div class="ok-op ${S.uni === "besst" ? "on" : ""}" data-ac="uni" data-v="besst"><span>${S.uni === "besst" ? "🔘" : "⚪"}</span><div><b>Só os setores do BESST</b>
         <small>Bancos, Energia elétrica, Seguros, Saneamento e Telecomunicações: os setores perenes de quem investe para receber dividendos (${nB} ações).</small></div></div>
@@ -86,6 +91,7 @@
   }
 
   S.acoes.gaveta = () => gaveta();
+  S.acoes.sair = () => S.acesso.sair();
   S.acoes.uni = (el) => {
     S.uni = el.dataset.v;
     localStorage.setItem("site_uni", S.uni);
@@ -136,6 +142,11 @@
     t = setTimeout(() => { if (Math.abs(window.innerWidth - larg) > 40) { larg = window.innerWidth; S.render(true); } }, 250);
   });
   setInterval(status, 60000);
-  status();
-  S.render(false);
+  const iniciar = () => {
+    document.body.classList.remove("trancado");
+    status();
+    S.render(false);
+  };
+  if (S.acesso && !S.acesso.liberado()) S.acesso.mostrar(iniciar);   // tela de entrada antes do site
+  else iniciar();
 })();

@@ -219,3 +219,76 @@ table.calor td:first-child{color:var(--tx)}
   .grade,.grade.g2{grid-template-columns:1fr}
 }
 @media print{.abas,.btn-aj,.gaveta,.veu{display:none}}
+
+/* ---------------- tela de entrada (sempre escura: é a identidade do Sr. Mercado) ---------------- */
+body.trancado .casca,body.trancado .gaveta,body.trancado .veu{display:none}
+.lg{position:fixed;inset:0;z-index:100;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#ece9f6;color-scheme:dark;
+  display:flex;justify-content:center;padding:max(30px,env(safe-area-inset-top)) 16px max(34px,env(safe-area-inset-bottom));
+  background:radial-gradient(900px 520px at 50% -10%,rgba(124,58,237,.4),transparent 62%),
+    radial-gradient(760px 440px at 95% 110%,rgba(214,69,69,.24),transparent 60%),#0b0912}
+.lg-fundo{position:fixed;left:0;right:0;bottom:0;height:44vh;pointer-events:none;opacity:.6}
+.lg-fundo svg{width:100%;height:100%;display:block}
+.lg-caixa{position:relative;width:100%;max-width:430px;margin:auto 0;display:flex;flex-direction:column;align-items:center}
+.lg-marca{text-align:center;margin-bottom:24px}
+.lg-ic{width:92px;height:92px;margin:0 auto 15px;border-radius:27px;display:flex;align-items:center;justify-content:center;font-size:3.1rem;
+  background:linear-gradient(145deg,rgba(124,58,237,.42),rgba(214,69,69,.32));border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 12px 44px rgba(124,58,237,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.lg-t1{margin:0;font-size:2.2rem;font-weight:800;letter-spacing:-.02em;line-height:1.05;color:#fff}
+.lg-t2{margin-top:7px;font-size:.9rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase;
+  background:linear-gradient(90deg,#a78bfa,#f87171);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.lg-frase{margin:12px 0 0;color:#aaa4c0;font-size:.93rem}
+.lg-cartao{width:100%;background:rgba(22,19,32,.9);border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:24px;
+  box-shadow:0 22px 60px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  display:flex;flex-direction:column;gap:14px}
+.lg-in{width:100%;height:50px;border-radius:13px;border:1px solid #2f2a45;background:#0f0d18;color:#f2effb;padding:0 16px;
+  font-size:1rem;outline:none;transition:border-color .15s,box-shadow .15s}
+.lg-in::placeholder{color:#807a99}
+.lg-in:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.33)}
+.lg-senha{position:relative}
+.lg-senha .lg-in{padding-right:52px}
+.lg-olho{position:absolute;right:6px;top:6px;width:38px;height:38px;border:0;background:transparent;border-radius:10px;
+  cursor:pointer;font-size:1.05rem;opacity:.7}
+.lg-olho:hover{opacity:1;background:rgba(255,255,255,.07)}
+.lg-lembrar{display:flex;align-items:center;justify-content:center;gap:8px;font-size:.9rem;color:#bfb9d4;cursor:pointer;user-select:none}
+.lg-lembrar input{width:17px;height:17px;margin:0;accent-color:#7c3aed}
+.lg-verif{display:flex;align-items:center;gap:14px;border:1px solid #2f2a45;border-radius:14px;padding:13px 16px;background:#110f1b;
+  cursor:pointer;user-select:none;transition:border-color .2s,background .2s}
+.lg-verif input{width:24px;height:24px;flex:none;margin:0;accent-color:#1f8a4c;cursor:pointer}
+.lg-vt{flex:1;text-align:center;display:flex;flex-direction:column;line-height:1.25}
+.lg-vt b{font-size:.95rem;color:#dcd7ec;font-weight:700}
+.lg-vt small{font-size:.76rem;color:#8c86a5;margin-top:3px}
+.lg-vi{font-size:1.45rem;opacity:.3;filter:grayscale(1);transition:opacity .25s,transform .3s,filter .25s}
+.lg-verif.ok{border-color:rgba(63,179,122,.55);background:rgba(31,138,76,.13)}
+.lg-verif.ok .lg-vt b{color:#62d39c}
+.lg-verif.ok .lg-vi{opacity:1;filter:none;transform:rotate(-8deg) scale(1.1)}
+.lg-msg{font-size:.88rem;text-align:center;line-height:1.4}
+.lg-msg:empty{display:none}
+.lg-msg.err{color:#ff8d8d}
+.lg-msg.ok{color:#62d39c}
+.lg-botoes{display:flex;gap:12px}
+.lg-btn{flex:1;min-height:50px;border:0;border-radius:13px;cursor:pointer;font-weight:800;font-size:1.02rem;color:#fff;
+  background:linear-gradient(90deg,#7c3aed,#d64545);box-shadow:0 8px 26px rgba(124,58,237,.38);transition:transform .1s,filter .15s}
+.lg-btn:hover{filter:brightness(1.08)}
+.lg-btn:active{transform:translateY(1px)}
+.lg-btn:disabled{opacity:.7;cursor:progress}
+.lg-btn.sec{background:#221d33;box-shadow:none;border:1px solid #3b3456}
+.lg-chave{width:50px;height:50px;flex:none;border-radius:13px;border:1px solid #3b3456;background:#16131f;cursor:pointer;font-size:1.3rem}
+.lg-chave:hover{background:#201b2f}
+.lg-links{margin-top:22px;text-align:center;min-height:1em}
+.lg-link{background:none;border:0;color:#aaa4c0;font-size:.92rem;cursor:pointer;padding:6px 10px}
+.lg-link:hover{color:#fff;text-decoration:underline}
+.lg-rod{margin-top:12px;font-size:.82rem;color:#6f6988;text-align:center}
+.lg-tit{text-align:center;display:flex;flex-direction:column;gap:5px}
+.lg-tit b{font-size:1.14rem;color:#fff}
+.lg-tit small{font-size:.86rem;color:#aaa4c0;line-height:1.45}
+.lg-nota,.lg-p{margin:0;font-size:.86rem;color:#aaa4c0;line-height:1.55}
+.lg-nota{text-align:center;font-size:.8rem}
+.lg code{background:#241e37;border-radius:6px;padding:1px 6px;font-size:.84em;color:#d9ccff}
+.lg-passos{margin:0;padding-left:20px;font-size:.88rem;color:#cbc5de;line-height:1.6}
+.lg-ok{font-size:2.4rem;text-align:center;line-height:1}
+.treme{animation:lgTreme .38s}
+@keyframes lgTreme{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+.lg-sai{animation:lgSai .35s forwards;pointer-events:none}
+@keyframes lgSai{to{opacity:0;transform:scale(1.015)}}
+@media (max-width:480px){.lg-t1{font-size:1.9rem}.lg-ic{width:80px;height:80px;font-size:2.7rem;border-radius:24px}.lg-cartao{padding:20px}}
+@media (prefers-reduced-motion:reduce){.treme,.lg-sai{animation:none}}
