@@ -350,9 +350,6 @@ def _sb_limpar_filtros():
 
 
 SB_CSS = """<style>
-.sbb{display:flex;align-items:center;gap:10px;margin:-6px 0 4px}
-.sbb .lg{font-size:1.9rem;line-height:1}.sbb b{font-size:1.15rem;display:block}
-.sbb span{font-size:.75rem;opacity:.7}
 .sbs{border:1px solid rgba(128,128,128,.25);border-radius:12px;padding:9px 11px;margin:6px 0 8px;font-size:.8rem}
 .sbs .ln{display:flex;justify-content:space-between;gap:6px;margin:2px 0}
 .sbs .ok{color:#1f8a4c;font-weight:700}.sbs .av{color:#c23b3b;font-weight:700}
@@ -360,6 +357,57 @@ SB_CSS = """<style>
 .sbc span{border-radius:10px;padding:1px 8px;font-size:.72rem;background:rgba(59,111,214,.12);color:#3b6fd6}
 .sbc span.n{background:rgba(128,128,128,.14);color:inherit;opacity:.8}
 .sbt{font-size:.78rem;line-height:1.35;margin:2px 0 6px}.sbt div{margin:3px 0}
+/* lateral: fundo, seções em cartões */
+[data-testid="stSidebar"]{background-image:linear-gradient(180deg,rgba(124,58,237,.07) 0%,rgba(214,69,69,.035) 55%,
+rgba(128,128,128,0) 100%)}
+[data-testid="stSidebar"] [data-testid="stExpander"] details{border-radius:15px;border:1px solid rgba(128,128,128,.16);
+background:rgba(255,255,255,.72);box-shadow:0 1px 8px rgba(40,20,80,.05)}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary{padding-top:.7rem;padding-bottom:.7rem}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p{font-weight:700;font-size:.92rem}
+.lat-hd{display:flex;align-items:center;gap:11px;margin:-10px 0 2px}
+.lat-hd .lg{width:48px;height:48px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;
+font-size:1.65rem;background:linear-gradient(145deg,rgba(124,58,237,.2) 0%,rgba(214,69,69,.15) 100%);
+box-shadow:0 2px 10px rgba(124,58,237,.16)}
+.lat-hd b{display:block;font-size:1.1rem;line-height:1.1;letter-spacing:-.01em}
+.lat-hd .t2{display:inline-block;font-size:.64rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+margin-top:3px;background:linear-gradient(90deg,#7c3aed 0%,#d64545 100%);-webkit-background-clip:text;
+background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.lat-hd small{display:block;font-size:.7rem;opacity:.62;line-height:1.3;margin-top:2px}
+.lat-cd{border-radius:15px;border:1px solid rgba(128,128,128,.16);background:rgba(255,255,255,.72);
+box-shadow:0 1px 8px rgba(40,20,80,.05);padding:11px 12px;margin:2px 0;font-size:.8rem;text-align:left}
+.lat-cd .hd{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.lat-cd .hd b{font-size:.86rem}.lat-cd .hd small{margin-left:auto;font-size:.7rem;opacity:.6;white-space:nowrap}
+.lat-cd .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.lat-cd .k2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lat-cd .k2>div{border-radius:11px;padding:7px 9px;background:rgba(128,128,128,.07);min-width:0}
+.lat-cd .k2 small{display:block;font-size:.64rem;opacity:.65;font-weight:700;letter-spacing:.02em}
+.lat-cd .k2 b{display:block;font-size:1.02rem;line-height:1.25;margin-top:1px}
+.lat-cd .br{height:6px;border-radius:99px;background:rgba(128,128,128,.14);overflow:hidden;margin:9px 0 2px}
+.lat-cd .br i{display:block;height:100%;border-radius:99px}
+.lat-cd .fx{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:7px;font-size:.7rem}
+.lat-cd .fx em{font-style:normal;opacity:.6;margin-right:2px}
+.lat-cd .fx span{border-radius:99px;padding:1px 8px;background:rgba(128,128,128,.1);font-weight:700}
+.lat-cd .fx span.on{background:rgba(59,111,214,.12);color:#3b6fd6}
+.lat-cd .fx span.av{background:rgba(194,59,59,.1);color:#c23b3b}
+.lat-cd .rw{display:grid;grid-template-columns:1.5rem minmax(0,1fr);gap:2px 6px;align-items:start;padding:6px 0;
+border-bottom:1px solid rgba(128,128,128,.1)}
+.lat-cd .rw:last-of-type{border-bottom:none}
+.lat-cd .rw .i{font-size:.95rem;line-height:1.2}
+.lat-cd .rw small{display:block;font-size:.64rem;opacity:.6;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.lat-cd .rw b{font-size:.8rem;font-weight:700}
+.lat-cd .rw .fx{margin-top:3px}
+.lat-cd .ps{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:.74rem}
+.lat-cd .ps b{font-size:.95rem}
+.lat-sec{font-size:.66rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;opacity:.55;margin:8px 0 -6px 2px}
+.lat-lv{display:grid;gap:6px;margin:4px 0 2px}
+.lat-lv div{border-radius:11px;padding:8px 10px;font-size:.76rem;line-height:1.4;border-left:3px solid}
+.lat-uso{counter-reset:p;margin:2px 0}
+.lat-uso div{display:grid;grid-template-columns:1.45rem minmax(0,1fr);gap:8px;align-items:start;font-size:.78rem;
+line-height:1.4;margin:0 0 8px}
+.lat-uso div::before{counter-increment:p;content:counter(p);width:1.45rem;height:1.45rem;border-radius:50%;
+display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:800;color:#fff;
+background:linear-gradient(135deg,#7c3aed 0%,#d64545 100%)}
+.lat-ft{font-size:.68rem;opacity:.55;text-align:center;line-height:1.5;margin:6px 4px 0}
 </style>"""
 
 def _sbn(v, d=1):
@@ -367,10 +415,12 @@ def _sbn(v, d=1):
 
 
 sb = st.sidebar
-sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">🎭</div><div><b>Senhor Mercado · Maníaco depressivo</b>'
-            '<span>Graham + Bazin, ações que caíram e valem a pena</span></div></div>', unsafe_allow_html=True)
+sb.markdown(SB_CSS + '<div class="lat-hd sbb"><div class="lg">🎭</div><div><b>Senhor Mercado</b>'
+            '<span class="t2">Maníaco depressivo</span><small>Graham + Bazin: ações que caíram e valem a pena</small>'
+            '</div></div>', unsafe_allow_html=True)
 _sb_status = sb.container()          # preenchido depois que os dados chegam
 _sb_resumo = sb.container()          # filtros ativos e quantas ações passam
+sb.markdown('<div class="lat-sec">⚙️ Ajustes</div>', unsafe_allow_html=True)
 
 with sb.expander("🧭 Universo de ações"):
     so_besst = st.toggle("Analisar só os setores do BESST", key="sb_besst",
@@ -407,11 +457,12 @@ with sb.expander("📚 Critérios dos livros"):
         "Receita mínima para 'tamanho adequado' (R$ bi)", 0.0, 100.0, step=0.5, key="sb_rec",
         help="Graham pedia US$ 100 milhões de vendas em 1972, cerca de R$ 4 bilhões hoje.") * 1e9
     st.markdown(
-        '<div class="sbt">'
-        f'<div>📗 <b>Graham:</b> o rendimento dos lucros (L/P) é comparado com {_sbn(taxa_rf, 2)}% da renda fixa; '
-        f'empresa de bom tamanho fatura ao menos R$ {_sbn(receita_min / 1e9, 1)} bi.</div>'
-        f'<div>📘 <b>Bazin:</b> preço teto = dividendo anual × {_sbn(100 / dy_min, 2)} '
-        f'(para render {_sbn(dy_min, 1)}% ao ano).</div></div>', unsafe_allow_html=True)
+        '<div class="lat-lv">'
+        f'<div style="border-color:#3b6fd6;background:rgba(59,111,214,.07)">📘 <b>Graham:</b> o rendimento dos lucros '
+        f'(L/P) é comparado com {_sbn(taxa_rf, 2)}% da renda fixa; empresa de bom tamanho fatura ao menos '
+        f'R$ {_sbn(receita_min / 1e9, 1)} bi.</div>'
+        f'<div style="border-color:#1f8a4c;background:rgba(31,138,76,.07)">📗 <b>Bazin:</b> preço teto = dividendo anual × '
+        f'{_sbn(100 / dy_min, 2)} (para render {_sbn(dy_min, 1)}% ao ano).</div></div>', unsafe_allow_html=True)
 
 with sb.expander("📉 Filtros de queda"):
     st.caption("Valem para o Ranking de quedas, as Oportunidades (Sr. Mercado × valor) e, se você ligar, "
@@ -470,14 +521,15 @@ except Exception:                    # o quadro é só informativo: nunca derrub
 
 with sb.expander("❓ Como usar"):
     st.markdown(
-        '<div class="sbt">'
-        '<div>1. Comece em <b>Ações em promoção</b>: são as que os dois livros comprariam hoje.</div>'
-        '<div>2. Toque num ticker para abrir a <b>análise completa</b>, com nota, Graham, Bazin e gráfico.</div>'
-        '<div>3. Em <b>Sr. Mercado × valor</b> veja quem caiu muito e ainda tem margem de segurança.</div>'
-        '<div>4. <b>Dividendos (Bazin)</b> mostra o preço teto e a renda; <b>Lições</b> explica os conceitos.</div>'
-        '<div>5. Ajuste a taxa da renda fixa quando os juros mudarem: ela muda as contas dos dois livros.</div>'
-        '<div style="opacity:.7">Não é recomendação de investimento: é uma leitura dos livros sobre dados públicos.'
-        '</div></div>', unsafe_allow_html=True)
+        '<div class="lat-uso">'
+        '<div><span>Comece em <b>Ações em promoção</b>: são as que os dois livros comprariam hoje.</span></div>'
+        '<div><span>Toque num ticker para abrir a <b>análise completa</b>, com nota, Graham, Bazin e gráfico.</span></div>'
+        '<div><span>Em <b>Sr. Mercado × valor</b> veja quem caiu muito e ainda tem margem de segurança.</span></div>'
+        '<div><span><b>Dividendos (Bazin)</b> mostra o preço teto e a renda; <b>Lições</b> explica os conceitos.</span></div>'
+        '<div><span>Ajuste a taxa da renda fixa quando os juros mudarem: ela muda as contas dos dois livros.</span></div>'
+        '</div>', unsafe_allow_html=True)
+sb.markdown('<div class="lat-ft">📘 O Investidor Inteligente · 📗 Faça Fortuna com Ações<br>Dados públicos de Yahoo, '
+            'CVM e B3. Não é recomendação de investimento.</div>', unsafe_allow_html=True)
 
 st.markdown("""<style>
 .apph{display:flex;align-items:center;gap:14px;margin:22px 0 10px}
@@ -530,15 +582,31 @@ _reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Inv
 faltando = sorted(set(universo) - set(dados))
 _ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
 _n_ok = len(dados)
-_sb_status.markdown(
-    '<div class="sbs">'
-    f'<div class="ln"><span>Ações com dados</span><span class="{"av" if faltando else "ok"}">{_n_ok} de {len(universo)}</span></div>'
-    + (f'<div class="ln"><span>Última cotação</span><span>{_ult:%d/%m/%Y}</span></div>' if _ult is not None and pd.notna(_ult) else "")
-    + f'<div class="ln"><span>Baixado às</span><span>{hora_carga(universo):%H:%M}</span></div>'
-    + (f'<div class="ln"><span>Sem dados</span><span class="av">{", ".join(faltando)}</span></div>' if faltando else "")
-    + '<div style="opacity:.65;margin-top:4px">Cotações: ' + ", ".join(f"{k_} {n_}" for k_, n_ in _fp.items())
-    + " · fundamentos: " + ", ".join(f"{k_} {n_}" for k_, n_ in _ff.items()) + '</div></div>',
-    unsafe_allow_html=True)
+def _sb_cartao_dados():
+    """Cartão da lateral: se os dados estão em dia, quantas ações têm dados e de onde vieram."""
+    from html import escape as esc
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").tz_localize(None).normalize()
+    tem_ult = _ult is not None and pd.notna(_ult)
+    atraso = tem_ult and len(pd.bdate_range(pd.Timestamp(_ult).normalize() + pd.Timedelta(days=1), hoje_)) > 2
+    cor, txt = (("#c23b3b", "Faltam dados") if faltando else ("#b7791f", "Cotações atrasadas") if atraso
+                else ("#1f8a4c", "Dados em dia"))
+    pct_ = _n_ok / len(universo) * 100 if universo else 0
+    chips = lambda d_: "".join(f'<span>{esc(str(k_))} {n_}</span>' for k_, n_ in d_.items())
+    return ('<div class="lat-cd">'
+            f'<div class="hd"><span class="dot" style="background:{cor};box-shadow:0 0 0 3px {cor}2e"></span>'
+            f'<b style="color:{cor}">{txt}</b><small>baixados às {hora_carga(universo):%H:%M}</small></div>'
+            '<div class="k2">'
+            f'<div><small>Ações com dados</small><b style="color:{"#c23b3b" if faltando else "#1f8a4c"}">{_n_ok} '
+            f'<span style="font-size:.74rem;opacity:.6;color:initial">de {len(universo)}</span></b></div>'
+            f'<div><small>Última cotação</small><b>{f"{_ult:%d/%m/%Y}" if tem_ult else "—"}</b></div></div>'
+            f'<div class="br"><i style="width:{pct_:.0f}%;background:{cor}"></i></div>'
+            + (f'<div class="fx"><em>Sem dados:</em>' + "".join(f'<span class="av">{esc(t)}</span>' for t in faltando[:8])
+               + '</div>' if faltando else "")
+            + f'<div class="fx"><em>Cotações</em>{chips(_fp)}</div>'
+            f'<div class="fx"><em>Fundamentos</em>{chips(_ff)}</div></div>')
+
+
+_sb_status.markdown(_sb_cartao_dados(), unsafe_allow_html=True)
 
 def _status_dados():
     """Uma linha no topo: dados em dia (verde) ou o que está atrasado ou faltando, e o que isso afeta."""
@@ -598,10 +666,30 @@ _ativos = [r_ for r_, on_ in [("Graham ou Bazin", so_graham), ("RSI < 30", so_so
                                 (f"{horizonte.replace(' %', '')} ≤ −{queda_min}%", bool(queda_min))] if on_]
 if horizonte != "Pontuação de queda":
     _ativos.insert(0, f"Ordem: {horizonte.replace(' %', '')}")
-_sb_resumo.markdown(
-    '<div class="sbc">' + ("".join(f"<span>{r_}</span>" for r_ in _ativos) if _ativos
-                           else '<span class="n">Sem filtros de queda</span>')
-    + f'<span class="n">{len(f)} de {len(tab)} ações passam</span></div>', unsafe_allow_html=True)
+def _sb_cartao_ajustes():
+    """Cartão da lateral com o que está valendo: universo, contas dos livros, filtros e quantas ações passam."""
+    from html import escape as esc
+    if so_besst:
+        n_s = len(st.session_state.get("sb_besst_sel") or [])
+        uni_ = "Setores do BESST" + ("" if n_s == len(a.BESST) else f" ({n_s} de {len(a.BESST)})")
+    else:
+        n_s = len(st.session_state.get("sb_setores") or [])
+        uni_ = "Todos os setores" if n_s == len(a.SETORES) else f"{n_s} {'setor' if n_s == 1 else 'setores'}"
+    pct_ = len(f) / len(tab) * 100 if len(tab) else 0
+    return ('<div class="lat-cd"><div class="hd"><b>🎛️ O que está valendo</b></div>'
+            f'<div class="rw"><span class="i">🧭</span><div><small>Universo</small><b>{esc(uni_)} · {len(universo)} '
+            f'{"ação" if len(universo) == 1 else "ações"}</b></div></div>'
+            f'<div class="rw"><span class="i">📚</span><div><small>Contas dos livros</small><b>renda fixa {f"{taxa_rf:g}".replace(".", ",")}% · '
+            f'Bazin {f"{dy_min:g}".replace(".", ",")}%</b></div></div>'
+            '<div class="rw"><span class="i">📉</span><div><small>Filtros de queda</small>'
+            + ('<div class="fx">' + "".join(f'<span class="on">{esc(r_)}</span>' for r_ in _ativos) + '</div>'
+               if _ativos else '<b style="opacity:.7">nenhum</b>') + '</div></div>'
+            f'<div class="ps"><span>Ações que passam</span><b>{len(f)} <span style="font-size:.72rem;opacity:.6">de '
+            f'{len(tab)}</span></b></div><div class="br"><i style="width:{pct_:.0f}%;'
+            'background:linear-gradient(90deg,#7c3aed 0%,#d64545 100%)"></i></div></div>')
+
+
+_sb_resumo.markdown(_sb_cartao_ajustes(), unsafe_allow_html=True)
 
 def l_preco(tk: str) -> float:
     return float(tab.set_index("Ticker").loc[tk, "Preço (R$)"])
