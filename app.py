@@ -112,7 +112,7 @@ st.markdown("""<style>
 /* botões do topo (Share, estrela, editar, GitHub, Deploy, menu ⋮ e o » da lateral): fica só o indicador de carregando.
    A lateral abre pelo botão "Ajustes e filtros" do cabeçalho do app. */
 [data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],[data-testid="stMainMenu"],
-[data-testid="stExpandSidebarButton"]{display:none!important}
+[data-testid="stExpandSidebarButton"],[data-testid="stStatusWidget"] button{display:none!important}
 @media (max-width: 640px){
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
