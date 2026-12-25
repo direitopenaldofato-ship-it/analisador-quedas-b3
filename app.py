@@ -51,7 +51,7 @@ st.set_page_config(page_title="Quedas B3", page_icon=Image.open(_ICONE) if _ICON
 # Ícone e nome para "Adicionar à Tela de Início" no iPhone. No Streamlit Cloud o app roda dentro de uma
 # página externa (mesmo domínio); o Safari lê o apple-touch-icon dessa página, então o inserimos lá.
 URL_ICONE = ("https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
-             "static/icone-180.png?v=2")
+             "static/icone-180.png?v=3")
 components.html(f"""<script>
 for (const w of [window.parent, window.top]) {{
   try {{
@@ -101,6 +101,39 @@ st.markdown("""<style>
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
 }
+/* abas principais: grade de 3 colunas, ícone em cima do nome, a aberta em destaque */
+[role="tablist"]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px!important;
+padding:6px 0 12px!important;overflow:visible!important;width:100%}
+@media (min-width:900px){[role="tablist"]{grid-template-columns:repeat(9,minmax(0,1fr))}}
+[role="tablist"]::-webkit-scrollbar{display:none}
+[role="tablist"]::after,[role="tablist"]::before,[data-testid="stTab"]::after,[data-testid="stTab"]::before{display:none!important}
+[data-testid="stTabs"] .react-aria-SelectionIndicator{display:none!important}
+[data-testid="stTab"]{display:flex!important;align-items:center;justify-content:center;min-width:0;min-height:66px;
+height:auto!important;padding:8px 4px!important;margin:0!important;background:rgba(128,128,128,.07);
+border:1px solid rgba(128,128,128,.20);border-radius:15px;white-space:normal;transition:background .15s,box-shadow .15s}
+[data-testid="stTab"] [data-testid="stMarkdownContainer"]{width:100%}
+[data-testid="stTab"] p{font-size:.72rem!important;font-weight:700;margin:0!important;line-height:1.15;
+text-align:center!important;-webkit-hyphens:none!important;hyphens:none!important;overflow-wrap:normal}
+[data-testid="stTab"] p::before{display:block;font-size:1.35rem;line-height:1;margin:0 0 5px}
+[data-testid="stTab"][aria-selected="true"]{background:linear-gradient(135deg,#d64545 0%,#a8326e 100%);
+border-color:transparent;box-shadow:0 4px 12px rgba(214,69,69,.32)}
+[data-testid="stTab"][aria-selected="true"] p{color:#fff!important}
+[data-testid="stTab"][data-key="0"] p::before{content:"🗓️"}[data-testid="stTab"][data-key="1"] p::before{content:"🏷️"}[data-testid="stTab"][data-key="2"] p::before{content:"💼"}[data-testid="stTab"][data-key="3"] p::before{content:"🎭"}[data-testid="stTab"][data-key="4"] p::before{content:"💰"}[data-testid="stTab"][data-key="5"] p::before{content:"📉"}[data-testid="stTab"][data-key="6"] p::before{content:"🏭"}[data-testid="stTab"][data-key="7"] p::before{content:"🔎"}[data-testid="stTab"][data-key="8"] p::before{content:"📚"}
+/* seletores de seção: trilho cinza com a opção escolhida em destaque, no estilo do iPhone */
+[role="radiogroup"]:has(> button[data-variant="segmented_control"]){background:rgba(128,128,128,.12);border-radius:13px;
+padding:3px;gap:3px!important}
+button[data-variant="segmented_control"]{border:none!important;border-radius:10px!important;background:transparent!important;
+box-shadow:none!important;min-height:34px}
+button[data-variant="segmented_control"] p{font-weight:600}
+button[data-variant="segmented_control"][aria-checked="true"]{background:#fff!important;color:#d64545!important;
+box-shadow:0 1px 5px rgba(0,0,0,.16)!important}
+button[data-variant="segmented_control"][aria-checked="true"] p{color:#d64545!important;font-weight:750}
+/* pílulas de filtro: cinza claro e a escolhida preenchida */
+button[data-variant="pills"]{border-radius:999px!important;border:1px solid rgba(128,128,128,.22)!important;
+background:rgba(128,128,128,.06)!important}
+button[data-variant="pills"][data-selected="true"],button[data-variant="pills"][aria-pressed="true"]{background:linear-gradient(135deg,#d64545 0%,#a8326e 100%)!important;
+border-color:transparent!important;box-shadow:0 2px 8px rgba(214,69,69,.28)!important}
+button[data-variant="pills"][data-selected="true"] p,button[data-variant="pills"][aria-pressed="true"] p{color:#fff!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{text-align:justify;
 -webkit-hyphens:auto;hyphens:auto}
 .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:.4rem 0 1rem}
@@ -196,13 +229,14 @@ def sinal(x):
     return "verde" if x >= 0 else "vermelho"
 
 
-def mostrar(fig, altura_pc, altura_cel=None, clique=None):
+def mostrar(fig, altura_pc, altura_cel=None, clique=None, tk_de="y", leg_y=None):
     """Plota com altura adequada e sem capturar o toque (deixa a página rolar no celular).
     clique = nome: tocar numa barra/ponto abre a análise da ação (o ticker vem do eixo y)."""
     fig.update_layout(height=(altura_cel or altura_pc) if CELULAR else altura_pc, separators=",.")
     if CELULAR:
         tem_eixo = bool(fig.layout.xaxis.title.text)
-        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=-0.35 if tem_eixo else -0.12))
+        fig.update_layout(dragmode=False, legend=dict(orientation="h", y=leg_y if leg_y is not None else
+                                                      (-0.35 if tem_eixo else -0.12)))
     if CELULAR or clique:
         # Eixos travados: arrastar o dedo rola a página em vez de mover o gráfico.
         fig.update_xaxes(fixedrange=True)
@@ -215,7 +249,11 @@ def mostrar(fig, altura_pc, altura_cel=None, clique=None):
     ev = st.plotly_chart(fig, width="stretch", config=cfg, on_select="rerun", selection_mode="points",
                          key=f"graf_{clique}")
     pts = list(getattr(ev.selection, "points", []) or []) if ev else []
-    tk = pts[0].get("y") if pts else None
+    if pts and tk_de == "customdata":
+        cd_ = pts[0].get("customdata")
+        tk = cd_[0] if isinstance(cd_, (list, tuple)) and cd_ else cd_
+    else:
+        tk = pts[0].get("y") if pts else None
     chave = f"ult_graf_{clique}"
     if tk and tk != st.session_state.get(chave):
         st.session_state[chave] = tk
@@ -319,7 +357,7 @@ def _sbn(v, d=1):
 
 
 sb = st.sidebar
-sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">📉</div><div><b>Senhor Mercado - Maníaco depressivo</b>'
+sb.markdown(SB_CSS + '<div class="sbb"><div class="lg">🎭</div><div><b>Senhor Mercado · Maníaco depressivo</b>'
             '<span>Graham + Bazin, ações que caíram e valem a pena</span></div></div>', unsafe_allow_html=True)
 _sb_status = sb.container()          # preenchido depois que os dados chegam
 _sb_resumo = sb.container()          # filtros ativos e quantas ações passam
@@ -400,10 +438,23 @@ with sb.expander("❓ Como usar"):
         '<div style="opacity:.7">Não é recomendação de investimento: é uma leitura dos livros sobre dados públicos.'
         '</div></div>', unsafe_allow_html=True)
 
-st.title("📉 Senhor Mercado - Maníaco depressivo")
-st.caption("Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e "
-           "dividendos de pelo menos 6% (Bazin). Baseado em *O Investidor Inteligente* e *Faça Fortuna com "
-           "Ações*.")
+st.markdown("""<style>
+.apph{display:flex;align-items:center;gap:14px;margin:22px 0 10px}
+.apph .ic{width:64px;height:64px;flex:none;border-radius:19px;display:flex;align-items:center;justify-content:center;
+font-size:2.3rem;background:linear-gradient(145deg,rgba(124,58,237,.18) 0%,rgba(214,69,69,.14) 100%);
+box-shadow:0 3px 12px rgba(124,58,237,.16)}
+.apph .t1{font-size:2rem;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.apph .t2{font-size:1.02rem;font-weight:800;line-height:1.25;letter-spacing:.06em;text-transform:uppercase;margin-top:3px;
+background:linear-gradient(90deg,#7c3aed 0%,#d64545 100%);-webkit-background-clip:text;background-clip:text;
+color:transparent;-webkit-text-fill-color:transparent;display:inline-block}
+.aps{font-size:.86rem;opacity:.68;line-height:1.5;margin:0 0 14px;text-align:left}
+.aps .lv{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.aps .lv span{border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:700;background:rgba(128,128,128,.11)}
+</style><div class="apph"><div class="ic">🎭</div><div><div class="t1">Senhor Mercado</div>
+<div class="t2">Maníaco depressivo</div></div></div>
+<div class="aps">Compre do Sr. Mercado quando ele está deprimido, mas só com margem de segurança (Graham) e
+dividendos de pelo menos 6% (Bazin).<div class="lv"><span>📘 O Investidor Inteligente</span>
+<span>📗 Faça Fortuna com Ações</span></div></div>""", unsafe_allow_html=True)
 
 if not universo:
     st.info("Escolha ao menos um setor ou digite tickers.")
@@ -1338,6 +1389,9 @@ border-bottom:1px solid rgba(128,128,128,.2)}
 .smf .bar{height:6px;border-radius:3px;background:rgba(128,128,128,.18);margin-top:4px;overflow:hidden}
 .smf .bar div{height:6px}
 .smsub{font-size:.8rem;opacity:.75}
+.smhd{display:flex;align-items:center;gap:12px;margin:2px 0 0}
+.smhd .fc{font-size:2.6rem;line-height:1}.smhd .fx{font-size:1.6rem;font-weight:800;line-height:1.1}
+.smhd .sb{font-size:.8rem;opacity:.7}
 </style>"""
 
 _ORIG_COR = {"mercado": "#8a8f98", "do_setor": "#3b6fd6", "empresa": "#c23b3b"}
@@ -1347,6 +1401,256 @@ _VAL_COR = {"Valor intacto": "#1f8a4c", "Valor caiu um pouco": "#b7791f", "Valor
 
 def _nota_cor(n):
     return "#1f8a4c" if n >= 65 else "#b7791f" if n >= 45 else "#8a8f98"
+
+
+SMX_CSS = """<style>
+.smx{border-radius:14px;padding:12px 14px;margin:8px 0 12px;border:1px solid rgba(128,128,128,.25);text-align:left}
+.smx .t{font-weight:800;font-size:1.02rem;margin-bottom:6px}
+.smx .a{display:grid;grid-template-columns:30px 1fr;gap:2px 8px;padding:8px 0;border-top:1px solid rgba(128,128,128,.15)}
+.smx .a:first-of-type{border-top:none}
+.smx .a .e{font-size:1.25rem;line-height:1.3;text-align:center}
+.smx .a b{font-size:.9rem}.smx .a .d{font-size:.84rem;line-height:1.45;opacity:.9}
+.smx .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.smx .ch a{display:inline-block;border:1px solid rgba(128,128,128,.4);border-radius:11px;padding:1px 9px;font-size:.8rem;
+font-weight:700;text-decoration:none!important}
+.smx .ch a small{font-weight:500;opacity:.7;margin-left:3px}
+.smdp{width:100%;border-collapse:collapse;font-size:.84rem;margin:4px 0}
+.smdp td,.smdp th{padding:7px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.smdp td:first-child,.smdp th:first-child{text-align:left}.smdp th{font-size:.68rem;opacity:.65;font-weight:600}
+.smdp tr.on td{background:rgba(59,111,214,.09);font-weight:700}
+.smdp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.smal{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.14);font-size:.86rem;text-align:left}
+.smal .w{flex:none;width:68px;font-size:.74rem;opacity:.65;padding-top:2px}
+.smal .ev{font-weight:800}
+</style>"""
+_ROSTO = {"Eufórico": "🤩", "Otimista": "🙂", "Indeciso": "😐", "Pessimista": "😟", "Deprimido": "😭"}
+
+
+def _sm_graham_hoje(tab, hm):
+    """O que Graham faria hoje: comprar, esperar, evitar e o que fazer com a sua carteira."""
+    from html import escape as esc
+    dep = pl.deprimidas(tab)
+    fila = sm.na_fila(tab)
+    arm = sm.armadilhas(tab)
+    lk = lambda tks, sub=None: '<div class="ch">' + "".join(
+        f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)}'
+        + (f'<small>{esc(sub(t))}</small>' if sub else "") + '</a>' for t in tks) + '</div>' if len(tks) else ""
+    t_ = tab.set_index("Ticker")
+    da = lambda t: _pct(t_.loc[t, "Da máx. 52s %"], 0)
+    fx = hm.get("faixa", "")
+    intro = {"Eufórico": "Com euforia, Graham é vendedor, não comprador: o preço está acima do valor na maior parte do mercado.",
+             "Otimista": "Com otimismo, as promoções são poucas. Compre só o que tiver margem e guarde caixa.",
+             "Indeciso": "Sem um humor claro, olhe ação por ação: a margem de cada preço é que decide.",
+             "Pessimista": "Com pessimismo, aparecem boas empresas a preço baixo. É hora de estudar e comprar com margem.",
+             "Deprimido": "Com o mercado deprimido, é o melhor momento para quem tem caixa e sabe o que compra."}.get(fx, "")
+    h = SMX_CSS + f'<div class="smx"><div class="t">🧭 O que Graham faria hoje</div><div style="font-size:.86rem;margin-bottom:4px">{esc(intro)}</div>'
+    top = dep.head(5)["Ticker"].tolist()
+    h += (f'<div class="a"><span class="e">🛒</span><div><b>Estudar para comprar: {len(dep)} '
+          f'{"ação" if len(dep) == 1 else "ações"}</b><div class="d">Caíram forte e ainda passam em Graham ou Bazin. '
+          'Comece pelas de cima.</div>' + lk(top, da) + '</div></div>')
+    if len(fila):
+        perto = fila.sort_values("Falta cair %", ascending=False, na_position="last").head(5)["Ticker"].tolist()
+        h += (f'<div class="a"><span class="e">⏳</span><div><b>Esperar o preço: {len(fila)}</b><div class="d">Boas empresas '
+              'que ainda não entraram em promoção. Mais perto do preço de compra:</div>' + lk(perto) + '</div></div>')
+    if len(arm):
+        h += (f'<div class="a"><span class="e">🚫</span><div><b>Evitar: {len(arm)}</b><div class="d">Caíram, mas sem lucro '
+              'ou sem margem. Preço baixo não é sinônimo de barato.</div>' + lk(arm.head(5)["Ticker"].tolist(), da)
+              + '</div></div>')
+    cart = st.session_state.get("cart", [])
+    if cart:
+        tem = [c["t"] for c in cart if c["t"] in t_.index]
+        dep_s = set(dep["Ticker"])
+        baratas = [t for t in tem if t in dep_s]
+        caras = []
+        for t in tem:
+            r = t_.loc[t]
+            lim = sm.limite_compra(r)
+            if t in dep_s:
+                continue
+            if (pd.notna(r["Da máx. 52s %"]) and r["Da máx. 52s %"] >= -5) and (pd.isna(lim) or r["Preço (R$)"] > lim):
+                caras.append(t)
+        txt = []
+        if baratas:
+            txt.append(f'O Sr. Mercado oferece barato <b>{len(baratas)}</b> das suas: bom lugar para um aporte, se a '
+                       'empresa continua boa.')
+        if caras:
+            txt.append(f'<b>{len(caras)}</b> estão perto da máxima de 52 semanas e acima do preço de compra: Graham '
+                       'não compraria mais delas agora.')
+        if not txt:
+            txt.append('Nenhuma das suas ações está em promoção nem perto da máxima: nada pede pressa.')
+        h += ('<div class="a"><span class="e">💼</span><div><b>Sua carteira</b><div class="d">' + " ".join(txt)
+              + '</div>' + lk(baratas, lambda t: "barata") + lk(caras, lambda t: "perto da máxima") + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
+def _sm_depois(hist, hm):
+    """Tabela: o que o Ibovespa fez depois de cada humor, no histórico disponível."""
+    dp = sm.depois(hist)
+    if dp.empty or dp["n12"].sum() < 50:
+        return
+    st.markdown("##### 📊 O que aconteceu depois de cada humor")
+    fx = hm.get("faixa")
+    linhas = ""
+    for _, r in dp.iterrows():
+        if r["dias"] == 0:
+            continue
+        f6 = _pct(r["med6"], 0) if pd.notna(r["med6"]) else "—"
+        f12 = _pct(r["med12"], 0) if pd.notna(r["med12"]) else "—"
+        al = f'{r["alta12"]:.0f}%' if pd.notna(r["alta12"]) else "—"
+        linhas += (f'<tr class="{"on" if r["faixa"] == fx else ""}"><td><i style="background:{r["cor"]}"></i>{r["faixa"]}'
+                   f'</td><td>{r["dias"]}</td><td>{f6}</td><td>{f12}</td><td>{al}</td></tr>')
+    st.markdown(SMX_CSS + '<table class="smdp"><tr><th>Humor</th><th>Dias</th><th>Ibov. 6 meses depois</th>'
+                '<th>12 meses depois</th><th>Subiu em 12m</th></tr>' + linhas + '</table>', unsafe_allow_html=True)
+    atual = dp[dp["faixa"] == fx]
+    frase = ""
+    if len(atual) and pd.notna(atual["med12"].iloc[0]):
+        a_ = atual.iloc[0]
+        frase = (f"Nos dias em que o Sr. Mercado estava {fx.lower()}, o Ibovespa andou {_pct(a_['med12'], 0)} nos 12 meses "
+                 f"seguintes (mediana) e subiu em {a_['alta12']:.0f}% das vezes. ")
+    st.caption(frase + f"Histórico desde {hist.index[0]:%m/%Y}: poucos anos e dias seguidos parecidos, então é uma "
+               "pista, não uma previsão. Graham: ninguém sabe o humor de amanhã; o que se controla é o preço que se paga.")
+
+
+DSP_CSS = """<style>
+.dsp{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 12px;margin:8px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.dsp .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.dsp .sb{font-size:.8rem;opacity:.7;line-height:1.45;margin:3px 0 10px}
+.dsp .lgd{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.73rem;margin-bottom:12px}
+.dsp .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dsp .lgd i{display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 1px 2px rgba(0,0,0,.25)}
+.dsp .lgd i.rg{width:11px;height:11px;background:none;box-shadow:none;border:2px solid currentColor}
+.dsp .lgd b{font-size:.9rem;color:#8a8f98;line-height:1}
+.dsp .yt{font-size:.68rem;opacity:.6;margin:0 0 6px}
+.dsp .pl{position:relative;margin:0 4px 30px 34px}
+.dsp .zn{position:absolute;left:0;top:0;border-radius:12px 0 0 0;
+background:linear-gradient(150deg,rgba(37,125,224,.20) 0%,rgba(37,125,224,.05) 100%)}
+.dsp .qz{position:absolute;left:7px;top:7px;font-size:.68rem;font-weight:800;color:#fff;background:#257de0;
+border-radius:10px;padding:2px 9px;z-index:1;white-space:nowrap}
+.dsp .ql{position:absolute;font-size:.64rem;opacity:.55;white-space:nowrap}
+.dsp .gy{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(128,128,128,.22)}
+.dsp .gy.z{border-top:1.5px solid rgba(128,128,128,.55)}
+.dsp .gy span{position:absolute;left:-36px;top:-7px;width:31px;text-align:right;font-size:.64rem;opacity:.6}
+.dsp .gx{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(128,128,128,.14)}
+.dsp .gx.v{border-left:1.5px dashed rgba(128,128,128,.5)}
+.dsp .gx span{position:absolute;bottom:-19px;left:0;transform:translateX(-50%);font-size:.64rem;opacity:.6;white-space:nowrap}
+.dsp .gx.v span{font-weight:800;opacity:.8}
+.dsp .xt{text-align:center;font-size:.68rem;opacity:.6;margin-top:-6px}
+.dsp a.pt{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;display:flex;align-items:center;
+justify-content:center;text-decoration:none!important;color:inherit;z-index:2}
+.dsp a.pt i{display:block;width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.28)}
+.dsp a.pt.s{filter:drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.dsp a.pt.s i{width:19px;height:19px;border-radius:0;box-shadow:none;
+clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.dsp a.pt.c:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;
+opacity:.85}
+.dsp a.lb{position:absolute;font-size:.69rem;font-weight:700;line-height:1;color:inherit;text-decoration:none!important;
+white-space:nowrap;z-index:3;letter-spacing:.01em}
+.dsp a.lb.g{opacity:.55;font-weight:600}
+.dsp .pz{border-top:1px solid rgba(128,128,128,.16);margin-top:4px;padding-top:9px;font-size:.82rem}
+.dsp .pz .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.dsp .pz .ch a{display:inline-block;border:1px solid rgba(37,125,224,.4);background:rgba(37,125,224,.06);border-radius:11px;
+padding:2px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.dsp .pz .ch a small{font-weight:600;opacity:.7;margin-left:3px}
+</style>"""
+
+
+def _sm_dispersao(tab):
+    """Gráfico queda × margem de Graham desenhado em HTML: cada ponto é um link para a análise da ação."""
+    from html import escape as esc
+    m = tab.dropna(subset=["Margem de Graham %", "Da máx. 52s %"]).copy()
+    if m.empty:
+        return
+    m["y"] = m["Margem de Graham %"].clip(-100, 300)
+    tem_c = {c["t"] for c in st.session_state.get("cart", [])}
+    x0_ = float(min(m["Da máx. 52s %"].min(), -25)) - 4
+    x1_ = float(max(m["Da máx. 52s %"].max(), -5)) + 3
+    y0_ = float(min(m["y"].min(), -20)) - 18
+    y1_ = float(max(m["y"].max(), 50)) * 1.08 + 22
+    W, H = (300, 330) if CELULAR else (720, 430)
+    X = lambda v: (v - x0_) / (x1_ - x0_) * 100
+    Y = lambda v: (y1_ - v) / (y1_ - y0_) * 100
+    m["_g"] = np.where(m["Aprovada Graham"], 0, np.where(m["Margem de Graham %"] > 0, 1, 2))
+    COR = ["#257de0", "#f47230", "#b4bcc8"]
+    quad = (m["Da máx. 52s %"] <= -20) & (m["Margem de Graham %"] > 0)
+    rot = quad | m["Bazin aprovada"] | m["Ticker"].isin(tem_c) | (m["_g"] < 2)
+
+    # nomes: a posição que não cobre outro ponto, outro nome nem a etiqueta da área
+    pts = [(X(a_) * W / 100, Y(b_) * H / 100, 14 if t_ in tem_c else 9)
+           for a_, b_, t_ in zip(m["Da máx. 52s %"], m["y"], m["Ticker"])]
+    caixas, pos = [(0, 175, 0, 26)], {}
+
+    def custo(b):
+        a0, a1, b0, b1 = b
+        c = sum(1 for px_, py_, r_ in pts if a0 - r_ < px_ < a1 + r_ and b0 - r_ < py_ < b1 + r_)
+        c += sum(3 for c0, c1, d0, d1 in caixas if a0 < c1 and c0 < a1 and b0 < d1 and d0 < b1)
+        c += 5 * (a0 < -30 or a1 > W + 2 or b0 < 0 or b1 > H)
+        return c
+    for _, r in m[rot].sort_values("y", ascending=False).iterrows():
+        px_, py_ = X(r["Da máx. 52s %"]) * W / 100, Y(r["y"]) * H / 100
+        w_, h_ = len(r["Ticker"]) * 6.6 + 2, 12
+        o = 16 if r["Ticker"] in tem_c else 11
+        cand = [("t", (px_ - w_ / 2, px_ + w_ / 2, py_ - o - h_, py_ - o)),
+                ("r", (px_ + o, px_ + o + w_, py_ - h_ / 2, py_ + h_ / 2)),
+                ("l", (px_ - o - w_, px_ - o, py_ - h_ / 2, py_ + h_ / 2)),
+                ("b", (px_ - w_ / 2, px_ + w_ / 2, py_ + o, py_ + o + h_))]
+        k_, bx = min(cand, key=lambda c_: custo(c_[1]))
+        pos[r["Ticker"]] = (k_, o)
+        caixas.append(bx)
+
+    # eixos
+    passo_y = 50 if (y1_ - y0_) <= 450 else 100
+    ty = [v for v in range(int(np.ceil(y0_ / passo_y)) * passo_y, int(y1_) + 1, passo_y) if y0_ + 8 < v < y1_ - 8]
+    tx = [v for v in range(int(np.ceil(x0_ / 10)) * 10, int(x1_) + 1, 10) if x0_ + 1 < v < x1_ - 1]
+    h = (DSP_CSS + '<div class="dsp"><div class="hd">🎯 Onde estão as pechinchas</div>'
+         '<div class="sb">Cada ponto é uma ação. Quanto mais à <b>esquerda</b>, mais ela caiu; quanto mais <b>alto</b>, '
+         'mais barata está em relação ao número de Graham. Toque num ponto para abrir a análise.</div>'
+         '<div class="lgd">'
+         f'<span><i style="background:{COR[0]}"></i>Aprovada por Graham</span>'
+         f'<span><i style="background:{COR[1]}"></i>Abaixo do nº, reprovada</span>'
+         f'<span><i style="background:{COR[2]}"></i>Sem margem</span>'
+         '<span><b>★</b>também Bazin</span>'
+         + ('<span><i class="rg"></i>sua carteira</span>' if tem_c & set(m["Ticker"]) else "")
+         + '</div><div class="yt">↑ margem de Graham</div>'
+         f'<div class="pl" style="height:{H}px">'
+         f'<div class="zn" style="width:{X(-20):.2f}%;height:{Y(0):.2f}%"></div>'
+         '<div class="qz">✦ Caiu e tem margem</div>'
+         f'<div class="ql" style="right:6px;top:7px">tem margem, caiu pouco</div>'
+         f'<div class="ql" style="left:6px;bottom:6px">caiu sem margem</div>'
+         f'<div class="ql" style="right:6px;bottom:6px">caro, perto da máxima</div>')
+    for v in ty:
+        h += (f'<div class="gy{" z" if v == 0 else ""}" style="top:{Y(v):.2f}%"><span>'
+              f'{"+" if v > 0 else "−" if v < 0 else ""}{abs(v)}%</span></div>')
+    if not any(v == 0 for v in ty):
+        h += f'<div class="gy z" style="top:{Y(0):.2f}%"><span>0%</span></div>'
+    for v in tx:
+        h += (f'<div class="gx{" v" if v == -20 else ""}" style="left:{X(v):.2f}%"><span>'
+              f'{"−" if v < 0 else ""}{abs(v)}%</span></div>')
+    # pontos (cinzas por baixo)
+    for _, r in m.sort_values("_g", ascending=False).iterrows():
+        tk, g_ = r["Ticker"], int(r["_g"])
+        cls = "pt" + (" s" if r["Bazin aprovada"] else "") + (" c" if tk in tem_c else "")
+        tit = (f'{tk} · queda {_br(r["Da máx. 52s %"], 0)}% · margem {_pct(r["Margem de Graham %"], 0)} · '
+               f'{r["Classificação de Graham"]}')
+        h += (f'<a class="{cls}" href="{link_acao(tk)}" target="_self" title="{esc(tit)}" '
+              f'style="left:{X(r["Da máx. 52s %"]):.2f}%;top:{Y(r["y"]):.2f}%"><i style="background:{COR[g_]}"></i></a>')
+        if tk in pos:
+            k_, o = pos[tk]
+            tr = {"t": f"translate(-50%,calc(-100% - {o}px))", "r": f"translate({o}px,-50%)",
+                  "l": f"translate(calc(-100% - {o}px),-50%)", "b": f"translate(-50%,{o}px)"}[k_]
+            h += (f'<a class="lb{" g" if g_ == 2 else ""}" href="{link_acao(tk)}" target="_self" '
+                  f'style="left:{X(r["Da máx. 52s %"]):.2f}%;top:{Y(r["y"]):.2f}%;transform:{tr}">{esc(tk)}</a>')
+    h += '</div><div class="xt">← caiu mais · queda desde a máxima de 52 semanas</div>'
+    if quad.any():
+        n_q = int(quad.sum())
+        h += (f'<div class="pz"><b>{n_q} {"pechincha" if n_q == 1 else "pechinchas"}</b> pelo gráfico: caíram 20% ou '
+              'mais e estão abaixo do nº de Graham.<div class="ch">' + "".join(
+                  f'<a class="tk" href="{link_acao(r_["Ticker"])}" target="_self">{esc(r_["Ticker"])}'
+                  f'<small>{_pct(r_["Margem de Graham %"], 0)}</small></a>'
+                  for _, r_ in m[quad].sort_values("Margem de Graham %", ascending=False).iterrows()) + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.caption("Margem acima de 300% aparece no limite de cima. Sem lucro positivo não há número de Graham: essas ações "
+               "não aparecem no gráfico. Pechincha aqui é candidata a estudo, não ordem de compra.")
 
 
 def termometro_sr_mercado(dados, tab):
@@ -1359,28 +1663,55 @@ def termometro_sr_mercado(dados, tab):
         return hist, ib
     v = hm["valor"]
     var = v - hm["um_mes"] if pd.notna(hm["um_mes"]) else np.nan
-    h = SM_CSS + (f'<div style="font-size:1.6rem;font-weight:700;color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+    h = SM_CSS + (f'<div class="smhd"><span class="fc">{_ROSTO.get(hm["faixa"], "")}</span><div>'
+                            f'<div class="fx" style="color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+                            f'<div class="sb">índice {v:.0f} de 100 · '
+                            + ("estável em um mês" if pd.isna(var) or abs(var) < 1 else
+                               f'{"mais deprimido" if var > 0 else "mais animado"} que há um mês ({var:+.0f})')
+                            + '</div></div></div>'
                   f'<div class="smg"><div class="smpt" style="left:{v:.1f}%"></div>'
                   f'<div class="pv" style="left:{min(max(v, 6), 94):.1f}%">{v:.0f}</div></div>'
                   '<div class="smgl"><span>Eufórico</span><span>Otimista</span><span>Indeciso</span>'
                   '<span>Pessimista</span><span>Deprimido</span></div>')
     h += f'<div style="text-align:justify">{esc(hm["leitura"])}</div>'
-    k = [("Abaixo da média de 200 dias", f'{hm["abaixo_mm200"]:.0f}%', "das ações analisadas"),
-         ("Queda mediana", f'{_pct(hm["queda_mediana"], 0)}', "desde a máxima de 52 semanas")]
-    if pd.notna(hm["ibov_da_max"]):
-        k.append(("Ibovespa", f'{_pct(hm["ibov_da_max"], 0)}', "desde a máxima de 52 semanas"))
-    if pd.notna(hm["rend_lucros"]):
-        k.append(("Rendimento dos lucros", f'{_br(hm["rend_lucros"], 1)}%',
-                  f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda '
-                  f'fixa ({_br(taxa_rf, 1)}%)'))
-    k.append(("Mais deprimido que", f'{hm["percentil"]:.0f}% dos dias', f'desde {hm["desde"]:%m/%Y}'))
-    if pd.notna(var):
-        k.append(("Em um mês", "estável" if abs(var) < 1 else f'{var:+.0f} pontos',
-                  f'era {hm["um_mes"]:.0f} há um mês'))
-    h += '<div class="smk">' + "".join(
-        f'<div><span class="cr">{esc(a_)}</span><b>{esc(b_)}</b><span class="smsub">{esc(c_)}</span></div>'
-        for a_, b_, c_ in k) + '</div>'
     st.markdown(h, unsafe_allow_html=True)
+    abaixo = tab.dropna(subset=["vs MM200 %"]).query("`vs MM200 %` < 0").sort_values("vs MM200 %")
+    quedas_ = tab.dropna(subset=["Da máx. 52s %"]).sort_values("Da máx. 52s %")
+    pl_ = tab[tab["P/L"] > 0].assign(EY=lambda d: 100 / d["P/L"]).sort_values("EY", ascending=False)
+    k = [("〰️", "Abaixo da MM200", f'{hm["abaixo_mm200"]:.0f}%', "das ações, na média de 200 dias", "#b7791f",
+          list(abaixo["Ticker"]),
+          {"vals": {r["Ticker"]: f'{_pct(r["vs MM200 %"], 0)} da média' for _, r in abaixo.iterrows()},
+           "vazio": "nenhuma abaixo da média"}),
+         ("📉", "Queda mediana", _pct(hm["queda_mediana"], 0), "desde a máxima de 52 semanas", "#c23b3b",
+          list(quedas_["Ticker"]))]
+    if pd.notna(hm["ibov_da_max"]):
+        nota_ib = ""
+        if ib is not None and len(ib.dropna()):
+            ano_ = ib.dropna().iloc[-252:]
+            nota_ib = f"máxima de {_br(ano_.max(), 0)} em {ano_.idxmax():%d/%m/%y}"
+        k.append(("📊", "Ibovespa", _pct(hm["ibov_da_max"], 0), "desde a máxima de 52 semanas", "#3b6fd6", [],
+                  {"vazio": nota_ib}))
+    if pd.notna(hm["rend_lucros"]):
+        k.append(("💵", "Rendimento dos lucros", f'{_br(hm["rend_lucros"], 1)}%',
+                  f'{_br(abs(hm["premio_rf"]), 1)} p.p. {"acima" if hm["premio_rf"] >= 0 else "abaixo"} da renda fixa '
+                  f'({_br(taxa_rf, 1)}%)', "#1f8a4c" if hm["premio_rf"] >= 0 else "#b7791f", list(pl_["Ticker"]),
+                  {"vals": {r["Ticker"]: f'rende {_br(r["EY"], 1)}%' for _, r in pl_.iterrows()}}))
+    # perto da mínima de 52 semanas: o pessimismo no auge costuma deixar muitas ações no fundo do ano
+    mn_ = tab.dropna(subset=["Mín. 52s (R$)", "Preço (R$)"])
+    mn_ = mn_[mn_["Mín. 52s (R$)"] > 0].assign(DM=lambda d: (d["Preço (R$)"] / d["Mín. 52s (R$)"] - 1) * 100)
+    if len(mn_):
+        perto_ = mn_[mn_["DM"] <= 5].sort_values("DM")
+        k.append(("🧊", "Perto da mínima", f"{len(perto_)} de {len(mn_)}", "a até 5% da mínima do ano", "#0e7c86",
+                  list(perto_["Ticker"]),
+                  {"vals": {r["Ticker"]: ("na mínima" if r["DM"] < 0.5 else f'+{_br(r["DM"], 1)}% da mínima')
+                            for _, r in perto_.iterrows()},
+                   "vazio": "nenhuma no fundo do ano: o pessimismo ainda não virou pânico"}))
+    dmx, vmx = hm["maximo"]
+    k.append(("🎭", "Mais deprimido que", f'{hm["percentil"]:.0f}%', f'dos dias desde {hm["desde"]:%m/%Y}', "#7c3aed", [],
+              {"vazio": f"recorde: {vmx:.0f} de 100 em {dmx:%m/%Y}"}))
+    atalhos(k)
+    _sm_graham_hoje(tab, hm)
+    _sm_depois(hist, hm)
 
     with st.expander("Como o humor é medido e onde ele está mais deprimido"):
         st.markdown(
@@ -1826,6 +2157,50 @@ border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem;text-align:left}
 .bzme{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
 .bzme .bzme-v{margin-left:auto;text-align:right;white-space:nowrap}
 .bzme .bzme-st{display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;color:#fff;margin-top:3px}
+.bzm{margin:4px 0 12px;text-align:left}
+.bzm .hd{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:7px}
+.bzm .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bzm .g>div{border-radius:15px;padding:10px 11px;border:1px solid rgba(128,128,128,.13);min-width:0}
+.bzm .g .i{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+.bzm .g b{display:block;font-size:.88rem;margin-top:8px;line-height:1.25}
+.bzm .g span{display:block;font-size:.74rem;opacity:.72;line-height:1.4;margin-top:3px}
+.bzm .g em{font-style:normal;font-weight:800;opacity:1}
+@media (min-width:700px){.bzm .g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bzx{border-radius:20px;padding:14px 14px 12px;margin:6px 0 14px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.bzx .hd{display:flex;align-items:center;gap:12px}
+.bzx .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.bzx .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.bzx .hd b{display:block;font-size:1.2rem;line-height:1.25}
+.bzx .tx{font-size:.86rem;line-height:1.5;opacity:.85;margin-top:9px}
+.bzx .cmp{margin-top:12px;border-radius:15px;background:rgba(255,255,255,.75);border:1px solid rgba(128,128,128,.12);
+padding:10px 12px}
+.bzx .cmp .r{display:grid;grid-template-columns:7.2rem minmax(0,1fr) 3.4rem;gap:9px;align-items:center;margin:5px 0;
+font-size:.78rem}
+.bzx .cmp .r .bx{height:12px;border-radius:99px;background:rgba(128,128,128,.12);position:relative;overflow:hidden}
+.bzx .cmp .r .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.bzx .cmp .r b{text-align:right;font-size:.95rem}
+.bzx .cmp .v{font-size:.76rem;line-height:1.45;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.12)}
+.bzx .cmp .v span{opacity:.75}
+.bzx .st{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.6;margin:14px 0 7px}
+.bzx .pd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.bzx .pd a{display:block;border-radius:15px;padding:10px 10px 9px;text-decoration:none!important;color:inherit!important;
+background:rgba(255,255,255,.8);border:1px solid rgba(31,138,76,.22);min-width:0}
+.bzx .pd .m{display:flex;justify-content:space-between;align-items:center;font-size:1.15rem;line-height:1}
+.bzx .pd .m em{font-style:normal;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 7px;
+background:rgba(31,138,76,.12);color:#1f8a4c}
+.bzx .pd .t{display:block;font-weight:800;font-size:.98rem;color:#1f8a4c;margin-top:5px}
+.bzx .pd .nb{height:6px;border-radius:99px;background:rgba(128,128,128,.14);margin:7px 0 4px;overflow:hidden}
+.bzx .pd .nb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6fcf97 0%,#1f8a4c 100%)}
+.bzx .pd small{display:block;font-size:.68rem;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bzx .pd small b{opacity:1}
+.bzx .al{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:9px;font-size:.82rem;
+line-height:1.45}
+.bzx .al .i2{font-size:1.15rem;line-height:1.15}
+.bzx .al b.h{display:block;font-size:.86rem}
+.bzx .al .tg{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.bzx .al .tg a{border-radius:9px;padding:2px 9px;font-size:.76rem;font-weight:800;text-decoration:none!important;
+background:rgba(255,255,255,.75);border:1px solid}
 </style>"""
 
 
@@ -1841,41 +2216,101 @@ def _bz_falha(tk):
     return "; ".join(out)
 
 
+def _bz_metodo():
+    """As regras do método de Bazin em quatro blocos (no lugar do parágrafo corrido)."""
+    regras = [("💵", "#1f8a4c", "O dividendo é a razão", "a única razão para ter ações, segundo Bazin"),
+              ("🏷️", "#3b6fd6", "Preço teto", f"no máximo <em>{_br(100 / dy_min, 2)}×</em> o dividendo anual "
+                                             f"(yield de {dy_min:g}%)"),
+              ("📅", "#b7791f", "Três anos pagando", f"pelo menos {dy_min:g}% ao ano, com regularidade e sem dívida "
+                                                    "excessiva"),
+              ("🚪", "#c23b3b", "Regra de venda", f"yield abaixo de {dy_min:g}% por dois anos seguidos")]
+    return (BZT_CSS + '<div class="bzm"><div class="hd">📗 O método de Bazin em 4 regras</div><div class="g">'
+            + "".join(f'<div style="background:linear-gradient(160deg,{_rgba_hex(c_, .1)} 0%,{_rgba_hex(c_, .02)} 70%)">'
+                      f'<span class="i" style="background:{_rgba_hex(c_, .15)}">{i_}</span><b>{t_}</b><span>{d_}</span></div>'
+                      for i_, c_, t_, d_ in regras) + '</div></div>')
+
+
 def _bz_hoje(tab, ab, info, ag):
     """Resumo no topo: o que Bazin faria hoje."""
     from html import escape as esc
     dy_ab = ab["DY médio 3a %"].mean() if len(ab) else np.nan
     vd_ = dv.venderia(tab)
-    if ab.empty:
-        h = (f'<div class="bzh neg"><div class="t">🧭 Bazin hoje: nada passa</div><div class="l">Nenhuma ação paga '
-             f'{dy_min:g}% ao ano há 3 anos pelo preço de hoje. Para Bazin, então, o dinheiro fica na renda fixa '
-             f'({_br(taxa_rf, 1)}% ao ano) até o Sr. Mercado baixar os preços.</div></div>')
-        return BZT_CSS + h
-    top = ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False).head(3)
-    comp_ = (f'{_br(dy_ab - taxa_rf, 1)} p.p. acima da renda fixa ({_br(taxa_rf, 1)}%).' if dy_ab >= taxa_rf else
-             f'abaixo da renda fixa ({_br(taxa_rf, 1)}%). Bazin comparava sempre os dois: a ação só compensa porque o '
-             f'dividendo de uma boa empresa cresce com o lucro, e o juro da renda fixa não.')
-    h = (f'<div class="bzh"><div class="t">🧭 Bazin hoje: {len(ab)} '
-         f'{"ação aprovada" if len(ab) == 1 else "ações aprovadas"}</div>'
-         f'<div class="l">Passam em todos os critérios do livro e rendem em média <b>{_br(dy_ab, 1)}% ao ano</b> em '
-         f'dividendos (média de 3 anos sobre o preço de hoje), {comp_}</div>'
-         '<div class="l"><b>Melhores notas:</b></div><div class="ch">'
-         + "".join(f'<a class="tk" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
-                   f'<small>nota {r["_n"]} · {_br(r["DY médio 3a %"], 1)}%</small></a>' for _, r in top.iterrows())
-         + '</div>')
+    ok_ = not ab.empty
+    cor = "#1f8a4c" if ok_ else "#c23b3b"
+    titulo = (f'{len(ab)} {"ação aprovada" if len(ab) == 1 else "ações aprovadas"}' if ok_ else "nenhuma ação passa")
+    h = (f'<div class="bzx" style="background:linear-gradient(165deg,{_rgba_hex(cor, .12)} 0%,{_rgba_hex(cor, .02)} 60%);'
+         f'border:1px solid {_rgba_hex(cor, .28)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .15)}">'
+         f'🧭</span><div><small>Bazin hoje</small><b style="color:{cor}">{titulo}</b></div></div>')
+    if not ok_:
+        h += (f'<div class="tx">Nenhuma ação paga {dy_min:g}% ao ano há 3 anos pelo preço de hoje. Para Bazin, então, o '
+              f'dinheiro fica na renda fixa ({_br(taxa_rf, 1)}% ao ano) até o Sr. Mercado baixar os preços.</div>')
+    else:
+        h += ('<div class="tx">Passam em todos os critérios do livro. Quanto rendem em dividendos (média de 3 anos sobre '
+              'o preço de hoje), contra a renda fixa:</div>')
+        mx_ = max(dy_ab, taxa_rf, dy_min) * 1.1
+        barras = [("Aprovadas por Bazin", dy_ab, "#1f8a4c"), ("Renda fixa", taxa_rf, "#3b6fd6"),
+                  ("Mínimo de Bazin", dy_min, "#b7791f")]
+        h += ('<div class="cmp">' + "".join(
+            f'<div class="r"><span>{n_}</span><div class="bx"><i style="width:{v_ / mx_ * 100:.1f}%;background:{c_}"></i></div>'
+            f'<b style="color:{c_}">{_br(v_, 1)}%</b></div>' for n_, v_, c_ in barras)
+            + (f'<div class="v"><b style="color:#1f8a4c">✓ {_br(dy_ab - taxa_rf, 1)} p.p. acima da renda fixa.</b> '
+               '<span>E o dividendo ainda cresce com o lucro; o juro não.</span></div>' if dy_ab >= taxa_rf else
+               f'<div class="v"><b style="color:#b7791f">{_br(taxa_rf - dy_ab, 1)} p.p. abaixo da renda fixa.</b> '
+               '<span>Bazin comparava sempre os dois: a ação compensa porque o dividendo de uma boa empresa cresce com o '
+               'lucro, e o juro da renda fixa não.</span></div>') + '</div>')
+        top = ab.assign(_n=ab["Ticker"].map(lambda t: info[t]["nota"])).sort_values("_n", ascending=False).head(3)
+        med = ["🥇", "🥈", "🥉"]
+        h += ('<div class="st">Melhores notas</div><div class="pd">' + "".join(
+            f'<a href="{link_acao(r["Ticker"])}" target="_self"><span class="m">{med[k_]}<em>nota {r["_n"]}</em></span>'
+            f'<span class="t">{esc(r["Ticker"])} ›</span><div class="nb"><i style="width:{min(max(r["_n"], 0), 100):.0f}%"></i></div>'
+            f'<small>rende <b>{_br(r["DY médio 3a %"], 1)}%</b></small></a>'
+            for k_, (_, r) in enumerate(top.iterrows())) + '</div>')
     prox = ag[ag["Ainda dá tempo"] & ag["Ticker"].isin(tab["Ticker"])].sort_values("Data com")
     if len(prox):
         u = prox.iloc[0]
         pr_ = tab.set_index("Ticker")["Preço (R$)"].get(u["Ticker"], np.nan)
-        h += (f'<div class="l">💰 <b>Próxima data com:</b> {esc(u["Ticker"])} em {u["Data com"]:%d/%m}, '
+        h += (f'<div class="al" style="background:rgba(59,111,214,.09)"><span class="i2">💰</span><div>'
+              f'<b class="h" style="color:#3b6fd6">Próxima data com: {esc(u["Ticker"])} em {u["Data com"]:%d/%m}</b>'
               f'R$ {_br(u["Valor (R$)"], 4).rstrip("0").rstrip(",")} por ação'
               + (f' ({_br(u["Valor (R$)"] / pr_ * 100, 2)}% do preço)' if pd.notna(pr_) and pr_ else "")
-              + '. Quem tiver a ação no fim desse dia recebe.</div>')
+              + '. Quem tiver a ação no fim desse dia recebe.</div></div>')
     if len(vd_):
-        h += (f'<div class="l">🔴 <b>{len(vd_)} {"ação está" if len(vd_) == 1 else "ações estão"} na regra de venda</b> '
-              f'(yield abaixo de {dy_min:g}% por 2 anos): ' + ", ".join(esc(t) for t in vd_["Ticker"].head(6))
-              + ("…" if len(vd_) > 6 else "") + '.</div>')
+        h += (f'<div class="al" style="background:rgba(194,59,59,.08)"><span class="i2">🚪</span><div>'
+              f'<b class="h" style="color:#c23b3b">{len(vd_)} {"ação está" if len(vd_) == 1 else "ações estão"} na regra '
+              f'de venda</b>Yield abaixo de {dy_min:g}% por 2 anos: Bazin trocaria por uma ação que pague mais.'
+              '<div class="tg">' + "".join(f'<a href="{link_acao(t)}" target="_self" style="color:#c23b3b;'
+                                           f'border-color:rgba(194,59,59,.35)">{esc(t)} ›</a>' for t in vd_["Ticker"].head(8))
+              + ('<span style="font-size:.74rem;opacity:.7;align-self:center">e mais ' + str(len(vd_) - 8) + '</span>'
+                 if len(vd_) > 8 else "") + '</div></div></div>')
     return BZT_CSS + h + '</div>'
+
+
+def _bz_a_receber(cart):
+    """Cartão com os proventos já anunciados na B3 que a carteira ainda vai receber (o próximo primeiro)."""
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    try:
+        pv_ = ct.proventos(cart, do.proventos, hoje_)
+    except Exception:
+        pv_ = {"receber": [], "garantir": []}
+    itens = [dict(x, garantido=True) for x in pv_["receber"]] + [dict(x, garantido=False) for x in pv_["garantir"]]
+    data_ = lambda x: x["pagamento"] or x["data_com"]
+    por_tk: dict = {}
+    for x in sorted(itens, key=data_):
+        p_ = por_tk.setdefault(x["t"], {"total": 0.0, "prox": data_(x), "garantido": x["garantido"]})
+        p_["total"] += x["total"]
+    total = sum(p_["total"] for p_ in por_tk.values())
+    rs_ = lambda v: f"R$ {_br(v, 2 if abs(v) < 100 else 0)}"
+    dm_ = lambda iso: f"{iso[8:10]}/{iso[5:7]}"
+    ords = sorted(por_tk, key=lambda t: por_tk[t]["prox"])
+    if ords:
+        t0 = ords[0]
+        leg = f"próximo: {t0} em {dm_(por_tk[t0]['prox'])}"
+    else:
+        leg = "proventos anunciados na B3"
+    vals = {t: f"{rs_(por_tk[t]['total'])} · {'paga' if por_tk[t]['garantido'] else 'data com'} {dm_(por_tk[t]['prox'])}"
+            for t in ords}
+    return ("💸", "A receber", rs_(total) if ords else "R$ 0", leg, "#3b6fd6", ords,
+            {"vals": vals, "vazio": "nenhum provento anunciado na B3 para as suas ações"})
 
 
 def _bz_minha(tab, info, ag):
@@ -1890,7 +2325,7 @@ def _bz_minha(tab, info, ag):
     reais = lambda v: f"R$&nbsp;{_br(v, 2 if abs(v) < 100 else 0)}"
     pct_ = lambda v: f"{_br(v, 1)}%" if pd.notna(v) else "—"
     grupos = {"comprar": [], "manter": [], "vender": [], "sem": []}
-    renda, custo, fora = 0.0, 0.0, []
+    renda, custo, fora, por_tk = 0.0, 0.0, [], []
     for c in sorted(cart, key=lambda x: -x["q"] * x["pm"]):
         tk = c["t"]
         if tk not in t_.index:
@@ -1942,6 +2377,7 @@ def _bz_minha(tab, info, ag):
         if len(prox):
             pq += (f" 💰 Data com {prox.iloc[0]['Data com']:%d/%m}: você recebe "
                    f"<b>{reais(prox.iloc[0]['Valor (R$)'] * c['q'])}</b>.")
+        por_tk.append((tk, r_ano, yoc, g_))
         grupos[g_].append(
             f'<div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
             f'<span class="cr">{ofn.qtd(c["q"])}</span></div>'
@@ -1962,10 +2398,21 @@ def _bz_minha(tab, info, ag):
              + (f"{nm} {'fica' if nm == 1 else 'ficam'} na carteira, mas sem comprar mais por enquanto. " if nm else "")
              + ("Bazin não vende porque o preço subiu: só quando o dividendo cai abaixo do mínimo por 2 anos ou a "
                 "empresa piora." if not nv else ""))
-    h = (f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}"><div class="n">'
-         f'<div><small>Renda por ano</small><b>{reais(renda)}</b><small>{reais(renda / 12)} por mês</small></div>'
-         f'<div><small>Sobre o que pagou</small><b>{pct_(yoc_t)}</b><small>mínimo de Bazin: {dy_min:g}%</small></div>'
-         f'<div><small>Ações</small><b>{n_ok}</b><small>na análise</small></div></div>{frase}</div>')
+    rs_ = lambda v: f"R$ {_br(v, 2 if abs(v) < 100 else 0)}"
+    p_renda = sorted((x for x in por_tk if x[1] > 0), key=lambda x: -x[1])
+    p_yoc = sorted((x for x in por_tk if pd.notna(x[2]) and x[2] > 0), key=lambda x: -x[2])
+    rot_g = {"comprar": "pode comprar", "manter": "manter", "vender": "venderia", "sem": "sem dividendos"}
+    ordem_g = {"vender": 0, "comprar": 1, "manter": 2, "sem": 3}
+    p_all = sorted(por_tk, key=lambda x: (ordem_g[x[3]], x[0]))
+    atalhos([("💰", "Renda por ano", rs_(renda), f"≈ {rs_(renda / 12)} por mês", "#1f8a4c", [x[0] for x in p_renda],
+              {"vals": {x[0]: f"{rs_(x[1])}/ano" for x in p_renda}, "vazio": "nenhuma paga dividendos"}),
+             ("🎯", "Sobre o que pagou", pct_(yoc_t), f"mínimo de Bazin: {dy_min:g}%",
+              "#1f8a4c" if pd.notna(yoc_t) and yoc_t >= dy_min else "#b7791f", [x[0] for x in p_yoc],
+              {"vals": {x[0]: f"{_br(x[2], 1)}%" for x in p_yoc}, "vazio": "sem dividendos ainda"}),
+             ("🧺", "Ações", n_ok, "na análise de Bazin", "#7c3aed", [x[0] for x in p_all],
+              {"vals": {x[0]: rot_g[x[3]] for x in p_all}}),
+             _bz_a_receber(cart)])
+    h = f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}">{frase}</div>'
     cab = {"comprar": ("✅ Pode comprar mais", "#1f8a4c", "passa em todos os critérios"),
            "manter": ("🟡 Manter, sem comprar mais", "#b7791f", "falta algum critério"),
            "vender": ("🔴 Bazin venderia", "#c23b3b", "regra de venda"),
@@ -2062,6 +2509,471 @@ def _bz_calendario(tab, info, provs):
 
 
 
+MT_CSS = """<style>
+.mtx{border:1px solid rgba(31,138,76,.35);border-radius:14px;padding:10px 13px;margin:6px 0 10px;text-align:left}
+.mtx .pb{height:16px;border-radius:8px;background:rgba(128,128,128,.15);overflow:hidden;margin:6px 0 3px;position:relative}
+.mtx .pb i{display:block;height:100%;background:#1f8a4c;border-radius:8px}
+.mtx .pb span{position:absolute;right:6px;top:0;font-size:.7rem;font-weight:800;line-height:16px}
+.mtx .k{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}
+.mtx .k div{border-radius:10px;padding:7px 9px;background:rgba(128,128,128,.07);font-size:.76rem;line-height:1.3}
+.mtx .k b{display:block;font-size:1.05rem;margin:2px 0}
+.mtx .l{font-size:.86rem;line-height:1.5;margin:6px 0}
+.mtx table{width:100%;border-collapse:collapse;font-size:.83rem;margin-top:4px}
+.mtx td,.mtx th{padding:5px 3px;border:none;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.mtx td:first-child,.mtx th:first-child{text-align:left}.mtx th{font-size:.7rem;opacity:.65;font-weight:600}
+.mtv{border:1px solid rgba(31,138,76,.28);border-radius:20px;padding:14px 14px 12px;margin:6px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(31,138,76,.10) 0%,rgba(31,138,76,0) 42%);box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.mtv .hd{display:flex;align-items:center;gap:12px}
+.mtv .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem;background:rgba(31,138,76,.15)}
+.mtv .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.mtv .hd b{display:block;font-size:1.35rem;line-height:1.2;color:#1f8a4c}
+.mtv .hd b span{font-size:.85rem;font-weight:700;opacity:.75}
+.mtv .pg{margin:14px 0 4px;border-radius:15px;background:rgba(255,255,255,.75);border:1px solid rgba(128,128,128,.12);
+padding:10px 12px}
+.mtv .pg .tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.8rem}
+.mtv .pg .tp b{font-size:1.15rem;color:#1f8a4c}
+.mtv .pg .tp em{font-style:normal;font-weight:800;border-radius:999px;padding:1px 9px;font-size:.74rem;
+background:rgba(31,138,76,.12);color:#1f8a4c;white-space:nowrap}
+.mtv .pb{position:relative;height:14px;border-radius:99px;background:rgba(128,128,128,.14);margin:9px 0 4px;overflow:hidden}
+.mtv .pb i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#6fcf97 0%,#1f8a4c 100%)}
+.mtv .pb u{position:absolute;top:3px;bottom:3px;width:1px;background:rgba(128,128,128,.4)}
+.mtv .pg .sc{display:flex;justify-content:space-between;font-size:.66rem;opacity:.6;font-weight:700}
+.mtv .k4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.mtv .k4>div{border-radius:15px;padding:10px 11px;min-width:0;border:1px solid rgba(128,128,128,.12)}
+.mtv .k4 .i{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+.mtv .k4 small{display:block;font-size:.72rem;font-weight:800;margin-top:8px;opacity:.75}
+.mtv .k4 b{display:block;font-size:1.22rem;line-height:1.2;margin-top:1px;white-space:nowrap}
+.mtv .k4 span{display:block;font-size:.7rem;opacity:.68;line-height:1.35;margin-top:3px}
+.mtv .sec{margin-top:14px;padding-top:11px;border-top:1px solid rgba(128,128,128,.14)}
+.mtv .sec .t{font-weight:800;font-size:.9rem}.mtv .sec .s{font-size:.76rem;opacity:.7;line-height:1.45;margin-top:2px}
+.mtv .ch{position:relative;display:flex;align-items:flex-end;gap:3px;height:110px;margin:12px 0 0;padding-top:4px}
+.mtv .ch i{flex:1;min-width:0;border-radius:5px 5px 2px 2px;background:rgba(31,138,76,.35)}
+.mtv .ch i.f{background:#1f8a4c}
+.mtv .ch .ml{position:absolute;left:0;right:0;border-top:2px dashed #b7791f}
+.mtv .ch .ml span{position:absolute;left:0;top:-17px;font-size:.64rem;font-weight:800;color:#b7791f;
+background:rgba(255,255,255,.85);border-radius:5px;padding:0 4px}
+.mtv .ax{display:flex;justify-content:space-between;font-size:.64rem;opacity:.65;font-weight:700;margin-top:4px}
+.mtv .cp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.mtv .cp>div{border-radius:13px;padding:8px 10px;background:rgba(128,128,128,.07);font-size:.72rem;line-height:1.35}
+.mtv .cp b{display:block;font-size:1.05rem;margin-top:2px}
+.mtv .ap{display:grid;grid-template-columns:5.2rem minmax(0,1fr) 4.4rem;gap:8px;align-items:center;padding:7px 0;
+border-bottom:1px solid rgba(128,128,128,.1);font-size:.82rem}
+.mtv .ap:last-child{border-bottom:none}
+.mtv .ap .bx{height:10px;border-radius:99px;background:rgba(128,128,128,.12);position:relative;overflow:hidden}
+.mtv .ap .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.mtv .ap .r{text-align:right;white-space:nowrap;font-weight:800}
+.mtv .ap .r small{display:block;font-size:.64rem;font-weight:600;opacity:.65}
+.mtv .ap>span:first-child{white-space:nowrap}
+.mtv .ap .vc{display:table;font-style:normal;font-size:.6rem;font-weight:800;border-radius:6px;padding:0 5px;margin-top:2px;
+background:rgba(31,138,76,.14);color:#1f8a4c}
+.mtv .rf{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:12px;font-size:.8rem;
+line-height:1.45;background:rgba(59,111,214,.08)}
+.mtv .rf .i2{font-size:1.2rem;line-height:1.1}
+@media (min-width:700px){.mtv .k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>"""
+
+
+def _anos_ate(ini, apo, dy_, cr, meta, max_anos=50):
+    """Primeiro ano em que a renda mensal reinvestindo chega à meta (None se não chegar em max_anos)."""
+    if meta <= 0 or dy_ <= 0:
+        return None
+    sim = dv.bola_de_neve(ini, apo, dy_, cr, max_anos)
+    ok = sim[sim["Reinveste"] & (sim["Renda mensal"] >= meta)]
+    return int(ok["Ano"].iloc[0]) if len(ok) else None
+
+
+def meta_dividendos(tab, dy_ab):
+    """Viver de dividendos: quanto capital a meta pede, quanto a carteira já cobre e em quanto tempo chega lá."""
+    st.subheader("🎯 Viver de dividendos")
+    st.caption("O objetivo do livro de Bazin: uma renda mensal que vem só dos dividendos, sem vender nenhuma ação.")
+    c1, c2 = st.columns(2)
+    meta = c1.number_input("Quanto quer receber por mês (R$)", 0.0, 1e7, 3000.0, 500.0, key="mt_meta")
+    apo = c2.number_input("Quanto consegue aportar por mês (R$)", 0.0, 1e7, 1000.0, 100.0, key="mt_apo")
+    if meta <= 0:
+        return
+    y_ = float(dy_ab) if pd.notna(dy_ab) and dy_ab > 0 else float(dy_min)
+    cap = meta * 12 / (y_ / 100)
+    cap_min = meta * 12 / (dy_min / 100)
+    cart = st.session_state.get("cart", [])
+    try:
+        t_ = (_carteira_base(cart)[0] if cart else tab).set_index("Ticker")
+    except Exception:
+        t_ = tab.set_index("Ticker")
+    renda_c, valor_c = 0.0, 0.0
+    for c in cart:
+        if c["t"] in t_.index:
+            l_ = t_.loc[c["t"]]
+            dm_ = l_.get("Dividendo médio 3a (R$)")
+            renda_c += c["q"] * (float(dm_) if pd.notna(dm_) else 0.0) / 12
+            valor_c += c["q"] * float(l_["Preço (R$)"])
+    prog = min(renda_c / meta * 100, 100) if meta else 0
+    ano0 = pd.Timestamp.now(tz="America/Sao_Paulo").year
+    anos_r = _anos_ate(valor_c, apo, y_, 0.0, meta)
+    anos_c = _anos_ate(valor_c, apo, y_, 3.0, meta)
+    t_anos = lambda n: (f"{n} ano{'s' if n > 1 else ''}") if n else "mais de 50 anos"
+    h = (MT_CSS + '<div class="mtv"><div class="hd"><span class="ic">🎯</span><div><small>Sua meta de renda</small>'
+         f'<b>R$ {_br(meta, 0)} <span>por mês</span></b></div></div>')
+    if cart:
+        h += ('<div class="pg"><div class="tp"><span>Sua carteira já paga <b>R$ ' + _br(renda_c) + '</b> por mês</span>'
+              f'<em>{_br(renda_c / meta * 100, 1)}% da meta</em></div>'
+              f'<div class="pb"><i style="width:{max(prog, 1.2):.1f}%"></i><u style="left:25%"></u><u style="left:50%"></u>'
+              '<u style="left:75%"></u></div>'
+              f'<div class="sc"><span>R$ 0</span><span>25%</span><span>50%</span><span>75%</span>'
+              f'<span>R$ {_br(meta, 0)}</span></div></div>')
+    else:
+        h += ('<div class="pg"><div class="tp"><span>Cadastre suas ações em <b style="font-size:.85rem">Minha carteira</b> '
+              'para ver quanto ela já paga por mês.</span></div></div>')
+    k4 = [("🏦", "Capital necessário", f"R$ {_br(cap, 0)}", f"rendendo {_br(y_, 1)}% ao ano"
+           + (", a média das aprovadas" if pd.notna(dy_ab) else ""), "#3b6fd6"),
+          ("📗", "No mínimo de Bazin", f"R$ {_br(cap_min, 0)}", f"se as ações renderem só {dy_min:g}% ao ano", "#b7791f"),
+          ("🧱", "Falta juntar", f"R$ {_br(max(cap - valor_c, 0), 0)}",
+           "além da carteira de hoje" if cart else "começando do zero", "#7c3aed"),
+          ("⏳", "Tempo até a meta", t_anos(anos_c),
+           (f"em {ano0 + anos_c}, " if anos_c else "") + f"aportando R$ {_br(apo, 0)} por mês e reinvestindo", "#1f8a4c")]
+    h += '<div class="k4">' + "".join(
+        f'<div style="background:linear-gradient(160deg,{_rgba_hex(c_, .1)} 0%,{_rgba_hex(c_, .02)} 70%)">'
+        f'<span class="i" style="background:{_rgba_hex(c_, .15)}">{i_}</span><small>{t_}</small>'
+        f'<b style="color:{c_}">{v_}</b><span>{d_}</span></div>' for i_, t_, v_, d_, c_ in k4) + '</div>'
+    # o caminho até a meta, ano a ano
+    if anos_c:
+        sim_ = dv.bola_de_neve(valor_c, apo, y_, 3.0, anos_c)
+        sim_ = sim_[sim_["Reinveste"]].sort_values("Ano")
+        rendas = [renda_c] + sim_["Renda mensal"].tolist()
+        top_ = max(max(rendas), meta) * 1.08 or 1
+        barras = "".join(f'<i class="{"f" if k_ == len(rendas) - 1 else ""}" style="height:{max(r_ / top_ * 100, 1.5):.1f}%"'
+                         f' title="{ano0 + k_}: R$ {_br(r_, 0)} por mês"></i>' for k_, r_ in enumerate(rendas))
+        h += ('<div class="sec"><div class="t">📈 Sua renda por mês, ano a ano</div>'
+              '<div class="s">Aportando todo mês e reinvestindo os dividendos, com eles crescendo 3% ao ano.</div>'
+              f'<div class="ch">{barras}<div class="ml" style="bottom:{meta / top_ * 100:.1f}%"><span>meta R$ {_br(meta, 0)}</span></div></div>'
+              f'<div class="ax"><span>hoje · R$ {_br(renda_c, 0)}</span><span>{ano0 + anos_c} · R$ {_br(rendas[-1], 0)}</span></div>')
+        if anos_r:
+            h += ('<div class="cp">'
+                  f'<div>📈 Dividendos crescendo 3% ao ano (perto da inflação)<b style="color:#1f8a4c">{t_anos(anos_c)}</b></div>'
+                  f'<div>➖ Dividendos parados no valor de hoje<b style="color:#b7791f">{t_anos(anos_r)}</b></div></div>')
+        h += '</div>'
+    # o que muda com mais aporte
+    lin = []
+    for a_ in sorted({apo, apo * 1.5, apo * 2, apo + 500}):
+        if a_ <= 0:
+            continue
+        lin.append((a_, _anos_ate(valor_c, a_, y_, 3.0, meta)))
+    if len(lin) > 1:
+        mx_ = max((an_ or 50) for _, an_ in lin) or 1
+        h += ('<div class="sec"><div class="t">💪 E se aportar mais?</div>'
+              '<div class="s">Quanto antes a meta chega com cada aporte por mês.</div>'
+              + "".join(f'<div class="ap"><span style="font-weight:{800 if abs(a_ - apo) < .01 else 600}">R$ {_br(a_, 0)}'
+                        + ('<em class="vc">você</em>' if abs(a_ - apo) < .01 else "") + '</span>'
+                        f'<div class="bx"><i style="width:{(an_ or 50) / mx_ * 100:.1f}%;background:'
+                        f'{"#1f8a4c" if abs(a_ - apo) < .01 else "rgba(31,138,76,.45)"}"></i></div>'
+                        f'<span class="r">{t_anos(an_)}<small>{("em " + str(ano0 + an_)) if an_ else ""}</small></span></div>'
+                        for a_, an_ in lin) + '</div>')
+    rf_ = meta * 12 / (taxa_rf / 100) if taxa_rf else np.nan
+    if pd.notna(rf_):
+        h += (f'<div class="rf"><span class="i2">🏛️</span><div><b>E na renda fixa?</b> A {_br(taxa_rf, 1)}% ao ano, a mesma '
+              f'renda pediria <b>R$ {_br(rf_, 0)}</b>, mas sem crescer com o tempo: a inflação come o juro. Bazin prefere o '
+              'dividendo de boas empresas porque ele tende a acompanhar o lucro.</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.caption("Renda bruta pela média de dividendos dos 3 últimos anos, com o yield constante sobre o preço. Não "
+               "considera impostos, custos nem cortes de dividendos. Simulação, não promessa.")
+
+
+CA_CSS = """<style>
+.cah{color:#fff;border-radius:16px 16px 0 0;padding:16px 16px 30px;margin-top:8px;text-align:left;position:relative;
+overflow:hidden}
+.cah:before,.cah:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}
+.cah:before{width:150px;height:150px;right:-40px;top:-60px}.cah:after{width:90px;height:90px;right:60px;bottom:-50px}
+.cah .ic{position:absolute;right:18px;top:20px;font-size:1.6rem;z-index:1;width:50px;height:50px;border-radius:50%;
+background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.cah small{opacity:.85;font-size:.86rem}.cah b{display:block;font-size:1.5rem;margin-top:4px}
+.cab{background:var(--background-color,#fff);border:1px solid rgba(128,128,128,.22);border-top:none;
+border-radius:0 0 16px 16px;margin-top:-16px;padding:16px 14px 10px;position:relative;text-align:left}
+.cab .tg{display:flex;align-items:center;gap:10px;background:rgba(128,128,128,.09);border-radius:12px;padding:11px 13px;
+font-weight:700;font-size:.92rem}
+.cab .rt{display:flex;justify-content:space-between;margin:16px 0 4px}
+.cab .rt div{line-height:1.3}.cab .rt div:last-child{text-align:right}
+.cab .rt b{font-size:.92rem;display:block}.cab .rt span{font-size:1.15rem;font-weight:600}
+.cab .pe{font-size:.82rem;margin:4px 0 8px}
+.cab .av{font-size:.78rem;opacity:.75;line-height:1.45}
+.cab h5{font-size:1.08rem;font-weight:800;margin:16px 0 8px;padding:0}
+.cab .ch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.cab .ch span{background:#1f4a50;color:#fff;border-radius:6px;padding:2px 9px;font-size:.8rem}
+.cab .ds{font-size:.88rem;line-height:1.55}
+.cab .it{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(128,128,128,.18)}
+.cab .it:last-child{border-bottom:none}
+.cab .lg{flex:none;width:38px;height:38px;border-radius:9px;color:#fff;font-weight:800;font-size:.78rem;
+display:flex;align-items:center;justify-content:center}
+.cab .it .nm{flex:1;line-height:1.3}.cab .it .nm b{font-size:.9rem;text-transform:uppercase}
+.cab .it .nm a{text-decoration:none}
+.cab .it .nm small{display:block;font-size:.74rem;opacity:.7}
+.cab .it .pc{text-align:right;line-height:1.2}.cab .it .pc b{font-size:1.05rem;display:block}.cab .it .pc small{font-size:.74rem}
+.cab.so{border-top:1px solid rgba(128,128,128,.22);border-radius:16px;margin-top:4px}
+.cab .kp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 6px}
+.cab .kp div{background:rgba(128,128,128,.08);border-radius:10px;padding:7px 10px;font-size:.74rem;line-height:1.3}
+.cab .kp b{display:block;font-size:1.05rem;margin:1px 0}
+.cab .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:4px 0 4px}
+.cab .cas{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.76rem;background:none;padding:0}.cab .cas i{display:inline-block;width:9px;height:9px;
+border-radius:50%;margin-right:4px}
+.cab .it .nm .vc{display:inline-block;background:#1f8a4c;color:#fff;border-radius:7px;padding:0 6px;font-size:.66rem;
+font-weight:700;margin-left:4px;vertical-align:middle;text-transform:none}
+.cab .it .pc .r{display:block;font-size:.74rem;font-weight:700;margin-top:2px}
+.cab .lv3{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:0;font-size:.8rem;margin-top:4px}
+.cab .lv3 span{padding:6px 3px;border-bottom:1px solid rgba(128,128,128,.14);text-align:right}
+.cab .lv3 span:nth-child(4n+1){text-align:left;font-weight:700}.cab .lv3 .hd{font-size:.68rem;opacity:.65;font-weight:600!important}
+.cab .lv3 .on{background:rgba(31,138,76,.08)}
+.cab .lv3 .lt{font-size:.72rem;opacity:.7;font-weight:500}
+</style>"""
+_CA_CORES = ["#e8590c", "#1c4f9c", "#2b8a3e", "#c2255c", "#5f3dc4", "#0b7285", "#495057"]
+
+
+def _ca_escolher(tab, info, tipo, n=5, max_setor=2):
+    """Escolhe as ações de cada carteira automatizada, no máximo `max_setor` por setor."""
+    t_ = tab.assign(_nb=tab["Ticker"].map(lambda x: info[x]["nota"]), _ng=tab["Ticker"].map(NOTAS["Nota"]))
+    if tipo == "div":
+        c = t_[t_["Bazin aprovada"]].sort_values(["_nb", "DY médio 3a %"], ascending=False)
+    elif tipo == "valor":
+        c = t_[t_["Bazin aprovada"] & t_["Aprovada Graham"]].sort_values("_ng", ascending=False)
+    else:
+        c = t_[t_["Bazin aprovada"] & (t_["Da máx. 52s %"] <= -15)].sort_values("Margem Bazin %", ascending=False)
+    c = c.assign(_ql=False)
+    if tipo == "div":
+        # completa até 5 com as "quase lá": yield de 3 anos de pelo menos 5% e a melhor nota Bazin
+        q_ = t_[~t_["Bazin aprovada"] & (t_["DY médio 3a %"] >= 5)].sort_values("_nb", ascending=False)
+        c = pd.concat([c, q_.assign(_ql=True)])
+    out, por_setor = [], {}
+    for _, r in c.iterrows():
+        if por_setor.get(r["Setor"], 0) >= max_setor:
+            continue
+        out.append(r)
+        por_setor[r["Setor"]] = por_setor.get(r["Setor"], 0) + 1
+        if len(out) == n:
+            break
+    return pd.DataFrame(out)
+
+
+def _ca_rentab(tks, ano):
+    """Rentabilidade no ano, pesos iguais: preço do 1º pregão do ano até hoje mais os dividendos com data ex no ano."""
+    rs = []
+    for tk in tks:
+        c = dados.get(tk, {}).get("Close") if tk in dados else None
+        if c is None or c.dropna().empty:
+            continue
+        c = c.dropna()
+        ant = c[c.index < pd.Timestamp(f"{ano}-01-01")]
+        if ant.empty:
+            continue
+        p0 = float(ant.iloc[-1])
+        dv_ = sum(v for d, v in (fund.get(tk, {}).get("div_datas") or []) if str(d)[:4] == str(ano))
+        rs.append((float(c.iloc[-1]) + dv_) / p0 - 1)
+    ib = ibov_hist()
+    ib = ib.dropna() if ib is not None else None
+    ri = np.nan
+    if ib is not None and len(ib):
+        ia = ib[ib.index < pd.Timestamp(f"{ano}-01-01")]
+        if len(ia):
+            ri = (float(ib.iloc[-1]) / float(ia.iloc[-1]) - 1) * 100
+    return (np.mean(rs) * 100 if rs else np.nan), ri, len(rs)
+
+
+def _ca_serie(tks, ini):
+    """Carteira de pesos iguais comprada em `ini` (sem rebalancear), com os dividendos somados ao preço, e o
+    Ibovespa no mesmo período. As duas em base 100. Devolve (carteira, ibovespa, retorno por ação em %)."""
+    ini = pd.Timestamp(ini)
+    cols, por = {}, {}
+    for tk in tks:
+        c = dados.get(tk, {}).get("Close") if tk in dados else None
+        if c is None:
+            continue
+        c = c.dropna()
+        if getattr(c.index, "tz", None) is not None:
+            c.index = c.index.tz_localize(None)
+        c = c[c.index >= ini]
+        if len(c) < 5:
+            continue
+        dv_ = pd.Series(0.0, index=c.index)
+        for d, v in (fund.get(tk, {}).get("div_datas") or []):
+            d = pd.Timestamp(d)
+            if d >= ini and d <= c.index[-1]:
+                dv_.iloc[dv_.index.searchsorted(d)] += v
+        tr = (c + dv_.cumsum()) / float(c.iloc[0])
+        cols[tk] = tr
+        por[tk] = (float(tr.iloc[-1]) - 1) * 100
+    if not cols:
+        return None, None, {}
+    df = pd.DataFrame(cols).sort_index().ffill().bfill()
+    cart = df.mean(axis=1) * 100
+    ib = ibov_hist()
+    ibs = None
+    if ib is not None:
+        ib = ib.dropna()
+        ib = ib[ib.index >= ini]
+        if len(ib) > 2:
+            ibs = ib / float(ib.iloc[0]) * 100
+    return cart, ibs, por
+
+
+def carteiras_automatizadas(tab, info):
+    """Indicações: carteiras automatizadas de 5 ações com pesos iguais, montadas pelos critérios de Bazin."""
+    from html import escape as esc
+    st.subheader("⭐ Indicações: carteiras automatizadas")
+    st.caption("Três carteiras de 5 ações com pesos iguais, montadas sozinhas pelos critérios do app e refeitas todo "
+               "dia. Escolha uma para ver a estratégia e a composição.")
+    tipos = {"Dividendos": ("div", "Boas pagadoras de dividendos", "💲",
+                            ["Risco alto", "Ações", "Longo prazo", "Renda"],
+                            "Carteira com as cinco ações de maior nota Bazin entre as aprovadas pelo livro: pagaram pelo "
+                            f"menos {dy_min:g}% ao ano em dividendos nos três últimos anos, com regularidade, lucro e "
+                            "dívida sob controle, e estão abaixo do preço teto. Os papéis têm pesos iguais, como Bazin "
+                            "recomenda, e no máximo duas ações por setor."),
+             "Valor e renda": ("valor", "Aprovadas pelos dois livros", "📚",
+                               ["Risco moderado", "Ações", "Longo prazo", "Valor"],
+                               "Carteira com as ações que passam ao mesmo tempo nos critérios de Graham (investidor "
+                               "defensivo, com margem de segurança) e de Bazin (dividendos), ordenadas pela nota geral "
+                               "do app. Pesos iguais e no máximo duas ações por setor."),
+             "Renda em promoção": ("promo", "Pagadoras com o Sr. Mercado deprimido", "🏷️",
+                                   ["Risco alto", "Ações", "Longo prazo", "Oportunidade"],
+                                   "Carteira com as pagadoras aprovadas por Bazin que caíram 15% ou mais desde a máxima "
+                                   "de 52 semanas, ordenadas pelo maior desconto até o preço teto. É a ideia de Graham "
+                                   "de comprar quando o Sr. Mercado está pessimista. Pesos iguais e no máximo duas por "
+                                   "setor.")}
+    esc_ = st.segmented_control("Carteira", list(tipos), default="Dividendos", key="ca_tipo",
+                                label_visibility="collapsed") or "Dividendos"
+    tipo, sub, ic, tags, desc = tipos[esc_]
+    comp = _ca_escolher(tab, info, tipo)
+    hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo")
+    ano = hoje_.year if hoje_.dayofyear > 15 else hoje_.year - 1
+    cor_ca, grad_ca = {"div": ("#1f8a4c", "linear-gradient(135deg,#167a41 0%,#2fae66 100%)"),
+                       "valor": ("#2f5fd0", "linear-gradient(135deg,#2a54bd 0%,#5a8cf0 100%)"),
+                       "promo": ("#7a4cc2", "linear-gradient(135deg,#6a3fb5 0%,#a77be0 100%)")}[tipo]
+    h = CA_CSS + (f'<div class="cah" style="background:{grad_ca}"><span class="ic">{ic}</span>'
+                  f'<small>Carteira automatizada</small><b>{esc(esc_)}</b></div><div class="cab">')
+    h += f'<div class="tg"><span style="font-size:1.2rem">{ic}</span>{esc(sub)}</div>'
+    if comp.empty:
+        st.markdown(h + '<div class="ds" style="margin-top:12px">Nenhuma ação passa nos critérios desta carteira hoje. '
+                    'Quando nada passa, Bazin deixa o dinheiro na renda fixa e espera.</div></div>',
+                    unsafe_allow_html=True)
+        return
+    seta = lambda v: (f'<span style="color:{"#1f8a4c" if v >= 0 else "#c23b3b"}">{"↑" if v >= 0 else "↓"}'
+                      f'{_br(abs(v), 1)}%</span>') if pd.notna(v) else '<span>—</span>'
+    per_ = st.session_state.get("ca_per") or "No ano"
+    ini_ = {"No ano": pd.Timestamp(f"{ano}-01-01"), "12 meses": hoje_.tz_localize(None).normalize() - pd.DateOffset(years=1),
+            "3 anos": hoje_.tz_localize(None).normalize() - pd.DateOffset(years=3)}[per_]
+    cart_s, ib_s, por_ = _ca_serie(list(comp["Ticker"]), ini_)
+    rc = float(cart_s.iloc[-1]) - 100 if cart_s is not None else np.nan
+    ri = float(ib_s.iloc[-1]) - 100 if ib_s is not None else np.nan
+    rot_ = {"No ano": str(ano), "12 meses": "12 meses", "3 anos": "3 anos"}[per_]
+    h += (f'<div class="rt"><div><b>Rentabilidade {rot_}</b>{seta(rc)}</div><div><b>Ibovespa {rot_}</b>{seta(ri)}</div></div>'
+          f'<div class="pe">Período: {ini_:%m/%Y} a {hoje_:%m/%Y}'
+          + (f' · <b style="color:{"#1f8a4c" if rc >= ri else "#c23b3b"}">{_br(abs(rc - ri), 1)} pontos '
+             f'{"acima" if rc >= ri else "abaixo"} do Ibovespa</b>' if pd.notna(rc) and pd.notna(ri) else "") + '</div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    st.segmented_control("Período", ["No ano", "12 meses", "3 anos"], default="No ano", key="ca_per",
+                         label_visibility="collapsed")
+    if cart_s is not None:
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=cart_s.index, y=cart_s - 100, name="Carteira", line=dict(color=cor_ca, width=2.5),
+                                 hovertemplate="%{y:+.1f}%<extra>Carteira</extra>"))
+        if ib_s is not None:
+            fig.add_trace(go.Scatter(x=ib_s.index, y=ib_s - 100, name="Ibovespa", line=dict(color="#9aa4b2", width=1.6),
+                                     hovertemplate="%{y:+.1f}%<extra>Ibovespa</extra>"))
+        fig.add_hline(y=0, line_color="rgba(128,128,128,.4)", line_width=1)
+        fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), yaxis_ticksuffix="%", hovermode="x unified",
+                          xaxis=dict(tickformat="%m/%Y", hoverformat="%d/%m/%Y"),
+                          legend=dict(orientation="h", y=1.08, x=0))
+        mostrar(fig, 300, 250)
+    st.caption("Simulação: a composição de hoje comprada em pesos iguais no início do período, sem rebalancear, com os "
+               "dividendos somados. A carteira é refeita todo dia, então não é o resultado de uma carteira real. "
+               "Desempenho passado não garante resultado futuro.")
+
+    n = len(comp)
+    tem_ = {c["t"] for c in st.session_state.get("cart", [])}
+    h = CA_CSS + '<div class="cab so">'
+    h += (f'<h5 style="margin-top:2px">Estratégia</h5><div class="ch">' + "".join(f'<span style="background:{cor_ca}">{esc(t)}</span>' for t in tags)
+          + f'</div><div class="ds">{esc(desc)}</div>')
+    # indicadores
+    dy_m = comp["DY médio 3a %"].mean()
+    mg_m = comp["Margem Bazin %"].mean()
+    renda10 = 10000 * dy_m / 100 / 12 if pd.notna(dy_m) else np.nan
+    h += ('<h5>Indicadores</h5><div class="kp">'
+          f'<div>Yield médio (3 anos)<b>{_br(dy_m, 1)}%</b>{"acima" if dy_m >= taxa_rf else "abaixo"} da renda fixa '
+          f'({_br(taxa_rf, 1)}%)</div>'
+          f'<div>Renda por R$ 10 mil<b>R$ {_br(renda10, 0)}/mês</b>em média, antes de impostos</div>'
+          f'<div>Nota Bazin média<b>{_br(comp["_nb"].mean(), 0)}</b>de 0 a 100</div>'
+          f'<div>Folga até o teto<b>{_pct(mg_m, 0) if pd.notna(mg_m) else "—"}</b>em média, preço × teto de Bazin</div>'
+          '</div>')
+    # setores
+    st_ = comp["Setor"].value_counts()
+    pal_ = [cor_ca, "#3b8f8a", "#d08c3c", "#c25b5b", "#5b7fd6", "#8a8f98"]
+    h += ('<div class="sb">' + "".join(f'<span style="width:{v / n * 100:.1f}%;background:{pal_[i % 6]}"></span>'
+                                       for i, v in enumerate(st_.values)) + '</div><div class="cas">'
+          + "".join(f'<span><i style="background:{pal_[i % 6]}"></i>{esc(k)} {_br(v / n * 100, 0)}%</span>'
+                    for i, (k, v) in enumerate(st_.items())) + '</div>')
+    # composição
+    ja = [t for t in comp["Ticker"] if t in tem_]
+    h += (f'<h5>Composição atual da carteira</h5><div style="font-size:.88rem;margin:-4px 0 2px">{n} ativos'
+          + (f' · você já tem {len(ja)}' if ja else "") + '</div>')
+    for i, (_, r) in enumerate(comp.iterrows()):
+        tk = r["Ticker"]
+        nm = nome_empresa(tk) or tk
+        rr = por_.get(tk, np.nan)
+        mb = r["Margem Bazin %"]
+        h += (f'<div class="it"><span class="lg" style="background:{_CA_CORES[i % 7]}">{esc(tk[:4])}</span>'
+              f'<span class="nm"><a href="{link_acao(tk)}" target="_self"><b>{esc(nm)}</b></a>'
+              + ('<span class="vc">você tem</span>' if tk in tem_ else "")
+              + f'<small>{esc(tk)} · {esc(r["Setor"])} · R$&nbsp;{_br(r["Preço (R$)"])}</small>'
+              f'<small>yield 3 anos {_br(r["DY médio 3a %"], 1)}% · nota Bazin {r["_nb"]} · '
+              f'teto R$ {_br(r["Preço teto Bazin (R$)"])}'
+              + (f' ({_pct(mb, 0)} de folga)' if pd.notna(mb) and mb > 0 else "") + '</small>'
+              + (f'<small style="color:#b7791f;opacity:1">quase lá: {esc(_bz_falha(tk) or "não passa em todos os critérios")}'
+                 '</small>' if r.get("_ql") else "") + '</span>'
+              f'<span class="pc"><b>{_br(100 / n, 0)}%</b><small>da carteira</small>'
+              + (f'<span class="r" style="color:{"#1f8a4c" if rr >= 0 else "#c23b3b"}">{_pct(rr, 1)} {esc(rot_)}</span>'
+                 if pd.notna(rr) else "") + '</span></div>')
+    # as três lado a lado
+    linhas3 = []
+    for nome3, v3 in tipos.items():
+        c3 = comp if nome3 == esc_ else _ca_escolher(tab, info, v3[0])
+        if c3.empty:
+            linhas3.append((nome3, np.nan, np.nan, 0))
+            continue
+        s3 = cart_s if nome3 == esc_ else _ca_serie(list(c3["Ticker"]), ini_)[0]
+        linhas3.append((nome3, (float(s3.iloc[-1]) - 100) if s3 is not None else np.nan, c3["DY médio 3a %"].mean(),
+                        len(c3)))
+    h += ('<h5>As três carteiras</h5><div class="lv3"><span class="hd">Carteira</span><span class="hd">'
+          f'{esc(rot_)}</span><span class="hd">Yield</span><span class="hd">Ações</span>'
+          + "".join(f'<span class="{"on" if nm3 == esc_ else ""}">{esc(nm3)}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{_pct(r3, 1) if pd.notna(r3) else "—"}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{(_br(y3, 1) + "%") if pd.notna(y3) else "—"}</span>'
+                    f'<span class="{"on" if nm3 == esc_ else ""}">{n3}</span>' for nm3, r3, y3, n3 in linhas3)
+          + f'<span class="lt">Ibovespa</span><span class="lt">{_pct(ri, 1) if pd.notna(ri) else "—"}</span>'
+          '<span class="lt"></span><span class="lt"></span></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+    if comp["_ql"].any():
+        st.caption(f"Só {int((~comp['_ql']).sum())} ações passam em todos os critérios de Bazin hoje; a carteira foi "
+                   "completada com as de melhor nota que rendem pelo menos 5% (marcadas como “quase lá”).")
+    if n < 5:
+        st.caption(f"Só {n} ações passam nos critérios desta carteira hoje; o peso é dividido entre elas.")
+    with st.expander("➜ Simular investimento nesta carteira"):
+        v_ = st.number_input("Quanto investir (R$)", 0.0, 1e9, 5000.0, 500.0, key=f"ca_val_{tipo}")
+        cota = v_ / n
+        lin, tot_i, tot_d = [], 0.0, 0.0
+        for _, r in comp.iterrows():
+            q_ = int(cota // r["Preço (R$)"])
+            dm_ = r["Dividendo médio 3a (R$)"] if pd.notna(r["Dividendo médio 3a (R$)"]) else 0
+            lin.append((r["Ticker"], q_, q_ * r["Preço (R$)"], q_ * dm_))
+            tot_i += q_ * r["Preço (R$)"]
+            tot_d += q_ * dm_
+        st.markdown(CA_CSS + '<div class="cab" style="border-radius:12px;border-top:1px solid rgba(128,128,128,.22);'
+                    'margin:0;padding:6px 12px">' + "".join(
+                        f'<div class="it"><span class="nm"><b>{esc(t_)}</b><small>{q_} ações</small></span>'
+                        f'<span class="pc"><b>R$ {_br(i_)}</b><small>R$ {_br(d_)}/ano em dividendos</small></span></div>'
+                        for t_, q_, i_, d_ in lin) + '</div>', unsafe_allow_html=True)
+        st.caption(f"Total R$ {_br(tot_i)} (sobra R$ {_br(v_ - tot_i)}) · dividendos estimados R$ {_br(tot_d)} por ano, "
+                   f"cerca de R$ {_br(tot_d / 12)} por mês, pela média de 3 anos. Compre pelo app da sua corretora; "
+                   "abaixo de 100 ações, use o código com F (fracionário).")
+    st.caption("Indicação automática pelos critérios dos livros de Graham e Bazin, com os dados da CVM, da B3 e do "
+               "Yahoo. Não é recomendação de investimento: confira cada empresa na análise individual.")
+
+
 def simulador_bola_de_neve(dy_padrao):
     st.subheader("❄️ Bola de neve: reinvestir os dividendos")
     st.caption("Bazin: o investidor que reinveste os dividendos compra mais ações, que pagam mais dividendos, "
@@ -2076,16 +2988,22 @@ def simulador_bola_de_neve(dy_padrao):
     anos_ = st.slider("Anos", 1, 40, 20, key="bn_anos")
     sim = dv.bola_de_neve(ini, apo, dy_, cr, anos_)
     re_, sa = sim[sim["Reinveste"]].iloc[-1], sim[~sim["Reinveste"]].iloc[-1]
-    cartoes([("Renda mensal reinvestindo", f"R$ {_br(re_['Renda mensal'], 0)}", f"daqui a {anos_} anos", "verde"),
-             ("Renda mensal sem reinvestir", f"R$ {_br(sa['Renda mensal'], 0)}",
-              f"e R$ {_br(sa['Dividendos sacados'], 0)} já sacados", None),
-             ("Patrimônio reinvestindo", f"R$ {_br(re_['Patrimônio'], 0)}",
-              f"R$ {_br(re_['Investido'], 0)} saíram do seu bolso", None)])
+    mult = re_["Renda mensal"] / sa["Renda mensal"] if sa["Renda mensal"] else np.nan
+    atalhos([("❄️", "Reinvestindo", f"R$ {_br(re_['Renda mensal'], 0)}", f"de renda por mês daqui a {anos_} anos",
+              "#1f8a4c", [], {"vazio": f"{_br(mult, 1)}× a renda sem reinvestir" if pd.notna(mult) else ""}),
+             ("💸", "Sem reinvestir", f"R$ {_br(sa['Renda mensal'], 0)}", f"de renda por mês daqui a {anos_} anos",
+              "#6b7280", [], {"vazio": f"e R$ {_br(sa['Dividendos sacados'], 0)} já sacados no caminho"}),
+             ("🏦", "Patrimônio", f"R$ {_br(re_['Patrimônio'], 0)}", f"reinvestindo, daqui a {anos_} anos", "#3b6fd6", [],
+              {"vazio": f"R$ {_br(re_['Investido'], 0)} saíram do seu bolso"})])
     fig = go.Figure()
     for reinv, nome_, cor_ in ((True, "Reinvestindo", "#1f8a4c"), (False, "Sem reinvestir", "#8a8f98")):
         d_ = sim[sim["Reinveste"] == reinv]
         fig.add_trace(go.Bar(x=d_["Ano"], y=d_["Renda mensal"], name=nome_, marker_color=cor_,
                              hovertemplate="Ano %{x}: R$ %{y:,.0f} por mês<extra>" + nome_ + "</extra>"))
+    meta_ = float(st.session_state.get("mt_meta") or 0)
+    if meta_ > 0:
+        fig.add_hline(y=meta_, line_dash="dot", line_color="#d07a00",
+                      annotation_text=f"sua meta: R$ {_br(meta_, 0)}/mês", annotation_position="top left")
     fig.update_layout(barmode="group", margin=dict(l=10, r=10, t=30, b=10), title="Renda mensal em dividendos",
                       yaxis_tickprefix="R$ ", xaxis_title="Ano", legend=dict(orientation="h", y=-0.25))
     mostrar(fig, 380, 320)
@@ -2409,33 +3327,88 @@ def comparar_duas():
     st.markdown(f"[Abrir análise completa de {t1} ›]({link_acao(t1)})  ·  [de {t2} ›]({link_acao(t2)})")
 
 
+AI_CSS = """<style>
+.aix{border:1px solid rgba(128,128,128,.22);border-radius:16px;padding:10px 12px 9px;margin:4px 0 6px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.aix .h{font-size:.7rem;font-weight:800;opacity:.55;text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px}
+.aix .ch{display:flex;flex-wrap:wrap;gap:6px}
+.aix .ch a{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(128,128,128,.28);border-radius:12px;
+padding:3px 10px;font-size:.79rem;font-weight:700;text-decoration:none!important;color:inherit!important;
+background:rgba(128,128,128,.04)}
+.aian{display:block;height:0;scroll-margin-top:64px}
+[data-testid="stElementContainer"]:has(.aian){margin-bottom:-1rem}
+.aitop{position:fixed;left:14px;bottom:20px;z-index:999;background:#257de0;color:#fff!important;border-radius:20px;
+padding:8px 14px;font-size:.8rem;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.22);text-decoration:none!important}
+.ainv{font-size:.78rem;opacity:.7;margin:-4px 0 2px;text-align:left}
+</style>"""
+_AI_SECOES = [("parecer", "🧾 Parecer"), ("queda", "🔍 Por que caiu"), ("livros", "📚 Graham e Bazin"),
+              ("pontos", "✅ Pontos fortes"), ("simular", "🛒 Reavaliar e simular"), ("graham", "📘 Critérios de Graham"),
+              ("bazin", "📗 Critérios de Bazin"), ("grafico", "📈 Gráfico"), ("raiox", "🧭 Raio-X"),
+              ("pares", "👥 Entre os pares"), ("alertas", "🔔 Alertas e links")]
+
+
+def _ancora(nome, k=""):
+    """Marca invisível para o índice da análise pular até a seção."""
+    st.markdown(f'<span class="aian" id="ai-{nome}{k}"></span>', unsafe_allow_html=True)
+
+
+def _indice_analise(k=""):
+    h = (AI_CSS + '<div class="aix"><div class="h">Nesta análise · toque para ir</div><div class="ch">'
+         + "".join(f'<a href="#ai-{n_}{k}" target="_self">{t_}</a>' for n_, t_ in _AI_SECOES) + '</div></div>')
+    if not k:
+        h += '<a class="aitop" href="#ai-topo" target="_self">↑ Índice</a>'
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _det_mover(opcoes, passo):
+    i_ = opcoes.index(st.session_state["det_tk"]) if st.session_state.get("det_tk") in opcoes else 0
+    st.session_state["det_tk"] = opcoes[min(max(i_ + passo, 0), len(opcoes) - 1)]
+
+
 def aba_analise_individual():
     modo = st.segmented_control("Modo", ["🔎 Uma ação", "⚖️ Comparar duas"], default="🔎 Uma ação", key="det_modo",
                                 label_visibility="collapsed") or "🔎 Uma ação"
     if modo == "⚖️ Comparar duas":
         comparar_duas()
         return
-    so_filtro = st.toggle("Só as ações dos filtros da lateral", value=False, key="det_so_f",
-                          help="Desligado: todas as ações analisadas, da melhor nota para a pior.")
-    if so_filtro and len(f):
-        opcoes = list(f["Ticker"])
+    listas = ["⭐ Melhores notas", "📂 Minha carteira", "🏷️ Em promoção", "📉 Maiores quedas", "🎛️ Filtros da lateral"]
+    lista = st.pills("Lista", listas, default=listas[0], key="det_lista", label_visibility="collapsed") or listas[0]
+    if lista == listas[1]:
+        opcoes = [c_["t"] for c_ in st.session_state.get("cart", []) if _analisavel(c_["t"])]
+        vazio = "Sua carteira está vazia: adicione ações na aba Minha carteira."
+    elif lista == listas[2]:
+        opcoes = list(pl.indicadas(tab)["Ticker"]) if len(tab) else []
+        vazio = "Nenhuma ação em promoção pelos livros agora."
+    elif lista == listas[3]:
+        opcoes = list(tab.sort_values("Pontuação de queda", ascending=False)["Ticker"])
+        vazio = ""
+    elif lista == listas[4]:
+        opcoes = list(f["Ticker"]) if len(f) else []
+        vazio = "Nenhuma ação passa nos filtros da lateral."
     else:
+        opcoes, vazio = [], ""
+    if not opcoes:
+        if vazio:
+            st.info(vazio + " Mostrando as melhores notas.")
         opcoes = list(NOTAS["Nota"].sort_values(ascending=False).index)
     if st.session_state.get("det_tk") not in opcoes:
         st.session_state["det_tk"] = opcoes[0]
     i = opcoes.index(st.session_state["det_tk"])
-    c1, c2, c3 = st.columns([1, 4, 1], vertical_alignment="bottom")
-    if c1.button("‹", key="det_ant", width="stretch", disabled=i == 0, help="Ação anterior"):
-        st.session_state["det_tk"] = opcoes[i - 1]
-        st.rerun()
-    if c3.button("›", key="det_prox", width="stretch", disabled=i == len(opcoes) - 1, help="Próxima ação"):
-        st.session_state["det_tk"] = opcoes[i + 1]
-        st.rerun()
-    tk = c2.selectbox("Ação", opcoes, key="det_tk",
-                      format_func=lambda t_: f"{t_} · {nome_empresa(t_)} · nota {NOTAS.loc[t_, 'Nota']:.0f}"
-                      if nome_empresa(t_) else f"{t_} · nota {NOTAS.loc[t_, 'Nota']:.0f}")
-    st.caption(f"{opcoes.index(tk) + 1} de {len(opcoes)} · use ‹ › para passar de uma ação para outra.")
-    analise_individual(tk)
+
+    def rotulo(t_):
+        nm_ = nome_empresa(t_)
+        nt_ = f" · nota {NOTAS.loc[t_, 'Nota']:.0f}" if t_ in NOTAS.index else ""
+        return f"{t_}" + (f" · {nm_}" if nm_ else "") + nt_
+    st.markdown('<span class="aian" id="ai-topo"></span>', unsafe_allow_html=True)
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", wrap=False):
+        st.button(":material/chevron_left:", key="det_ant", disabled=i == 0, help="Ação anterior", on_click=_det_mover, args=(opcoes, -1))
+        tk = st.selectbox("Ação", opcoes, key="det_tk", format_func=rotulo, label_visibility="collapsed",
+                          width="stretch")
+        st.button(":material/chevron_right:", key="det_prox", disabled=i == len(opcoes) - 1, help="Próxima ação", on_click=_det_mover,
+                  args=(opcoes, 1))
+    st.markdown(f'<div class="ainv">{opcoes.index(tk) + 1} de {len(opcoes)} em {lista.split(" ", 1)[1]}</div>', unsafe_allow_html=True)
+    with _universo_com(tk):
+        analise_individual(tk)
 
 
 # ---------------- Ações em promoção ----------------
@@ -2791,6 +3764,83 @@ def _novidades_oficiais(ofi, hoje_d, titulo="📰 Novidades oficiais (CVM e B3)"
                + (f" · B3 de {_DM(do.atualizado('b3'))}." if do.atualizado("b3") else "."))
 
 
+LL_CSS = """<style>
+.llx{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:6px 12px;margin:8px 0;text-align:left}
+.llx .hd{font-weight:800;font-size:.98rem;padding:6px 0 2px}
+.llx .r{display:grid;grid-template-columns:1.5rem 1fr;gap:4px;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.12);
+font-size:.86rem;line-height:1.5}.llx .r:last-child{border-bottom:none}
+.llx .pd{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 2px}
+.llx .pd div{border-radius:10px;padding:6px 8px;background:rgba(128,128,128,.07);font-size:.76rem;line-height:1.3}
+.llx .pd b{display:block;font-size:.95rem;margin:1px 0}.llx a{text-decoration:none;font-weight:700}
+.llx .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:5px 0 3px}
+.llx .sb span{display:block;height:100%}
+.llx .sk{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.74rem;opacity:.85}
+.llx .sk i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}
+</style>"""
+_PAL_SET = ["#3b6fd6", "#1f8a4c", "#d07a00", "#7c3aed", "#c23b3b", "#0e9aa7", "#8a8f98"]
+
+
+def _leitura_lista(ind0, ofi, novas_, hist_al):
+    """Leitura da lista: pódio por critério, concentração por setor, movimento da semana, sua carteira e o que
+    conferir antes de comprar."""
+    from html import escape as esc
+    lk = lambda t_: f'<a href="{link_acao(t_)}" target="_self">{esc(t_)} ›</a>'
+    pod = []
+    if ind0["Nota"].notna().any():
+        r = ind0.loc[ind0["Nota"].idxmax()]
+        pod.append(("🏆 Melhor nota", r["Ticker"], f'nota {r["Nota"]:.0f}'))
+    r = ind0.loc[ind0["Folga %"].idxmax()]
+    pod.append(("🏷️ Mais barata", r["Ticker"], f'pode subir {_pct(r["Folga %"], 0)}'))
+    if ind0["DY médio 3a %"].notna().any():
+        r = ind0.loc[ind0["DY médio 3a %"].idxmax()]
+        pod.append(("💵 Mais dividendos", r["Ticker"], f'{_br(r["DY médio 3a %"], 1)}% ao ano'))
+    if ind0["Da máx. 52s %"].notna().any():
+        r = ind0.loc[ind0["Da máx. 52s %"].idxmin()]
+        pod.append(("🎭 Mais deprimida", r["Ticker"], f'{_pct(r["Da máx. 52s %"], 0)} da máxima'))
+    h = (LL_CSS + '<div class="llx"><div class="hd">📌 Leitura da lista</div><div class="pd">'
+         + "".join(f'<div>{a_}<b>{lk(t_)}</b>{esc(c_)}</div>' for a_, t_, c_ in pod) + '</div>')
+    # setores
+    cs = ind0["Setor"].value_counts()
+    n = len(ind0)
+    h += ('<div class="r"><span>🏭</span><div><b>Setores</b>'
+          '<div class="sb">' + "".join(f'<span style="width:{v / n * 100:.1f}%;background:{_PAL_SET[i % 7]}"></span>'
+                                       for i, (k_, v) in enumerate(cs.items())) + '</div><div class="sk">'
+          + "".join(f'<span><i style="background:{_PAL_SET[i % 7]}"></i>{esc(k_)} {v}</span>' for i, (k_, v) in enumerate(cs.items()))
+          + '</div>'
+          + (f'<div style="margin-top:3px">{cs.iloc[0]} de {n} são de <b>{esc(cs.index[0])}</b>: comprar todas concentraria '
+             'o risco num setor só. Graham pede diversificação.</div>' if n >= 3 and cs.iloc[0] / n > 0.5 else '')
+          + '</div></div>')
+    # semana
+    nv = sorted(novas_ & set(ind0["Ticker"]))
+    try:
+        sa = pm.sairam(hist_al, tab, set(ind0["Ticker"]), dias=7)
+    except Exception:
+        sa = pd.DataFrame()
+    if nv or len(sa):
+        h += ('<div class="r"><span>📈</span><div><b>Nesta semana</b><br>'
+              + (f'Entraram {len(nv)}: ' + ", ".join(lk(t_) for t_ in nv[:8]) if nv else "Nenhuma entrou")
+              + (f'. Saíram {len(sa)}: ' + ", ".join(lk(t_) for t_ in sa["Ticker"][:8]) if len(sa) else ". Nenhuma saiu")
+              + '.</div></div>')
+    # sua carteira
+    cart_q = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
+    if cart_q:
+        tem = [t_ for t_ in ind0["Ticker"] if t_ in cart_q]
+        h += ('<div class="r"><span>📂</span><div><b>Sua carteira</b><br>'
+              + (f'Você tem {len(tem)} das {n} da lista ({", ".join(lk(t_) for t_ in tem[:8])}): ainda dá para comprar mais '
+                 'delas. ' if tem else 'Você não tem nenhuma das ações da lista. ')
+              + (f'{n - len(tem)} seriam novas para diversificar.' if n - len(tem) else '') + '</div></div>')
+    # conferir antes
+    luc = [t_ for t_ in ind0["Ticker"] if (ofi.get(t_, {}).get("balanco") or {}).get("var_3m", 0) is not None
+           and (ofi.get(t_, {}).get("balanco") or {}).get("var_3m", 0) <= -20]
+    neg = [t_ for t_ in ind0["Ticker"] if (ofi.get(t_, {}).get("docs") or {}).get("alerta")]
+    if luc or neg:
+        h += ('<div class="r"><span>🔍</span><div><b>Confira antes de comprar</b><br>'
+              + (f'Lucro do último trimestre caiu mais de 20%: {", ".join(lk(t_) for t_ in luc)}. ' if luc else '')
+              + (f'Comunicado na CVM que pede leitura: {", ".join(lk(t_) for t_ in neg)}. ' if neg else '')
+              + 'Promoção com o lucro caindo pode ser armadilha: o preço cai junto com o valor.</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
 def acoes_em_promocao():
     from html import escape as esc
     ind0 = pl.indicadas(tab)
@@ -2813,13 +3863,25 @@ def acoes_em_promocao():
                            **{"Lucro tri %": ind0["Ticker"].map(lambda t_: ofi[t_]["balanco"].get("var_3m", np.nan)
                                                                  if ofi[t_]["balanco"] else np.nan)})
         dois = ind0[ind0["Selo"] == "Graham + Bazin"]
-        cartoes([("Indicadas", f"{len(ind0)}", f"de {len(tab)} analisadas", None, list(ind0["Ticker"])),
-                 ("Os dois livros aprovam", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
-                  list(dois["Ticker"])),
-                 ("Sr. Mercado deprimido", f"{int(ind0['Em promoção'].sum())}", "caíram e têm valor", None,
-                  list(ind0.loc[ind0["Em promoção"], "Ticker"])),
-                 ("Yield médio", f"{_br(ind0['DY médio 3a %'].mean(), 1)}%",
-                  f"renda fixa {_br(taxa_rf, 1)}%", "verde" if ind0["DY médio 3a %"].mean() >= dy_min else None)])
+        por_nota = ind0.sort_values("Nota", ascending=False)
+        dois_n = dois.assign(Nota=dois["Ticker"].map(NOTAS["Nota"])).sort_values("Nota", ascending=False)
+        dep_ = ind0[ind0["Em promoção"]].sort_values("Da máx. 52s %")
+        por_dy = ind0.dropna(subset=["DY médio 3a %"]).sort_values("DY médio 3a %", ascending=False)
+        dy_m = ind0["DY médio 3a %"].mean()
+        atalhos([("🏷️", "Indicadas", len(ind0), f"de {len(tab)} analisadas, por nota", "#1f8a4c",
+                  list(por_nota["Ticker"]),
+                  {"vals": {r.Ticker: f"nota {r.Nota:.0f}" for r in por_nota.itertuples() if pd.notna(r.Nota)}}),
+                 ("📚", "Os dois livros aprovam", len(dois), "Graham e Bazin juntos", "#3b6fd6",
+                  list(dois_n["Ticker"]),
+                  {"vals": {t_: f"folga {_br(f_, 0)}%" for t_, f_ in zip(dois_n["Ticker"], dois_n["Folga %"])
+                            if pd.notna(f_)}}),
+                 ("🎭", "Sr. Mercado deprimido", len(dep_), "caíram e têm valor", "#7c3aed", list(dep_["Ticker"])),
+                 ("💰", "Yield médio", f"{_br(dy_m, 1)}%" if pd.notna(dy_m) else "—",
+                  f"renda fixa paga {_br(taxa_rf, 1)}%",
+                  "#0e7c86" if pd.notna(dy_m) and dy_m >= dy_min else "#b7791f", list(por_dy["Ticker"]),
+                  {"vals": {r.Ticker: f"{_br(r._2, 1)}% ao ano" for r in por_dy[["Ticker", "DY médio 3a %"]].itertuples()},
+                   "vazio": "sem dados de proventos"})])
+        _leitura_lista(ind0, ofi, novas_, hist_al)
         top = ind0.sort_values("Nota", ascending=False).iloc[0]
         st.success(f"**Destaque do dia: {top['Ticker']}**" + (f" ({nome_empresa(top['Ticker'])})" if nome_empresa(top['Ticker']) else "")
                    + f": nota {top['Nota']:.0f}, {top['Selo']}, preço R$ {_br(top['Preço (R$)'])} contra limite de "
@@ -2946,24 +4008,37 @@ def acoes_em_promocao():
     base_c = ind if not ind.empty else pm.ordenar(ind0, "Melhor nota", NOTAS["Nota"])
     c1, c2 = st.columns(2)
     valor_c = c1.number_input("Valor a investir (R$)", 0.0, 1e9, 10000.0, 500.0, key="valor_comprar")
-    modo = c2.segmented_control("Divisão", ["Cotas iguais (Bazin)", "Peso pela nota"],
-                                default="Cotas iguais (Bazin)", key="pm_modo") or "Cotas iguais (Bazin)"
+    cart_q2 = {c["t"]: c["q"] for c in st.session_state.get("cart", [])}
+    op_m = ["Cotas iguais", "Pela nota"] + (["Completar carteira"] if cart_q2 else [])
+    modo = c2.segmented_control("Divisão", op_m, default="Cotas iguais", key="pm_modo2") or "Cotas iguais"
+    if modo.startswith("Completar"):
+        st.caption("O dinheiro vai primeiro para as ações da lista em que você tem menos (ou nenhuma), até todas "
+                   "ficarem com o mesmo valor. É a divisão em partes iguais de Bazin, contando o que você já tem.")
     qtd = st.slider("Quantas ações", 1, len(base_c), min(len(base_c), 30), key="qtd_comprar") \
         if len(base_c) > 1 else 1
-    cc = pm.dividir(base_c.head(qtd), valor_c, modo)
+    cc = pm.dividir(base_c.head(qtd), valor_c, modo, cart_q2)
+    if modo.startswith("Completar"):
+        cc = cc[cc["Ações"] > 0].sort_values("Investido (R$)", ascending=False)
+        if cc.empty:
+            st.info("Com esse valor não dá para comprar nenhuma ação inteira: aumente o valor.")
+            return
     ti, td = cc["Investido (R$)"].sum(), cc["Dividendos/ano (R$)"].sum()
     cartoes([("Ações", f"{len(cc)}", f"{cc['Setor'].nunique()} setor{'es' if cc['Setor'].nunique() > 1 else ''}", None),
              ("Investido", f"R$ {_br(ti, 0)}", f"sobra R$ {_br(valor_c - ti, 0)} (ações inteiras)", None),
              ("Dividendos/ano", f"R$ {_br(td, 0)}", f"{_br(td / ti * 100, 1)}% ao ano" if ti else "", "verde"),
              ("Por mês, em média", f"R$ {_br(td / 12, 0)}", "se a média de 3 anos se repetir", None)])
-    st.dataframe(cc[["Ticker", "Peso %", "Ações", "Investido (R$)", "Dividendos/ano (R$)"] if CELULAR else
-                    ["Ticker", "Peso %", "Preço (R$)", "Ações", "Investido (R$)", "Dividendos/ano (R$)"]],
+    col_ = (["Ticker", "Peso %", "Ações", "Investido (R$)", "Dividendos/ano (R$)"] if CELULAR else
+            ["Ticker", "Peso %", "Preço (R$)", "Ações", "Investido (R$)", "Dividendos/ano (R$)"])
+    if "Já tenho (R$)" in cc:
+        col_.insert(1, "Já tenho (R$)")
+    st.dataframe(cc[col_],
                  hide_index=True, width="stretch",
                  column_config={
                      "Peso %": st.column_config.ProgressColumn("Peso", min_value=0, max_value=float(cc["Peso %"].max()),
                                                                format="%.0f%%"),
                      "Preço (R$)": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
                      "Investido (R$)": st.column_config.NumberColumn("Investido", format="R$ %.2f"),
+                     "Já tenho (R$)": st.column_config.NumberColumn("Já tenho", format="R$ %.0f"),
                      "Dividendos/ano (R$)": st.column_config.NumberColumn("Dividendos/ano", format="R$ %.2f")})
     porset = cc.groupby("Setor")["Investido (R$)"].sum().sort_values()
     if ti > 0 and len(porset) > 0:
@@ -3187,6 +4262,317 @@ def _maiusc_html(t):
     return t[:1].upper() + t[1:]
 
 
+QO_CSS = """<style>
+.qov{border-radius:20px;padding:14px 15px 12px;margin:6px 0 12px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.qov .hd{display:flex;align-items:center;gap:12px}
+.qov .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.qov .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.qov .hd b{display:block;font-size:1.13rem;line-height:1.25;margin-top:1px}
+.qov .tx{font-size:.9rem;line-height:1.55;margin:10px 0 0;opacity:.88}
+.qov .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:11px}
+.qov .k3>div{border-radius:13px;background:rgba(255,255,255,.72);border:1px solid rgba(128,128,128,.12);padding:8px 10px;
+min-width:0}
+.qov .k3 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qov .k3 b{display:block;font-size:1.08rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.qov .jn{font-size:.7rem;opacity:.6;margin-top:5px}
+.qov .ev{margin-top:12px;border-radius:14px;background:rgba(255,255,255,.6);border:1px solid rgba(128,128,128,.12);
+padding:4px 11px}
+.qov .ev .h{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.6;padding:6px 0 2px}
+.qov .ev .r{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 0;
+border-top:1px solid rgba(128,128,128,.12);font-size:.83rem;line-height:1.4}
+.qov .ev .r:nth-child(2){border-top:none}
+.qov .ev .r .m{font-size:.95rem;line-height:1.2;text-align:center}
+.qov .ev .r em{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:1px 6px;
+background:rgba(128,128,128,.12);white-space:nowrap;margin-top:2px}
+.qov .lc{display:flex;gap:9px;align-items:flex-start;border-radius:13px;padding:9px 11px;margin-top:10px;font-size:.84rem;
+line-height:1.45;background:rgba(59,111,214,.08)}
+.qof{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:12px 13px 10px;margin:12px 0;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.qof .hd{display:flex;align-items:center;gap:10px}
+.qof .hd .ic{width:38px;height:38px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;
+font-size:1.2rem;background:rgba(59,111,214,.12)}
+.qof .hd b{display:block;font-size:1rem}.qof .hd small{display:block;font-size:.74rem;opacity:.65;line-height:1.35}
+.qof .cc{border-radius:12px;padding:9px 11px;margin:10px 0 4px;font-size:.86rem;line-height:1.5}
+.qof .sc{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.14)}
+.qof .sc .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:.88rem}
+.qof .sc .t em{font-style:normal;font-size:.62rem;font-weight:800;border-radius:6px;padding:1px 6px;
+background:rgba(128,128,128,.12);opacity:.8}
+.qof .sc .s{font-size:.8rem;opacity:.75;line-height:1.45;margin:3px 0 0}
+.qof .qb{display:flex;align-items:stretch;gap:4px;margin:10px 0 2px}
+.qof .qb>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.qof .qb .zp,.qof .qb .zn{width:100%;display:flex;justify-content:center}
+.qof .qb .zp{align-items:flex-end}.qof .qb .zn{align-items:flex-start}
+.qof .qb .zp i,.qof .qb .zn i{display:block;width:72%;max-width:34px}
+.qof .qb .zp i{border-radius:6px 6px 2px 2px}.qof .qb .zn i{border-radius:2px 2px 6px 6px}
+.qof .qb .bs{width:100%;height:1px;background:rgba(128,128,128,.45)}
+.qof .qb .v{font-size:.6rem;font-weight:700;white-space:nowrap;line-height:1.3}
+.qof .qb .n{font-size:.62rem;opacity:.65;white-space:nowrap;margin-top:3px}
+.qof .qb .n.q{opacity:1;font-weight:800;color:#1f8a4c}
+.qof .lg{font-size:.68rem;opacity:.7;display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.qof .lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.qof .k4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.qof .k4>div{border-radius:12px;background:rgba(128,128,128,.07);padding:8px 10px;min-width:0}
+.qof .k4 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qof .k4 b{display:block;font-size:1rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.qof .k4 span{display:block;font-size:.66rem;margin-top:2px;line-height:1.3}
+.qof .pv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:6px 0;
+border-bottom:1px solid rgba(128,128,128,.1);font-size:.8rem}
+.qof .pv:last-of-type{border-bottom:none}
+.qof .pv .d{font-weight:800;white-space:nowrap}.qof .pv .tp{opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qof .pv b{white-space:nowrap}
+.qof .pv .nq{grid-column:2 / 4;font-size:.68rem;font-weight:700;color:#7c3aed}
+@media (min-width:700px){.qof .k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>"""
+
+
+def _qd_dados_oficiais(tk, e, l_):
+    """Junta o que a CVM (balanços) e a B3 (proventos) informam da empresa, para fundamentar o diagnóstico."""
+    from datetime import date as _date
+    hoje_ = _date.today()
+    c_ = do.cvm(tk) or {}
+    f_ = fund.get(tk, {}) or {}
+    out = {"lucro": e.get("lucro") or {}, "fin": False, "conc": False}
+    setor_ = str(l_["Setor"]) if l_ is not None else ""
+    out["fin"], out["conc"] = setor_ in g.FINANCEIRAS, setor_ in g.CONCESSIONARIAS
+    # lucro por trimestre (ITR) e por ano (DFP)
+    tri = of.serie_trimestres(f_ if f_.get("trimestres") else c_, 8)
+    ini = pd.Timestamp(e["inicio"]).normalize()
+    def _divulgado(nm):    # "3T26" -> prazo da CVM para entregar: 45 dias após o trimestre (ITR), 90 no 4º (DFP)
+        q_, a_ = int(nm[0]), 2000 + int(nm[2:4])
+        fim_ = pd.Timestamp(a_, q_ * 3, 1) + pd.offsets.MonthEnd(0)
+        return fim_ + pd.Timedelta(days=90 if q_ == 4 else 45)
+    out["tri"] = [(nm, v, _divulgado(nm) >= ini) for nm, v in tri]
+    anos_, luc_ = (f_.get("anos_lucros") or c_.get("anos_lucros") or []), (f_.get("lucros") or c_.get("lucros") or [])
+    out["anual"] = list(zip(anos_, luc_))[-10:] if len(anos_) == len(luc_) else []
+    # balanço
+    pl_ = c_.get("pl")
+    out["ref"] = c_.get("balanco_ref")
+    out["pl"] = pl_ if pl_ is not None and np.isfinite(pl_) and pl_ > 0 else None
+    ttm = out["lucro"].get("ttm")
+    out["roe"] = ttm / out["pl"] * 100 if out["pl"] and ttm is not None else np.nan
+    ac_, pc_, dlp_ = c_.get("ac"), c_.get("pc"), c_.get("dlp")
+    ok_ = lambda v: v is not None and np.isfinite(v)
+    out["liq"] = ac_ / pc_ if ok_(ac_) and ok_(pc_) and pc_ > 0 else np.nan
+    out["dlp_pl"] = dlp_ / out["pl"] if ok_(dlp_) and out["pl"] else np.nan
+    out["receita"] = c_.get("receita")
+    # proventos da B3
+    preco_ = float(l_["Preço (R$)"]) if l_ is not None else np.nan
+    prov_ = do.proventos(tk)
+    b3_ = of.proventos_b3(prov_, preco_, hoje_) if prov_ else {}
+    out["b3"] = b3_
+    itens_ = [i for i in (prov_ or {}).get("itens") or [] if len(i) >= 3]
+    # anúncios feitos durante a queda (data do anúncio dentro da janela)
+    ini_iso = ini.date().isoformat()
+    an_ = {}
+    for i in itens_:
+        if len(i) > 4 and i[4] and i[4] >= ini_iso:
+            an_.setdefault(i[4], 0.0)
+            an_[i[4]] += float(i[1])
+    out["anuncios_queda"] = sorted(an_.items())
+    out["preco"] = preco_
+    return out
+
+
+def _qd_unid(vs):
+    """Escala comum para os valores do gráfico de lucro: bilhões ou milhões."""
+    mx = max((abs(v) for v in vs), default=0)
+    return (1e9, "R$ bi") if mx >= 1e9 else (1e6, "R$ mi")
+
+
+def _qd_lucro_txt(o):
+    """Frase curta do lucro, com a fonte (para o quadro do veredito)."""
+    lr = o["lucro"]
+    t, t0, q, q0 = lr.get("ttm"), lr.get("ttm_ant"), lr.get("3m"), lr.get("3m_ant")
+    if t is not None and t <= 0:
+        return "ruim", f"Prejuízo de {of._bi(t)} nos últimos 12 meses"
+    if t is not None and t0 and t0 > 0:
+        v = (t / t0 - 1) * 100
+        return ("bom" if v >= -5 else "ruim" if v <= -20 else "neutro",
+                f"Lucro de 12 meses {of._bi(t)}, {_pct(v, 0)} contra os 12 meses anteriores")
+    if q is not None and q0 and q0 > 0:
+        v = (q / q0 - 1) * 100
+        return ("bom" if v >= -5 else "ruim" if v <= -20 else "neutro",
+                f"Lucro do {lr['nome']} {of._bi(q)}, {_pct(v, 0)} contra o {lr['nome_ant']}")
+    if q is not None:
+        return ("ruim" if q <= 0 else "neutro"), f"{'Prejuízo' if q <= 0 else 'Lucro'} do {lr['nome']}: {of._bi(q)}"
+    return None
+
+
+def _qd_veredito(tk, e, o):
+    """Veredito do Por que caiu: título, frase, a queda contra o mercado e o setor e as provas (CVM e B3)."""
+    from html import escape as esc
+    cor = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#b7791f", "neutro": "#6b7280"}[e["tom"]]
+    ico = {"bom": "🎭", "ruim": "⚠️", "atencao": "🔎", "neutro": "⚖️"}[e["tom"]]
+    h = (f'<div class="qov" style="background:linear-gradient(165deg,{_rgba_hex(cor, .13)} 0%,{_rgba_hex(cor, .03)} 62%);'
+         f'border:1px solid {_rgba_hex(cor, .3)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .16)}">'
+         f'{ico}</span><div><small>Veredito da queda</small><b style="color:{cor}">{esc(e["titulo"])}</b></div></div>'
+         f'<div class="tx">{esc(e["frase"])}</div>')
+    k3 = [("Esta ação", e["acao"]), ("Ibovespa", e["ibov"]), ("Setor", e["setor"])]
+    h += ('<div class="k3">' + "".join(
+        f'<div><small>{esc(a_)}</small><b style="color:{"#c23b3b" if pd.notna(v_) and v_ < 0 else "#1f8a4c" if pd.notna(v_) else "inherit"}">'
+        f'{_pct(v_, 0) if pd.notna(v_) else "—"}</b></div>' for a_, v_ in k3)
+        + f'</div><div class="jn">Variação {esc(e["janela"])}'
+        + (f'; setor pela mediana de {e["n_pares"]} ações de {esc(e["setor_nome"])}' if e["n_pares"] >= 2 else "")
+        + '. Cotações da B3.</div>')
+    # provas: cada uma com a fonte
+    ev = []
+    lt = _qd_lucro_txt(o)
+    if lt:
+        ev.append((lt[0], "📊", lt[1] + ".", "CVM"))
+    if pd.notna(o["roe"]):
+        ev.append(("bom" if o["roe"] >= 12 else "neutro" if o["roe"] >= 6 else "ruim", "🏦",
+                   f"Retorno sobre o patrimônio (ROE) de {_br(o['roe'], 1)}% em 12 meses.", "CVM"))
+    b3_ = o["b3"]
+    if b3_ and b3_.get("soma_ano"):
+        ev.append(("bom", "💵", f"R$ {_br(b3_['soma_ano'], 2)} por ação em proventos "
+                               + ("no último ano" if b3_.get("ano_completo") else f"desde {b3_['desde'][8:10]}/{b3_['desde'][5:7]}/{b3_['desde'][:4]}")
+                               + (f" ({_br(b3_['yield_ano'], 1)}% do preço de hoje)" if pd.notna(b3_.get("yield_ano")) else "")
+                               + (f"; {len(o['anuncios_queda'])} anúncio{'s' if len(o['anuncios_queda']) > 1 else ''} durante a queda"
+                                  if o["anuncios_queda"] else "") + ".", "B3"))
+    elif b3_ and not b3_.get("soma_ano"):
+        ev.append(("neutro", "💵", "Nenhum provento anunciado na B3 no período coberto.", "B3"))
+    nd, nn, nf = len(e["todos_docs"]), len(e["negativos"]), len(e["fatos"])
+    ev.append(("ruim" if nn else "atencao" if nf else "bom", "📑",
+               (f"{nd} documento{'s' if nd != 1 else ''} entregue{'s' if nd != 1 else ''} durante a queda: "
+                + (f"{nn} com notícia negativa" if nn else "nenhum com notícia negativa")
+                + (f", {nf} fato{'s' if nf > 1 else ''} relevante{'s' if nf > 1 else ''}" if nf else "") + "."
+                if nd else "Nenhum fato relevante ou comunicado durante a queda."), "CVM"))
+    cor_ev = {"bom": "#1f8a4c", "ruim": "#c23b3b", "atencao": "#d07a00", "neutro": "#8a8f98"}
+    marca = {"bom": "✓", "ruim": "✗", "atencao": "!", "neutro": "·"}
+    h += ('<div class="ev"><div class="h">Em que se baseia</div>' + "".join(
+        f'<div class="r"><span class="m">{ic_}</span><div><b style="color:{cor_ev[t_]}">{marca[t_]}</b> {esc(tx_)}</div>'
+        f'<em>{fo_}</em></div>' for t_, ic_, tx_, fo_ in ev) + '</div>')
+    lic_ = next((t_ for r_, t_ in e["itens"] if "Graham" in r_), "")
+    if lic_:
+        h += f'<div class="lc"><span>📘</span><div><b>Graham:</b> {esc(lic_)}</div></div>'
+    return h + '</div>'
+
+
+def _qd_oficiais(tk, e, o):
+    """Os números oficiais, em detalhe: lucro por trimestre (CVM), saúde do balanço (CVM) e proventos (B3)."""
+    from html import escape as esc
+    secs = []
+    # ---- lucro por trimestre ----
+    tri = o["tri"]
+    if len(tri) >= 3:
+        div_, un_ = _qd_unid([v for _, v, _ in tri])
+        mx = max(abs(v) for _, v, _ in tri) or 1
+        tem_neg = any(v < 0 for _, v, _ in tri)
+        hp, hn = 74, (30 if tem_neg else 0)
+        cols = ""
+        for nm, v, na_q in tri:
+            cor_ = ("#c23b3b" if v < 0 else "#1f8a4c") if na_q else ("rgba(194,59,59,.38)" if v < 0 else "rgba(31,138,76,.38)")
+            hb = max(abs(v) / mx * (hp if v >= 0 else max(hn, 1)), 2) if v else 1
+            vtx = _br(v / div_, 1 if abs(v / div_) < 100 else 0)
+            cols += ('<div>' + (f'<div class="v" style="color:{cor_ if v >= 0 else "transparent"}">{vtx}</div>')
+                     + f'<div class="zp" style="height:{hp}px">' + (f'<i style="height:{hb:.0f}px;background:{cor_}"></i>' if v >= 0 else "")
+                     + '</div><div class="bs"></div>'
+                     + (f'<div class="zn" style="height:{hn}px">' + (f'<i style="height:{hb:.0f}px;background:{cor_}"></i>' if v < 0 else "") + '</div>' if hn else "")
+                     + (f'<div class="v" style="color:#c23b3b">{vtx}</div>' if v < 0 else "")
+                     + f'<div class="n{" q" if na_q else ""}">{nm}</div></div>')
+        lr = o["lucro"]
+        txt = []
+        if lr.get("3m") is not None and lr.get("3m_ant"):
+            q, q0 = lr["3m"], lr["3m_ant"]
+            txt.append(f"Último trimestre ({lr['nome']}): <b>{of._bi(q)}</b>"
+                       + (f", {_pct((q / q0 - 1) * 100, 0)} contra o {lr['nome_ant']}" if q0 > 0 and q > 0 else ""))
+        if lr.get("ttm") is not None:
+            t, t0 = lr["ttm"], lr.get("ttm_ant")
+            txt.append(f"Últimos 12 meses: <b>{of._bi(t)}</b>"
+                       + (f", {_pct((t / t0 - 1) * 100, 0)} contra os 12 meses anteriores" if t0 and t0 > 0 and t > 0 else ""))
+        an = [(a_, v_) for a_, v_ in o["anual"] if v_ is not None]
+        if len(an) >= 3:
+            pos_ = sum(1 for _, v_ in an if v_ > 0)
+            txt.append(f"Balanços anuais: lucro em <b>{pos_} de {len(an)}</b> anos ({an[0][0]} a {an[-1][0]}); "
+                       f"{an[-3][0]}: {of._bi(an[-3][1])} · {an[-2][0]}: {of._bi(an[-2][1])} · {an[-1][0]}: {of._bi(an[-1][1])}")
+        n_q = sum(1 for *_, x in tri if x)
+        secs.append(f'<div class="sc"><div class="t">📊 Lucro por trimestre <em>CVM · ITR e DFP</em></div>'
+                    f'<div class="qb">{cols}</div><div class="lg"><span>Valores em {un_}</span>'
+                    + (f'<span><i style="background:#1f8a4c"></i>divulgado durante a queda</span>'
+                       f'<span><i style="background:rgba(31,138,76,.38)"></i>antes dela</span>' if n_q else "")
+                    + '</div>' + "".join(f'<div class="s">{x}</div>' for x in txt) + '</div>')
+    # ---- saúde do balanço ----
+    k4 = []
+    if o["pl"]:
+        k4.append(("Patrimônio líquido", of._bi(o["pl"]), "o que é dos acionistas", "#6b7280"))
+    if pd.notna(o["roe"]):
+        r_ = o["roe"]
+        k4.append(("ROE 12 meses", f"{_br(r_, 1)}%", "lucro sobre o patrimônio",
+                   "#1f8a4c" if r_ >= 12 else "#b7791f" if r_ >= 6 else "#c23b3b"))
+    if not o["fin"]:
+        if pd.notna(o["liq"]):
+            lq = o["liq"]
+            k4.append(("Liquidez corrente", _br(lq, 2), "Graham pede 2 (1,5 no cap. 15)" if not o["conc"] else "ativo ÷ passivo de curto prazo",
+                       "#1f8a4c" if lq >= 2 else "#b7791f" if lq >= 1 else "#c23b3b"))
+        if pd.notna(o["dlp_pl"]):
+            dp_ = o["dlp_pl"]
+            lim_ = 2 if o["conc"] else 1
+            k4.append(("Dívida ÷ patrimônio", _br(dp_, 2), f"dívida de longo prazo; até {lim_} é confortável",
+                       "#1f8a4c" if dp_ <= lim_ * .6 else "#b7791f" if dp_ <= lim_ else "#c23b3b"))
+    if k4:
+        ref = o.get("ref")
+        secs.append(f'<div class="sc"><div class="t">🏦 Saúde do balanço <em>CVM{(" · " + ref[8:10] + "/" + ref[5:7] + "/" + ref[:4]) if ref else ""}</em></div>'
+                    '<div class="k4">' + "".join(f'<div><small>{a_}</small><b>{b_}</b><span style="color:{c_}">{d_}</span></div>'
+                                                 for a_, b_, d_, c_ in k4) + '</div>'
+                    + ('<div class="s">Em bancos, dívida e liquidez não se leem como nas outras empresas (o dinheiro dos '
+                       'clientes é passivo): Graham os trata à parte e olha o lucro e o patrimônio.</div>' if o["fin"] else "")
+                    + '</div>')
+    # ---- proventos da B3 ----
+    b3_ = o["b3"]
+    if b3_ and b3_.get("hist"):
+        lin = ""
+        for x in b3_["hist"][:5]:
+            dc = x["data_com"]
+            pg = x.get("pagamento")
+            lin += (f'<div class="pv"><span class="d">{dc[8:10]}/{dc[5:7]}/{dc[2:4]}</span>'
+                    f'<span class="tp">{esc(x["tipo"])}' + (f' · paga {pg[8:10]}/{pg[5:7]}' if pg else "") + '</span>'
+                    f'<b>R$ {_br(x["valor"], 4 if x["valor"] < 0.1 else 2)}</b></div>')
+        res_ = []
+        if b3_.get("soma_ano"):
+            res_.append(f"Soma {'do último ano' if b3_.get('ano_completo') else 'desde ' + b3_['desde'][8:10] + '/' + b3_['desde'][5:7] + '/' + b3_['desde'][:4]}: "
+                        f"<b>R$ {_br(b3_['soma_ano'], 2)} por ação</b>"
+                        + (f" ({_br(b3_['yield_ano'], 1)}% do preço de hoje)" if pd.notna(b3_.get("yield_ano")) else "") + ".")
+        if o["anuncios_queda"]:
+            d0, v0 = o["anuncios_queda"][-1]
+            res_.append(f"<b style='color:#7c3aed'>A empresa anunciou proventos durante a queda</b> (último em {d0[8:10]}/{d0[5:7]}, "
+                        f"R$ {_br(v0, 2)} por ação): quem distribui dinheiro mostra que o caixa segue de pé.")
+        if b3_.get("proxima"):
+            px_ = b3_["proxima"]
+            res_.append(f"Próxima data com: <b>{px_['data_com'][8:10]}/{px_['data_com'][5:7]}</b> "
+                        f"(R$ {_br(px_['valor'], 2)}, {esc(px_['tipo'])}).")
+        secs.append('<div class="sc"><div class="t">💵 Proventos anunciados <em>B3</em></div>'
+                    + lin + "".join(f'<div class="s">{x}</div>' for x in res_) + '</div>')
+    if not secs:
+        return ""
+    # ---- conclusão ----
+    lr = o["lucro"]
+    t, t0 = lr.get("ttm"), lr.get("ttm_ant")
+    vp = e["acao"]
+    cc, cor_cc = "", "#6b7280"
+    if t is not None and t0 and t0 > 0 and t > 0 and pd.notna(vp):
+        vl = (t / t0 - 1) * 100
+        if vl >= vp + 10:
+            cc, cor_cc = (f"Enquanto o preço variou <b>{_pct(vp, 0)}</b>, o lucro de 12 meses informado à CVM variou "
+                          f"<b>{_pct(vl, 0)}</b>: <b>o preço caiu mais que o valor da empresa</b>."), "#1f8a4c"
+        elif vl <= vp - 10:
+            cc, cor_cc = (f"O lucro de 12 meses informado à CVM caiu <b>{_pct(vl, 0)}</b>, mais que o preço "
+                          f"({_pct(vp, 0)}): <b>a queda acompanha uma piora real dos números</b>."), "#c23b3b"
+        else:
+            cc, cor_cc = (f"Preço ({_pct(vp, 0)}) e lucro de 12 meses informado à CVM ({_pct(vl, 0)}) andaram "
+                          "parecido: o mercado está cobrando a mesma coisa pelo lucro de antes."), "#b7791f"
+    elif t is not None and t <= 0:
+        cc, cor_cc = ("Os balanços na CVM mostram <b>prejuízo nos últimos 12 meses</b>: sem lucro, Graham não vê valor a "
+                      "proteger, por mais que o preço caia."), "#c23b3b"
+    if cc and o["anuncios_queda"] and cor_cc != "#c23b3b":
+        cc += " E a B3 registra proventos anunciados durante a queda."
+    h = ('<div class="qof"><div class="hd"><span class="ic">🏛️</span><div><b>O que dizem os dados oficiais</b>'
+         '<small>Balanços entregues à CVM e proventos registrados na B3, para separar o preço do valor.</small></div></div>'
+         + (f'<div class="cc" style="background:{_rgba_hex(cor_cc, .1)}">⚖️ {cc}</div>' if cc else "")
+         + "".join(secs) + '</div>')
+    return h
+
+
 def _qd_quando(tk, e):
     """Mês a mês (ou semana a semana): quando a queda aconteceu, contra o Ibovespa."""
     pr = e.get("periodos") or []
@@ -3325,13 +4711,13 @@ def por_que_caiu(tk):
     if not e:
         st.info("Sem histórico suficiente para explicar a queda.")
         return
-    caixa = {"bom": st.success, "ruim": st.error, "atencao": st.warning, "neutro": st.info}
-    icone = {"bom": "🟢", "ruim": "🔴", "atencao": "🟡", "neutro": "⚪"}
-    lic_ = next((t_ for r_, t_ in e["itens"] if "Graham" in r_), "")
-    caixa[e["tom"]]((f"**{icone[e['tom']]} {e['titulo']}**\n\n{e['frase']}"
-                     + (f"\n\n📘 {lic_}" if lic_ else "")).replace("$", "\\$"))
     l_ = tab.set_index("Ticker").loc[tk] if tk in set(tab["Ticker"]) else None
+    ofi_ = _qd_dados_oficiais(tk, e, l_)
+    st.markdown(QO_CSS + _qd_veredito(tk, e, ofi_), unsafe_allow_html=True)
     st.markdown(QD_CSS + _qd_diagnostico(tk, e), unsafe_allow_html=True)
+    h_ofi = _qd_oficiais(tk, e, ofi_)
+    if h_ofi:
+        st.markdown(h_ofi, unsafe_allow_html=True)
     _grafico_queda(tk, e)
     st.markdown(_qd_quando(tk, e), unsafe_allow_html=True)
 
@@ -3649,6 +5035,52 @@ def _cartao_carteira(r, ofi=None) -> str:
     if ofi and r["Veredito"] != "Sem dados":
         h += _quadro_oficial(ofi.get(tk), r["Preço (R$)"], r["Quantidade"])
     return h + '</div>'
+
+
+def _ct_resumo(pos, ofi_c):
+    """Resumo da carteira: destaques (maior ganho, maior perda, maior posição, mais renda), o que fazer agora com
+    cada grupo e o que os dados oficiais pedem."""
+    from html import escape as esc
+    ok = pos[pos["Veredito"] != "Sem dados"]
+    if ok.empty:
+        return
+    lk = lambda t_: f'<a href="{link_acao(t_)}" target="_self">{esc(t_)} ›</a>'
+    pod = []
+    r = ok.loc[ok["Resultado (R$)"].idxmax()]
+    if r["Resultado (R$)"] > 0:
+        pod.append(("📈 Maior ganho", r["Ticker"], f'+R$ {_br(r["Resultado (R$)"])} ({_pct(r["Resultado %"], 0)})'))
+    r = ok.loc[ok["Resultado (R$)"].idxmin()]
+    if r["Resultado (R$)"] < 0:
+        pod.append(("📉 Maior perda", r["Ticker"], f'−R$ {_br(abs(r["Resultado (R$)"]))} ({_pct(r["Resultado %"], 0)})'))
+    r = ok.loc[ok["Peso %"].idxmax()]
+    pod.append(("⚖️ Maior posição", r["Ticker"], f'{_br(r["Peso %"], 0)}% da carteira'))
+    if ok["Dividendos/ano (R$)"].fillna(0).max() > 0:
+        r = ok.loc[ok["Dividendos/ano (R$)"].fillna(0).idxmax()]
+        tot_ = ok["Dividendos/ano (R$)"].fillna(0).sum()
+        pod.append(("💵 Mais renda", r["Ticker"], f'R$ {_br(r["Dividendos/ano (R$)"])}/ano '
+                                                  f'({_br(r["Dividendos/ano (R$)"] / tot_ * 100, 0)}% da renda)'))
+    h = (LL_CSS + '<div class="llx"><div class="hd">📌 Resumo da carteira</div><div class="pd">'
+         + "".join(f'<div>{a_}<b>{lk(t_)}</b>{esc(c_)}</div>' for a_, t_, c_ in pod) + '</div>')
+    acao = {"Avaliar venda": ("🔴", "Avaliar venda", "confira o motivo no cartão antes de decidir"),
+            "Atenção": ("🟠", "Pedem atenção", "nada urgente: acompanhe o próximo balanço"),
+            "Pode comprar mais": ("🟢", "Podem receber aporte", "ainda abaixo do preço máximo dos livros"),
+            "Manter": ("⚪", "Manter", "sem sinal de compra nem de venda")}
+    for v_, (ic_, tit_, dica_) in acao.items():
+        tks = list(ok.loc[ok["Veredito"] == v_, "Ticker"])
+        if tks:
+            h += (f'<div class="r"><span>{ic_}</span><div><b>{tit_} ({len(tks)})</b>: '
+                  + ", ".join(lk(t_) for t_ in tks) + f'<br><span style="opacity:.7;font-size:.8rem">{dica_}</span>'
+                  '</div></div>')
+    luc = [t_ for t_ in ok["Ticker"] if pd.notna(((ofi_c.get(t_) or {}).get("balanco") or {}).get("var_3m", np.nan))
+           and ((ofi_c.get(t_) or {}).get("balanco") or {})["var_3m"] <= -20]
+    neg = [t_ for t_ in ok["Ticker"] if ((ofi_c.get(t_) or {}).get("docs") or {}).get("alerta")]
+    pxd = [t_ for t_ in ok["Ticker"] if ((ofi_c.get(t_) or {}).get("b3") or {}).get("proxima")]
+    if luc or neg or pxd:
+        h += ('<div class="r"><span>🏛️</span><div><b>Dados oficiais</b><br>'
+              + (f'Lucro do trimestre caiu mais de 20%: {", ".join(lk(t_) for t_ in luc)}. ' if luc else '')
+              + (f'Comunicado na CVM que pede leitura: {", ".join(lk(t_) for t_ in neg)}. ' if neg else '')
+              + (f'Provento anunciado na B3: {", ".join(lk(t_) for t_ in pxd)}.' if pxd else '') + '</div></div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
 
 
 RT_CSS = """<style>
@@ -3973,7 +5405,7 @@ def _carteira_base(cart):
 
 HJ_CSS = """<style>
 .hjd{font-size:.8rem;opacity:.65;text-transform:capitalize;margin:2px 0 6px}
-.hjg{font-weight:800;font-size:1.02rem;margin:16px 0 4px}
+.hjg{font-weight:800;font-size:1.02rem;margin:16px 0 4px;scroll-margin-top:72px}
 .hjc{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:10px 13px;margin:8px 0}
 .hjc.atencao{border-left:4px solid #c23b3b}.hjc.agenda{border-left:4px solid #3b6fd6}
 .hjc.oportunidade{border-left:4px solid #1f8a4c}
@@ -3986,6 +5418,107 @@ font-size:.86rem;text-align:left}
 .hjc .mais{font-size:.8rem;margin-top:5px}.hjc .mais a{text-decoration:none}
 .hjz{border-radius:14px;padding:14px;background:rgba(31,138,76,.07);border:1px solid rgba(31,138,76,.3);
 font-size:.92rem;line-height:1.5;text-align:left}
+.hjc.novidade{border-left:4px solid #d07a00}
+.hjb{border-radius:16px;padding:12px 14px;margin:2px 0 10px;background:rgba(59,111,214,.06);
+border:1px solid rgba(59,111,214,.25);text-align:left}
+.hjb .f{font-size:.95rem;line-height:1.5}
+.hjb .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hjb .ch span{font-size:.76rem;font-weight:700;border-radius:999px;padding:2px 9px;background:rgba(128,128,128,.12)}
+.hjm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
+.hjm>div{border-radius:10px;padding:7px 9px;background:rgba(128,128,128,.07);font-size:.8rem;line-height:1.45}
+.hjm>div>div{padding:2px 0}
+.hjm div b.h{display:block;font-size:.78rem;opacity:.75;margin-bottom:2px}
+.hjm a{text-decoration:none;font-weight:700}
+.hja{border:1px solid rgba(31,138,76,.35);border-radius:14px;padding:10px 13px;margin:8px 0;background:rgba(31,138,76,.05)}
+.hja .t{font-weight:800;font-size:.98rem}
+.hja .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#1f8a4c;color:#fff;font-size:.72rem;
+font-weight:800;align-items:center;justify-content:center;margin-right:8px;flex:none}
+.hja .l{display:flex;align-items:baseline;padding:5px 0;font-size:.86rem;border-bottom:1px solid rgba(128,128,128,.12)}
+.hja .l:last-of-type{border-bottom:none}.hja .l a{font-weight:700;text-decoration:none;margin-right:8px;white-space:nowrap}
+.hjl{border-radius:14px;padding:11px 13px;margin:14px 0 6px;background:rgba(128,128,128,.07);text-align:left;
+font-size:.86rem;line-height:1.5}.hjl .q{font-style:italic;font-size:.92rem;margin:4px 0}
+.hjk{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:13px 14px 12px;margin:4px 0 10px;text-align:left;
+background:linear-gradient(170deg,var(--t) 0%,rgba(128,128,128,0) 42%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.hjk .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hjk .lb{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.62}
+.hjk .r1 a{font-size:.76rem;font-weight:700;text-decoration:none!important;color:#d64545!important;white-space:nowrap}
+.hjk .r2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:5px 0 12px}
+.hjk .v{font-size:2.05rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.hjk .pl{border-radius:999px;padding:3px 10px;color:#fff;font-weight:800;font-size:.86rem;font-variant-numeric:tabular-nums}
+.hjk .dd{font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.hjk .mvh{display:flex;justify-content:space-between;font-size:.66rem;opacity:.6;font-weight:800;text-transform:uppercase;
+letter-spacing:.05em;margin-bottom:2px}
+.hjk .mr{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 60px;align-items:center;gap:8px;padding:5px 0;
+text-decoration:none!important;color:inherit!important;border-bottom:1px solid rgba(128,128,128,.1)}
+.hjk .mr:last-child{border-bottom:none}
+.hjk .mr b{font-size:.8rem;font-weight:800}
+.hjk .br{position:relative;height:10px;border-radius:5px;background:rgba(128,128,128,.09)}
+.hjk .br:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid rgba(128,128,128,.45)}
+.hjk .br i{position:absolute;top:0;bottom:0;border-radius:5px;min-width:3px}
+.hjk .vl{font-size:.8rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.hjk .mr small{font-size:.7rem;opacity:.62;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .nt{font-size:.68rem;opacity:.58;margin-top:4px}
+.hjk .t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.hjk .tl{display:block;border-radius:15px;padding:10px 11px;text-decoration:none!important;color:inherit!important;min-width:0;
+border:1px solid rgba(128,128,128,.12)}
+.hjk .tl .tp{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hjk .tl .ic{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+background:rgba(255,255,255,.75);font-size:1.05rem;flex:none}
+.hjk .tl .n{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .tl .tt{font-weight:800;font-size:.8rem;margin-top:7px;line-height:1.2}
+.hjk .tl .ts{font-size:.7rem;opacity:.7;margin-top:2px;line-height:1.3}
+.hjk .tl .go{font-size:.7rem;font-weight:700;margin-top:5px;opacity:.9}
+.hjr{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:13px 14px 12px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(59,111,214,.09) 0%,rgba(59,111,214,0) 45%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.hjr .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hjr .lb{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.62}
+.hjr .dt{font-size:.74rem;opacity:.62}
+.hjr .f{font-size:1.08rem;line-height:1.7;margin:6px 0 12px;font-weight:600}
+.hjr .f a{font-weight:800;text-decoration:none!important;border-radius:8px;padding:1px 6px;white-space:nowrap}
+.hjr .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hjr .k3>div{border-radius:13px;background:rgba(128,128,128,.08);padding:8px 9px;min-width:0}
+.hjr .k3 small{display:block;font-size:.64rem;opacity:.62;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hjr .k3 b{display:block;font-size:.98rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.hjr .k3 span{display:block;font-size:.64rem;opacity:.62;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hjx{display:flex;gap:12px;align-items:flex-start;border-radius:18px;padding:13px 14px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(150deg,rgba(124,58,237,.10) 0%,rgba(214,69,69,.06) 100%);border:1px solid rgba(124,58,237,.2)}
+.hjx .ic{width:42px;height:42px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;
+font-size:1.35rem;background:rgba(255,255,255,.8)}
+.hjx b{display:block;font-size:.98rem}.hjx span{display:block;font-size:.82rem;opacity:.75;line-height:1.45;margin:2px 0 8px}
+.hjx a{display:inline-block;border-radius:999px;padding:5px 13px;font-size:.8rem;font-weight:800;color:#fff!important;
+text-decoration:none!important;background:linear-gradient(135deg,#d64545 0%,#a8326e 100%)}
+.hjp{border:1px solid rgba(31,138,76,.25);border-radius:20px;padding:13px 14px 8px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,rgba(31,138,76,.10) 0%,rgba(31,138,76,0) 50%)}
+.hjp .hd{display:flex;align-items:center;gap:10px}
+.hjp .hd .ic,.hjc2 .hd .ic{width:36px;height:36px;flex:none;border-radius:11px;display:flex;align-items:center;
+justify-content:center;font-size:1.15rem}
+.hjp .hd b{display:block;font-size:1rem}.hjp .hd small{display:block;font-size:.74rem;opacity:.68;line-height:1.35}
+.hjp .r{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:4px 9px;align-items:center;padding:9px 0;
+border-bottom:1px solid rgba(128,128,128,.12)}
+.hjp .r:last-child{border-bottom:none}
+.hjp .n{width:24px;height:24px;border-radius:50%;background:#1f8a4c;color:#fff;font-size:.74rem;font-weight:800;
+display:flex;align-items:center;justify-content:center}
+.hjtk{display:inline-block;border-radius:10px;padding:3px 9px;font-size:.84rem;font-weight:800;text-decoration:none!important;
+white-space:nowrap;border:1px solid}
+.hjtg{display:flex;flex-wrap:wrap;gap:4px}
+.hjtg span{border-radius:8px;padding:2px 7px;font-size:.7rem;font-weight:700;background:rgba(128,128,128,.11);white-space:nowrap}
+.hjg{display:flex;align-items:center;gap:8px}
+.hjg i{font-style:normal;border-radius:999px;padding:1px 9px;font-size:.74rem;font-weight:800;color:#fff}
+.hjc2{border:1px solid rgba(128,128,128,.2);border-radius:18px;padding:12px 14px 10px;margin:8px 0;text-align:left;
+box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.hjc2 .hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.hjc2 .hd b{flex:1;font-size:.95rem;line-height:1.25}
+.hjc2 .hd em{font-style:normal;font-size:.74rem;font-weight:800;border-radius:999px;padding:1px 8px}
+.hjc2 .r{display:grid;grid-template-columns:86px minmax(0,1fr);gap:9px;align-items:center;padding:8px 0;
+border-bottom:1px solid rgba(128,128,128,.12)}
+.hjc2 .r:last-of-type{border-bottom:none}
+.hjc2 .r .tx{font-size:.84rem;line-height:1.4}
+.hjc2 .r .hjtk{justify-self:start}
+.hjc2 .d{font-size:.74rem;opacity:.75;margin-top:6px;line-height:1.45;border-radius:10px;padding:7px 9px;
+background:rgba(128,128,128,.07)}
+.hjc2 .mais{margin-top:8px}
+.hjc2 .mais a{display:inline-block;border-radius:999px;padding:4px 12px;font-size:.76rem;font-weight:800;
+text-decoration:none!important;border:1px solid}
 </style>"""
 _DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -3995,11 +5528,11 @@ _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho
 def o_que_fazer_hoje():
     """Primeira aba: o que pede ação ou atenção hoje, da carteira e das listas do app."""
     from datetime import date
+    import re
     from html import escape as esc
     from urllib.parse import quote
     hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").date()
-    st.markdown(HJ_CSS + f'<div class="hjd">{_DIAS_SEM[hoje_.weekday()]}, {hoje_.day} de '
-                f'{_MESES_EXT[hoje_.month - 1]} de {hoje_.year}</div>', unsafe_allow_html=True)
+    st.markdown(HJ_CSS, unsafe_allow_html=True)
     cart = st.session_state.get("cart", [])
     pos, prov = None, None
     if cart:
@@ -4023,7 +5556,68 @@ def o_que_fazer_hoje():
     if len(ag):
         pr_ = tab.set_index("Ticker")["Preço (R$)"]
         ag = ag.assign(**{"Yield %": ag["Valor (R$)"] / ag["Ticker"].map(pr_) * 100})
-    itens = hj.montar(pos, prov, ind, novas_, pm.na_mira(tab), sai, ag, hoje_)
+    # comunicados novos (5 dias) e balanços previstos (30 dias) das suas ações
+    docs_n, bals = [], []
+    if pos is not None and not pos.empty:
+        lim_doc = (pd.Timestamp(hoje_) - pd.Timedelta(days=5)).date().isoformat()
+        for t_ in pos["Ticker"]:
+            try:
+                for d_ in do.documentos(t_)[0]:
+                    if d_["data"][:10] < lim_doc:
+                        break
+                    if qd._rotina(d_):
+                        continue
+                    tm_, tom_ = qd.tema(d_)
+                    docs_n.append((t_, d_["data"][:10], tm_, tom_, d_["assunto"] or d_["tipo"]))
+            except Exception:
+                pass
+            try:
+                pb_ = hj.proximo_balanco(qd.lucro_recente(_f.get(t_, {})).get("fim"), hoje_)
+                if pb_ and 0 <= (pb_[1] - hoje_).days <= 30:
+                    bals.append((t_, pb_[0], pb_[1]))
+            except Exception:
+                pass
+        docs_n.sort(key=lambda x: x[1], reverse=True)
+    itens = hj.montar(pos, prov, ind, novas_, pm.na_mira(tab), sai, ag, hoje_, docs_novos=docs_n, balancos=bals)
+
+    # resumo do dia
+    try:
+        _ib, _hist, hm_ = _humor_dados()
+        ibs = _ib.dropna() if _ib is not None else None
+        ib_dia = float((ibs.iloc[-1] / ibs.iloc[-2] - 1) * 100) if ibs is not None and len(ibs) > 1 else np.nan
+    except Exception:
+        hm_, ib_dia = None, np.nan
+    n_g = {g_: sum(len(i["linhas"]) for i in itens if i["grupo"] == g_) for g_ in hj.GRUPOS}
+    COR_G = {"atencao": "#c23b3b", "novidade": "#d07a00", "agenda": "#3b6fd6", "oportunidade": "#1f8a4c"}
+    def _pt(g_, txt):        # cada parte da frase leva direto ao seu grupo, mais abaixo
+        return (f'<a href="#hj-{g_}" target="_self" style="color:{COR_G[g_]};background:{_rgba_hex(COR_G[g_], .1)}">'
+                f'{txt}</a>')
+    partes_ = []
+    if n_g["atencao"]:
+        partes_.append(_pt("atencao", f"{n_g['atencao']} das suas ações pede{'m' if n_g['atencao'] > 1 else ''} atenção"))
+    if n_g["novidade"]:
+        partes_.append(_pt("novidade", f"{n_g['novidade']} comunicado{'s' if n_g['novidade'] > 1 else ''} "
+                                       f"novo{'s' if n_g['novidade'] > 1 else ''}"))
+    if n_g["agenda"]:
+        partes_.append(_pt("agenda", f"{n_g['agenda']} data{'s' if n_g['agenda'] > 1 else ''} na agenda"))
+    if n_g["oportunidade"]:
+        partes_.append(_pt("oportunidade", f"{n_g['oportunidade']} oportunidade{'s' if n_g['oportunidade'] > 1 else ''}"))
+    frase_ = ("Hoje: " + ", ".join(partes_[:-1]) + (" e " if len(partes_) > 1 else "") + partes_[-1] + "."
+              if partes_ else "Hoje: nada pede ação. Dia de deixar o Sr. Mercado falando sozinho.")
+    k3_ = []
+    if pd.notna(ib_dia):
+        k3_.append(("📊 Ibovespa", _pct(ib_dia, 2), "#1f8a4c" if ib_dia >= 0 else "#c23b3b", "último pregão"))
+    if hm_:
+        k3_.append(("🎭 Sr. Mercado", hm_["faixa"], hm_["cor"], f'humor {hm_["valor"]:.0f} de 100'))
+    if hm_ and pd.notna(hm_.get("rend_lucros", np.nan)):
+        k3_.append(("💵 Ações rendem", f'{_br(hm_["rend_lucros"], 1)}%',
+                    "#1f8a4c" if hm_["rend_lucros"] >= taxa_rf else "#b7791f", f"renda fixa {_br(taxa_rf, 1)}%"))
+    st.markdown(f'<div class="hjr"><div class="hd"><span class="lb">🗓️ Resumo de hoje</span>'
+                f'<span class="dt">{_DIAS_SEM[hoje_.weekday()]}, {hoje_.day} de {_MESES_EXT[hoje_.month - 1]}</span></div>'
+                f'<div class="f">{frase_}</div>'
+                + '<div class="k3">' + "".join(f'<div><small>{a_}</small><b style="color:{c_}">{esc(b_)}</b>'
+                                               f'<span>{esc(d_)}</span></div>' for a_, b_, c_, d_ in k3_)
+                + '</div></div>', unsafe_allow_html=True)
 
     # resumo
     if pos is not None and not pos.empty:
@@ -4032,45 +5626,141 @@ def o_que_fazer_hoje():
         lim30 = (pd.Timestamp(hoje_) + pd.Timedelta(days=30)).date().isoformat()
         rec = sum(x["total"] for x in prov["receber"] if x.get("pagamento") and x["pagamento"] <= lim30)
         n_at = sum(len(i["linhas"]) for i in itens if i["grupo"] == "atencao")
-        cartoes([("Sua carteira", f"R$ {_br(valor, 0)}",
-                  f"{'+' if dia >= 0 else '−'}R$ {_br(abs(dia), 0)} hoje ({_pct(dia / (valor - dia) * 100 if valor - dia else 0, 2)})",
-                  "verde" if dia >= 0 else "vermelho"),
-                 ("Cai na conta em 30 dias", f"R$ {_br(rec, 0)}", "proventos já anunciados",
-                  "verde" if rec else None),
-                 ("Pedem atenção", f"{n_at}", "das suas ações" if n_at else "nenhuma das suas ações",
-                  "vermelho" if n_at else "verde")])
+        prox = sorted((x for x in prov["receber"] if x.get("pagamento") and x["pagamento"] <= lim30),
+                      key=lambda x: x["pagamento"])
+        tks_at = list(dict.fromkeys(t for i in itens if i["grupo"] == "atencao" for t, _ in i["linhas"] if t))
+
+        def _rs(x):
+            return f"R$ {_br(abs(x), 2 if abs(x) < 100 else 0)}"
+        pct_d = dia / (valor - dia) * 100 if valor - dia else 0
+        sobe_ = dia >= 0
+        cor_ = "#1f8a4c" if sobe_ else "#c23b3b"
+        par_ = "" if so_besst else "&todos=1"
+        h = (f'<div class="hjk" style="--t:{_rgba_hex(cor_, .09)}"><div class="r1"><span class="lb">💼 Sua carteira hoje</span>'
+             f'<a href="?aba={quote("Minha carteira")}{par_}" target="_self">ver carteira ›</a></div>'
+             f'<div class="r2"><span class="v">R$ {_br(valor, 0)}</span>'
+             f'<span class="pl" style="background:{cor_}">{"▲" if sobe_ else "▼"} {_pct(pct_d, 2)}</span>'
+             f'<span class="dd" style="color:{cor_}">{"+" if sobe_ else "−"}{_rs(dia)} hoje</span></div>')
+        # quem mexeu na carteira hoje
+        mv = (pos.dropna(subset=["Dia %"])
+              .assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
+              .sort_values("Dia %", ascending=False))
+        cortou = len(mv) > 8
+        if cortou:
+            mv = pd.concat([mv.head(4), mv.tail(4)])
+        if len(mv):
+            esc_ = max(float(mv["Dia %"].abs().max()), 1.0)
+            h += '<div class="mvh"><span>Quem mexeu na carteira</span><span>hoje</span></div><div>'
+            for _, r in mv.iterrows():
+                d_ = float(r["Dia %"])
+                w = abs(d_) / esc_ * 50
+                c_ = "#1f8a4c" if d_ > 0.05 else "#c23b3b" if d_ < -0.05 else "#8a8f98"
+                barra = f"left:50%;width:{w:.1f}%" if d_ >= 0 else f"left:{50 - w:.1f}%;width:{w:.1f}%"
+                h += (f'<a class="mr" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
+                      f'<span class="br"><i style="{barra};background:{c_}"></i></span>'
+                      f'<span class="vl" style="color:{c_}">{_pct(d_, 1)}</span>'
+                      f'<small>{"+" if r["R$ dia"] >= 0 else "−"}{_rs(r["R$ dia"])}</small></a>')
+            h += '</div>' + ('<div class="nt">As 4 que mais subiram e as 4 que mais caíram.</div>' if cortou else "")
+        # proventos e atenção
+        cv_, ca_ = "#1f8a4c", ("#c23b3b" if n_at else "#1f8a4c")
+        h += (f'<div class="t2"><a class="tl" href="?aba={quote("Minha carteira")}{par_}" target="_self" '
+              f'style="background:{_rgba_hex(cv_, .08)}"><div class="tp"><span class="ic">💰</span>'
+              f'<b class="n" style="color:{cv_ if rec else "inherit"}">R$ {_br(rec, 2 if rec < 100 else 0)}</b></div>'
+              f'<div class="tt">Cai na conta em 30 dias</div><div class="ts">'
+              + (f'próximo: <b>{esc(prox[0]["t"])}</b> em {pd.Timestamp(prox[0]["pagamento"]):%d/%m}'
+                 + (f' e mais {len(prox) - 1}' if len(prox) > 1 else "") if prox else "nenhum provento anunciado")
+              + '</div></a>')
+        if n_at:
+            h += (f'<a class="tl" href="#hj-atencao" target="_self" style="background:{_rgba_hex(ca_, .08)}">'
+                  f'<div class="tp"><span class="ic">⚠️</span><b class="n" style="color:{ca_}">{n_at}</b></div>'
+                  f'<div class="tt">Pede{"m" if n_at > 1 else ""} atenção</div>'
+                  f'<div class="ts">{" · ".join(esc(t) for t in tks_at[:3])}{" e mais" if len(tks_at) > 3 else ""}</div>'
+                  f'<div class="go" style="color:{ca_}">ver o motivo ↓</div></a>')
+        else:
+            h += (f'<div class="tl" style="background:{_rgba_hex(ca_, .08)}"><div class="tp"><span class="ic">✅</span>'
+                  f'<b class="n" style="color:{ca_}">0</b></div><div class="tt">Pedem atenção</div>'
+                  '<div class="ts">nenhuma das suas ações</div></div>')
+        st.markdown(h + '</div></div>', unsafe_allow_html=True)
     elif not cart:
-        st.info("Cadastre suas ações em **Minha carteira** para ver aqui datas com, pagamentos e alertas das suas "
-                "ações. Enquanto isso, veja as oportunidades do dia.")
+        st.markdown(f'<div class="hjx"><div class="ic">💼</div><div><b>Cadastre a sua carteira</b>'
+                    '<span>Com as suas ações cadastradas, esta tela mostra as datas com, os pagamentos e os alertas '
+                    'de cada uma. Enquanto isso, veja as oportunidades do dia.</span>'
+                    f'<a href="?aba={quote("Minha carteira")}{"" if so_besst else "&todos=1"}" target="_self">'
+                    'Abrir Minha carteira ›</a></div></div>', unsafe_allow_html=True)
+
+    # se for aportar hoje
+    ap_ = hj.aporte(pos, ind)
+    if ap_:
+        def _tags_ap(x):
+            partes = [p_.strip() for p_ in re.split(r" · |; ", x["txt"]) if p_.strip()]
+            out = ""
+            for k_, p_ in enumerate(partes):
+                if k_ == 0:
+                    c_ = "#3b6fd6" if x["tipo"] == "nova" else "#1f8a4c"
+                    out += f'<span style="background:{_rgba_hex(c_, .12)};color:{c_}">{esc(p_)}</span>'
+                elif p_.startswith("Graham") or p_.startswith("Bazin"):
+                    out += f'<span style="background:rgba(124,58,237,.1);color:#7c3aed">📚 {esc(p_)}</span>'
+                else:
+                    out += f'<span>{esc(p_)}</span>'
+            return out
+        st.markdown('<div class="hjp"><div class="hd"><span class="ic" style="background:rgba(31,138,76,.14)">💡</span>'
+                    '<div><b>Se for aportar hoje</b><small>Uma que você já tem e está barata, outra nova para '
+                    'diversificar: partes iguais em várias boas empresas, como Bazin sugere.</small></div></div>'
+                    + "".join(f'<div class="r"><span class="n">{i_ + 1}</span>'
+                              f'<a class="hjtk" href="{link_acao(x["t"])}" target="_self" style="color:#1f8a4c;'
+                              f'border-color:rgba(31,138,76,.35);background:rgba(31,138,76,.07)">{esc(x["t"])} ›</a>'
+                              f'<div class="hjtg">{_tags_ap(x)}</div></div>'
+                              for i_, x in enumerate(ap_)) + '</div>', unsafe_allow_html=True)
+
+    def _licao_dia():
+        lc_ = lv.LICOES[hoje_.toordinal() % len(lv.LICOES)]
+        st.markdown(f'<div class="hjl"><b>{lc_[1]} Lição do dia · {esc(lc_[2])}</b> '
+                    f'<span style="opacity:.6">({lc_[0]}, {esc(lc_[3])})</span><div class="q">“{esc(lc_[4])}”</div>'
+                    f'<a href="?aba={quote("Lições")}{"" if so_besst else "&todos=1"}" target="_self" '
+                    'style="text-decoration:none;font-size:.82rem">Ler a lição completa ›</a></div>',
+                    unsafe_allow_html=True)
 
     if not itens:
         st.markdown('<div class="hjz">✅ <b>Nada pede ação hoje.</b> Nenhuma das suas ações acendeu sinal de venda, '
                     'não há data com nos próximos dias e nenhuma ação nova entrou na lista de promoções.<br>'
                     '<i>Graham: o investidor defensivo não precisa fazer nada na maior parte dos dias; a pressa é '
                     'do Sr. Mercado, não sua.</i></div>', unsafe_allow_html=True)
+        _licao_dia()
         return
+    def _texto_linha(txt):
+        partes = [p_.strip() for p_ in txt.split(" · ")]
+        if len(partes) >= 2 and all(len(p_) <= 26 for p_ in partes):
+            return '<div class="hjtg">' + "".join(f'<span>{esc(p_)}</span>' for p_ in partes) + '</div>'
+        return f'<div class="tx">{esc(txt)}</div>'
     h = ""
     for g_, nome in hj.GRUPOS.items():
         do_grupo = [i for i in itens if i["grupo"] == g_]
         if not do_grupo:
             continue
-        h += f'<div class="hjg">{nome}</div>'
+        cg_ = COR_G[g_]
+        h += (f'<div class="hjg" id="hj-{g_}">{nome}<i style="background:{cg_}">{n_g[g_]}</i></div>')
         for it in do_grupo:
-            h += f'<div class="hjc {g_}"><div class="t">{it["icone"]} {esc(it["titulo"])}</div>'
+            h += (f'<div class="hjc2" style="background:linear-gradient(170deg,{_rgba_hex(cg_, .08)} 0%,'
+                  f'{_rgba_hex(cg_, 0)} 45%)"><div class="hd"><span class="ic" style="background:{_rgba_hex(cg_, .13)}">'
+                  f'{it["icone"]}</span><b>{esc(it["titulo"])}</b>'
+                  f'<em style="background:{_rgba_hex(cg_, .12)};color:{cg_}">{len(it["linhas"])}</em></div>')
             for tk_, txt in it["linhas"][:6]:
-                h += ('<div class="l">' + (f'<a class="tk" href="{link_acao(tk_)}" target="_self">{esc(tk_)} ›</a>'
-                                            if tk_ else "") + f'<span>{esc(txt)}</span></div>')
+                h += ('<div class="r">' + (f'<a class="hjtk" href="{link_acao(tk_)}" target="_self" style="color:{cg_};'
+                                           f'border-color:{_rgba_hex(cg_, .35)};background:{_rgba_hex(cg_, .06)}">'
+                                           f'{esc(tk_)} ›</a>' if tk_ else "<span></span>")
+                      + _texto_linha(txt) + '</div>')
             if len(it["linhas"]) > 6:
                 h += f'<div class="d">e mais {len(it["linhas"]) - 6}.</div>'
             if it.get("dica"):
-                h += f'<div class="d">{esc(it["dica"])}</div>'
+                h += f'<div class="d">💡 {esc(it["dica"])}</div>'
             if it.get("aba") and it["aba"] in ABAS:
                 h += (f'<div class="mais"><a href="?aba={quote(it["aba"])}{"" if so_besst else "&todos=1"}" '
-                      f'target="_self">Ver em {esc(it["aba"])} ›</a></div>')
+                      f'target="_self" style="color:{cg_};border-color:{_rgba_hex(cg_, .4)}">Ver em {esc(it["aba"])} ›</a></div>')
             h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
-    st.caption("Toque num ticker para abrir a análise. A lista junta sinais mecânicos dos livros e anúncios da B3: "
-               "não é recomendação de investimento.")
+    _licao_dia()
+    st.caption("Toque num ticker para abrir a análise. A lista junta sinais mecânicos dos livros, anúncios da B3 e "
+               "documentos da CVM: não é recomendação de investimento.")
 
 
 
@@ -4116,16 +5806,44 @@ def minha_carteira():
     hoje = (ok["Valor (R$)"] * ok["Dia %"] / (100 + ok["Dia %"])).sum()
     st.markdown(SM_CSS, unsafe_allow_html=True)
     st.markdown(CX_CSS, unsafe_allow_html=True)
-    cartoes([("Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", None),
-             ("Resultado", f"{'+' if res >= 0 else '−'}R$ {_br(abs(res), 0)}",
-              _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", "verde" if res >= 0 else "vermelho"),
-             ("Hoje", f"{'+' if hoje >= 0 else '−'}R$ {_br(abs(hoje), 0)}",
-              _pct(hoje / (valor - hoje) * 100 if valor - hoje else 0, 2) + " no dia", "verde" if hoje >= 0 else "vermelho"),
-             ("Dividendos/ano", f"R$ {_br(divs, 0)}", f"≈ R$ {_br(divs / 12, 0)} por mês", "verde" if divs else None),
-             ("Yield sobre o custo", f"{_br(divs / custo * 100 if custo else 0, 1)}%",
-              f"meta de Bazin: {_br(dy_min, 1)}%", "verde" if custo and divs / custo * 100 >= dy_min else "vermelho"),
-             ("Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}",
-              "os livros pedem 10 a 30 ações", "verde" if len(pos) >= 10 else None)])
+    def rs(x):
+        return f"R$ {_br(abs(x), 2 if abs(x) < 100 else 0)}"
+
+    def sn(x):
+        return "+" if x >= 0 else "−"
+    yoc = divs / custo * 100 if custo else 0
+    c_res = "#1f8a4c" if res >= 0 else "#c23b3b"
+    c_hj = "#1f8a4c" if hoje >= 0 else "#c23b3b"
+    p_val = ok.sort_values("Valor (R$)", ascending=False)
+    p_res = ok.dropna(subset=["Resultado %"]).sort_values("Resultado %", ascending=res < 0)
+    p_dia = ok.dropna(subset=["Dia %"]).sort_values("Dia %", ascending=hoje < 0)
+    p_div = ok[ok["Dividendos/ano (R$)"] > 0].sort_values("Dividendos/ano (R$)", ascending=False)
+    p_yoc = ok.dropna(subset=["Yield s/ custo %"]).query("`Yield s/ custo %` > 0").sort_values("Yield s/ custo %",
+                                                                                                  ascending=False)
+    p_set = pos.sort_values(["Setor", "Ticker"])
+    atalhos([("💼", "Patrimônio", f"R$ {_br(valor, 0)}", f"investido R$ {_br(custo, 0)}", "#3b6fd6",
+              list(p_val["Ticker"]),
+              {"vals": {r["Ticker"]: f'{rs(r["Valor (R$)"])} · {r["Peso %"]:.0f}%' for _, r in p_val.iterrows()}}),
+             ("📈" if res >= 0 else "📉", "Resultado", f"{sn(res)}{rs(res)}",
+              _pct(res / custo * 100 if custo else 0, 1) + " desde a compra", c_res, list(p_res["Ticker"]),
+              {"vals": {r["Ticker"]: f'{_pct(r["Resultado %"], 0)} · {sn(r["Resultado (R$)"])}{rs(r["Resultado (R$)"])}'
+                        for _, r in p_res.iterrows()}}),
+             ("🗓️", "Hoje", f"{sn(hoje)}{rs(hoje)}",
+              _pct(hoje / (valor - hoje) * 100 if valor - hoje else 0, 2) + " no dia", c_hj, list(p_dia["Ticker"]),
+              {"vals": {r["Ticker"]: _pct(r["Dia %"], 1) for _, r in p_dia.iterrows()}}),
+             ("💰", "Dividendos por ano", f"R$ {_br(divs, 0)}", f"≈ {rs(divs / 12)} por mês", "#0e7c86",
+              list(p_div["Ticker"]),
+              {"vals": {r["Ticker"]: f'{rs(r["Dividendos/ano (R$)"])}/ano' for _, r in p_div.iterrows()},
+               "vazio": "nenhuma paga dividendos"}),
+             ("🎯", "Yield sobre o custo", f"{_br(yoc, 1)}%", f"meta de Bazin: {_br(dy_min, 1)}%",
+              "#1f8a4c" if yoc >= dy_min else "#b7791f", list(p_yoc["Ticker"]),
+              {"vals": {r["Ticker"]: f'{_br(r["Yield s/ custo %"], 1)}%' for _, r in p_yoc.iterrows()},
+               "vazio": "sem dividendos ainda"}),
+             ("🧩", "Ações · setores", f"{len(pos)} · {ok['Setor'].nunique()}", "os livros pedem 10 a 30 ações",
+              "#1f8a4c" if len(pos) >= 10 else "#7c3aed", list(p_set["Ticker"]),
+              {"vals": {r["Ticker"]: str(r["Setor"]) for _, r in p_set.iterrows() if pd.notna(r["Setor"])}})])
+
+    _ct_resumo(pos, ofi_c)
 
     # Posições
     st.subheader("📋 Suas ações")
@@ -4140,6 +5858,11 @@ def minha_carteira():
                                   key="ct_ord")
     col_ = {"Peso": "Peso %", "Resultado": "Resultado %", "Renda": "Dividendos/ano (R$)"}.get(ordem_ or "")
     pos_v = pos.sort_values(col_, ascending=False, na_position="last") if col_ else pos
+    vs_ = [v for v in ct.ORDEM if v in cont]
+    if len(vs_) > 1:
+        fil_ = st.pills("Mostrar", vs_, selection_mode="multi", key="ct_fil") or []
+        if fil_:
+            pos_v = pos_v[pos_v["Veredito"].isin(fil_)]
     st.markdown(PM_CSS + "".join(_cartao_carteira(r, ofi_c) for _, r in pos_v.iterrows()), unsafe_allow_html=True)
     st.caption("**Régua:** preço médio que você pagou (cinza), preço de hoje (preto) e o preço máximo de compra dos "
                "livros (verde; a faixa verde é a zona de promoção). **Pode comprar mais:** aprovada e abaixo do preço "
@@ -4411,27 +6134,169 @@ def _humor_dados():
 
 
 PT_CSS = """<style>
-.ptop{border:1px solid rgba(128,128,128,.25);border-radius:16px;padding:14px 16px;margin:4px 0 12px}
-.ptop .r1{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
-.ptop .lb{font-size:.78rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
-.ptop .ix{font-size:1.8rem;font-weight:800;line-height:1.05}
-.ptop .vr{font-weight:700;font-size:1rem}.ptop .vm{font-size:.82rem;opacity:.75}
-.ptop .chp{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:.66rem;margin-left:6px;
-letter-spacing:0;text-transform:none;vertical-align:middle}
-.ptop .am{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:rgba(128,128,128,.15)}
-.ptop .am span{display:block;height:10px}
-.ptop .aml{display:flex;justify-content:space-between;font-size:.8rem}
-.ptop .hu{margin-top:12px}.ptop .hb{position:relative;height:10px;border-radius:5px;margin:6px 0 2px;
-background:linear-gradient(90deg,#c23b3b 0%,#d07a00 30%,#8a8f98 50%,#3b6fd6 70%,#1f8a4c 100%)}
-.ptop .hb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#111;
+.ibx{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:14px 14px 12px;margin:4px 0 12px;text-align:left;
+background:linear-gradient(170deg,var(--t) 0%,rgba(128,128,128,0) 38%);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.ibx .r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ibx .lb{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.62}
+.ibx .pg{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px 3px 9px;font-size:.7rem;
+font-weight:700;background:rgba(128,128,128,.13);white-space:nowrap}
+.ibx .pg i{width:7px;height:7px;border-radius:50%;background:#8a8f98;flex:none}
+.ibx .pg.on{background:rgba(31,138,76,.13);color:#1f8a4c}
+.ibx .pg.on i{background:#1f8a4c;animation:ibpl 1.6s ease-out infinite}
+@keyframes ibpl{0%{box-shadow:0 0 0 0 rgba(31,138,76,.55)}100%{box-shadow:0 0 0 7px rgba(31,138,76,0)}}
+.ibx .r2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px}
+.ibx .ix{font-size:2.25rem;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ibx .dv{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 11px;color:#fff;font-weight:800;
+font-size:.9rem;font-variant-numeric:tabular-nums}
+.ibx .pts{font-size:.78rem;font-weight:700;opacity:.7;font-variant-numeric:tabular-nums}
+.ibx .st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.ibx .st3 div{border-radius:12px;background:rgba(128,128,128,.08);padding:6px 9px;min-width:0}
+.ibx .st3 small{display:block;font-size:.64rem;opacity:.62;font-weight:600;white-space:nowrap}
+.ibx .st3 b{font-size:.95rem;font-variant-numeric:tabular-nums}
+.ibx .ibr{position:absolute;opacity:0;width:0;height:0;margin:0;pointer-events:none}
+.ibx .ibt{display:flex;gap:2px;background:rgba(128,128,128,.12);border-radius:11px;padding:3px;margin:0 0 10px}
+.ibx .ibt label{flex:1;text-align:center;font-size:.74rem;font-weight:700;padding:4px 0;border-radius:9px;cursor:pointer;
+opacity:.72;margin:0;transition:background .15s}
+.ibx .ibt label:has(input:checked),.ibx .gw:not(:has(.ibr:checked)) .ibt label.d{background:#fff;color:#d64545;opacity:1;
+box-shadow:0 1px 4px rgba(0,0,0,.13)}
+.ibx .igc{display:none}
+.ibx .gw:has(.p0:checked) .g0,.ibx .gw:has(.p1:checked) .g1,.ibx .gw:has(.p2:checked) .g2,.ibx .gw:has(.p3:checked) .g3,
+.ibx .gw:not(:has(.ibr:checked)) .g1{display:block}
+.ibx .igh{display:flex;justify-content:space-between;align-items:center;font-size:.76rem}
+.ibx .igh span{opacity:.65}.ibx .igh b{border-radius:999px;padding:1px 8px;font-size:.74rem}
+.ibx .igp{position:relative;height:104px;margin:20px 2px 32px}
+.ibx .igp svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.ibx .igl{position:absolute;left:0;right:0;border-top:1px dashed rgba(128,128,128,.2)}
+.ibx .mk{position:absolute;font-size:.63rem;font-weight:800;white-space:nowrap;line-height:1;opacity:.8}
+.ibx .dt{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#8a8f98;
 box-shadow:0 0 0 2px #fff}
-.ptop .ptlg{display:flex;justify-content:space-between;font-size:.68rem;opacity:.65}
-.ptop .fr{margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.18);font-size:.92rem;text-align:justify}
-.ptop .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:.8rem}
-.ptop .ch a{border-radius:12px;padding:2px 9px;text-decoration:none!important;font-weight:600}
-.ptop .ch .dn{background:rgba(194,59,59,.12);color:#c23b3b!important}
-.ptop .ch .up{background:rgba(31,138,76,.12);color:#1f8a4c!important}
+.ibx .dt.f{width:10px;height:10px;margin:-5px 0 0 -5px}
+.ibx .xl{position:absolute;bottom:-26px;font-size:.62rem;opacity:.55;white-space:nowrap}
+.ibx .hv{position:absolute;top:-6px;bottom:0;cursor:pointer;z-index:2}
+.ibx .hv i,.ibx .hv em,.ibx .hv b{display:none;position:absolute}
+.ibx .hv i{top:6px;bottom:0;border-left:1px dashed rgba(128,128,128,.75)}
+.ibx .hv em{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.ibx .hv b{top:-24px;background:#1f2430;color:#fff;font-size:.66rem;font-weight:700;border-radius:8px;padding:3px 8px;
+white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ibx .hv:hover i,.ibx .hv:hover em,.ibx .hv:hover b{display:block}
+.ibx .nt{font-size:.68rem;opacity:.58;margin-top:2px}
+.ibx .sec{border-top:1px solid rgba(128,128,128,.16);margin-top:12px;padding-top:12px}
+.ibx .hu{display:flex;align-items:center;gap:12px}
+.ibx .hu svg{width:118px;flex:none;overflow:visible}
+.ibx .hu .hn{font-size:1.25rem;font-weight:800;line-height:1.1;margin:1px 0}
+.ibx .hu .hv2{font-size:.76rem;font-weight:700;opacity:.8}
+.ibx .hu .ihl{font-size:.74rem;opacity:.7;line-height:1.35;margin-top:3px}
+.ibx .sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ibx .sh span{font-size:.72rem;opacity:.65}
+.ibx .am{display:flex;gap:3px;height:12px;margin:8px 0 6px}
+.ibx .am span{display:block;height:12px;border-radius:6px;min-width:6px}
+.ibx .aml{display:flex;justify-content:space-between;font-size:.78rem;font-weight:700}
+.ibx .ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;align-items:center;font-size:.74rem}
+.ibx .ch>span{opacity:.62;min-width:68px}
+.ibx .ch a{border-radius:10px;padding:2px 8px;text-decoration:none!important;font-weight:700;font-size:.74rem}
+.ibx .ch .dn{background:rgba(194,59,59,.11);color:#c23b3b!important}
+.ibx .ch .up{background:rgba(31,138,76,.11);color:#1f8a4c!important}
+.ibx details.mp{margin-top:10px}
+.ibx details.mp summary{list-style:none;cursor:pointer;font-size:.76rem;font-weight:700;color:#d64545;display:inline-flex;
+align-items:center;gap:4px}
+.ibx details.mp summary::-webkit-details-marker{display:none}
+.ibx details.mp summary i{font-style:normal;transition:transform .2s;display:inline-block}
+.ibx details.mp[open] summary i{transform:rotate(180deg)}
+.ibx .mpg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
+@media (min-width:700px){.ibx .mpg{grid-template-columns:repeat(10,minmax(0,1fr))}}
+.ibx .mpg a{border-radius:9px;padding:6px 2px 5px;text-align:center;text-decoration:none!important;line-height:1.15;min-width:0}
+.ibx .mpg a b{display:block;font-size:.7rem;letter-spacing:-.01em}
+.ibx .mpg a small{font-size:.64rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ibx .mpl{display:flex;justify-content:space-between;font-size:.62rem;opacity:.58;margin-top:5px}
+.ibx .fr{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:10px 12px;margin-top:12px;
+background:rgba(128,128,128,.07);font-size:.86rem;line-height:1.5}
+.ibx .fr .ifi{font-size:1.25rem;line-height:1.2}
+.ibx .fr a{font-weight:800;text-decoration:none!important;color:#d64545!important}
 </style>"""
+
+_MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+_HUMOR_CURTO = {
+    "Eufórico": "Quase tudo subiu. Para Graham, hora de cautela, não de pressa.",
+    "Otimista": "Promoções são raras: compre só abaixo do preço máximo.",
+    "Indeciso": "As oportunidades aparecem ação por ação.",
+    "Pessimista": "Boas empresas começam a aparecer com desconto.",
+    "Deprimido": "Para Graham, o melhor momento para quem tem caixa.",
+}
+
+
+def _rgba_hex(hx, a):
+    hx = hx.lstrip("#")
+    return f"rgba({int(hx[0:2], 16)},{int(hx[2:4], 16)},{int(hx[4:6], 16)},{a})"
+
+
+def _tx(x):
+    """Desloca rótulos perto das bordas para não saírem do gráfico."""
+    return 4 if x < 10 else 96 if x > 90 else 50
+
+
+def _ib_grafico(s, i, titulo, fdat, fx):
+    """Gráfico de área do Ibovespa em HTML/SVG: máxima, mínima, eixo de datas e toque para ver o valor de cada dia."""
+    s = s.dropna()
+    v = s.values.astype(float)
+    n = len(v)
+    lo, hi = float(v.min()), float(v.max())
+    rng = (hi - lo) or 1.0
+    xs = np.linspace(0, 100, n)
+    ys = 8 + (hi - v) / rng * 84
+    chg = (v[-1] / v[0] - 1) * 100
+    cor = "#1f8a4c" if chg >= 0 else "#c23b3b"
+    pts = " ".join(f"{x * 10:.1f},{y:.2f}" for x, y in zip(xs, ys))
+    h = (f'<div class="igc g{i}"><div class="igh"><span>{titulo}</span>'
+         f'<b style="background:{_rgba_hex(cor, .12)};color:{cor}">{_pct(chg, 1)}</b></div><div class="igp">'
+         f'<div class="igl" style="top:8%"></div><div class="igl" style="top:50%"></div><div class="igl" style="top:92%"></div>'
+         f'<svg viewBox="0 0 1000 100" preserveAspectRatio="none"><defs><linearGradient id="ibg{i}" x1="0" x2="0" y1="0" y2="1">'
+         f'<stop offset="0" stop-color="{cor}" stop-opacity=".30"/><stop offset="1" stop-color="{cor}" stop-opacity="0"/>'
+         f'</linearGradient></defs><polygon points="0,100 {pts} 1000,100" fill="url(#ibg{i})"/>'
+         f'<polyline points="{pts}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round" '
+         f'vector-effect="non-scaling-stroke"/></svg>')
+    imx, imn = int(v.argmax()), int(v.argmin())
+    for j, rot, cima in ((imx, "máx", True), (imn, "mín", False)):
+        x, y = xs[j], ys[j]
+        h += (f'<div class="dt" style="left:{x:.2f}%;top:{y:.2f}%"></div><div class="mk" style="left:{x:.2f}%;top:{y:.2f}%;'
+              f'transform:translate(-{_tx(x)}%,{"calc(-100% - 7px)" if cima else "7px"})">{rot} {_br(v[j], 0)}</div>')
+    h += (f'<div class="dt f" style="left:100%;top:{ys[-1]:.2f}%;background:{cor}"></div>')
+    for f_ in (.1, .37, .63, .9):
+        j = int(round(f_ * (n - 1)))
+        h += f'<div class="xl" style="left:{xs[j]:.2f}%;transform:translateX(-{_tx(xs[j])}%)">{fx(s.index[j])}</div>'
+    idx = sorted(set(np.linspace(0, n - 1, min(n, 56)).round().astype(int)))
+    for k, j in enumerate(idx):
+        a = 0 if k == 0 else (xs[idx[k - 1]] + xs[j]) / 2
+        b = 100 if k == len(idx) - 1 else (xs[j] + xs[idx[k + 1]]) / 2
+        w = max(b - a, .01)
+        off = (xs[j] - a) / w * 100
+        h += (f'<div class="hv" style="left:{a:.2f}%;width:{w:.2f}%"><i style="left:{off:.1f}%"></i>'
+              f'<em style="left:{off:.1f}%;top:calc(6px + {ys[j]:.2f}% * .94);background:{cor}"></em>'
+              f'<b style="left:{off:.1f}%;transform:translateX(-{_tx(xs[j])}%)">{fdat(s.index[j])} · {_br(v[j], 0)}</b></div>')
+    return h + '</div></div>'
+
+
+def _ib_medidor(valor):
+    """Medidor em semicírculo do humor do Sr. Mercado (0 = eufórico à esquerda, 100 = deprimido à direita)."""
+    import math
+    cx, cy, r = 60, 60, 48
+
+    def pt(ang, rr=r):
+        a = math.radians(ang)
+        return cx + rr * math.cos(a), cy - rr * math.sin(a)
+    h = '<svg viewBox="0 0 120 72">'
+    for k, (_, nome, cor) in enumerate(sm.FAIXAS):
+        a1, a2 = 180 - k * 36 - 1.6, 180 - (k + 1) * 36 + 1.6
+        x1, y1 = pt(a1)
+        x2, y2 = pt(a2)
+        h += (f'<path d="M{x1:.2f} {y1:.2f} A{r} {r} 0 0 1 {x2:.2f} {y2:.2f}" fill="none" stroke="{cor}" '
+              f'stroke-width="11" opacity=".9"/>')
+    ang = 180 - min(max(valor, 0), 100) * 1.8
+    xn, yn = pt(ang, r - 15)
+    h += (f'<line x1="{cx}" y1="{cy}" x2="{xn:.2f}" y2="{yn:.2f}" stroke="currentColor" stroke-width="3.2" '
+          f'stroke-linecap="round"/><circle cx="{cx}" cy="{cy}" r="5.5" fill="currentColor"/>'
+          f'<text x="4" y="71" font-size="7.5" fill="currentColor" opacity=".6">eufórico</text>'
+          f'<text x="116" y="71" font-size="7.5" fill="currentColor" opacity=".6" text-anchor="end">deprimido</text></svg>')
+    return h
 
 
 def painel_topo():
@@ -4440,8 +6305,10 @@ def painel_topo():
     ib_, hist_, hm = _humor_dados()
     ok = ib_ is not None and len(ib_) > 22
     ib_dia = (ib_.iloc[-1] / ib_.iloc[-2] - 1) * 100 if ok else np.nan
+    ib_pts = ib_.iloc[-1] - ib_.iloc[-2] if ok else np.nan
     ib_mes = (ib_.iloc[-1] / ib_.iloc[-22] - 1) * 100 if ok else np.nan
     ib_ano = (ib_.iloc[-1] / ib_.iloc[-253] - 1) * 100 if ok and len(ib_) > 253 else np.nan
+    ib_max = (ib_.iloc[-1] / ib_.iloc[-252:].max() - 1) * 100 if ok else np.nan
     estado, txt_pregao = ptl.pregao()
     amp = ptl.amplitude(tab)
     quedas, altas = ptl.extremos(tab)
@@ -4450,70 +6317,188 @@ def painel_topo():
     if len(ind):
         dest = ind.assign(N=ind["Ticker"].map(NOTAS["Nota"])).sort_values("N", ascending=False).iloc[0]["Ticker"]
     ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
-    cor_d = "#1f8a4c" if pd.notna(ib_dia) and ib_dia >= 0 else "#c23b3b"
-    chip = (f'<b class="chp" style="background:{"#1f8a4c" if estado == "aberto" else "#6b7280"}">'
-            f'Pregão {estado}</b>')
-    h = PT_CSS + f'<div class="ptop"><div class="r1"><div style="flex:1"><div class="lb">Ibovespa {chip}</div>'
+    sobe = pd.notna(ib_dia) and ib_dia >= 0
+    cor_d = "#1f8a4c" if sobe else "#c23b3b"
+    chip_txt, _, nota_pregao = txt_pregao.partition(":")
+    h = (PT_CSS + f'<div class="ibx" style="--t:{_rgba_hex(cor_d, .10) if ok else "rgba(128,128,128,.06)"}">'
+         f'<div class="r1"><span class="lb">Ibovespa</span><span class="pg{" on" if estado == "aberto" else ""}"><i></i>'
+         f'{esc(chip_txt.strip())}</span></div>')
     if ok:
-        h += (f'<div class="ix">{_br(ib_.iloc[-1], 0)}</div>'
-              f'<span class="vr" style="color:{cor_d}">{_pct(ib_dia, 2)} hoje</span> '
-              f'<span class="vm">· {_pct(ib_mes, 1)} no mês' + (f' · {_pct(ib_ano, 0)} em 12m' if pd.notna(ib_ano) else "")
-              + '</span>')
+        def cv(x):
+            return "#1f8a4c" if x >= 0 else "#c23b3b"
+        h += (f'<div class="r2"><span class="ix">{_br(ib_.iloc[-1], 0)}</span>'
+              f'<span class="dv" style="background:{cor_d}">{"▲" if sobe else "▼"} {_pct(ib_dia, 2)}</span>'
+              f'<span class="pts" style="color:{cor_d}">{"+" if ib_pts >= 0 else "−"}{_br(abs(ib_pts), 0)} pts hoje</span></div>'
+              '<div class="st3">'
+              f'<div><small>1 mês</small><b style="color:{cv(ib_mes)}">{_pct(ib_mes, 1)}</b></div>'
+              + (f'<div><small>12 meses</small><b style="color:{cv(ib_ano)}">{_pct(ib_ano, 1)}</b></div>'
+                 if pd.notna(ib_ano) else '<div><small>12 meses</small><b>—</b></div>')
+              + f'<div><small>Da máxima (1 ano)</small><b style="color:{cv(ib_max) if ib_max < -0.05 else "inherit"}">'
+              f'{_pct(ib_max, 1) if ib_max < -0.05 else "na máxima"}</b></div></div>')
+        per = [("1M", ib_.iloc[-22:], "Último mês", lambda d: f"{d:%d/%m}", lambda d: f"{d:%d/%m}"),
+               ("3M", ib_.iloc[-63:], "Últimos 3 meses", lambda d: f"{d:%d/%m}", lambda d: f"{d:%d/%m}"),
+               ("1A", ib_.iloc[-253:], "Últimos 12 meses", lambda d: f"{d:%d/%m/%y}",
+                lambda d: f"{_MESES[d.month - 1]}/{d:%y}"),
+               ("5A", ib_, "Últimos 5 anos", lambda d: f"{d:%d/%m/%y}", lambda d: f"{d:%Y}")]
+        h += '<div class="gw"><div class="ibt">' + "".join(
+            f'<label class="{"d" if k == 1 else ""}"><input type="radio" name="ibper" class="ibr p{k}">{rot}</label>'
+            for k, (rot, *_r) in enumerate(per)) + '</div>'
+        h += "".join(_ib_grafico(s_, k, tit, fd, fx) for k, (_, s_, tit, fd, fx) in enumerate(per)) + '</div>'
     else:
-        h += '<div class="ix">—</div><span class="vm">sem dados do índice agora</span>'
-    h += '</div></div>'
-    if ok:
-        svg, _ = sm.sparkline(ib_.iloc[-63:], np.nan, h=44)
-        h += svg + '<div class="ptlg"><span>3 meses atrás</span><span>hoje</span></div>'
-    h += (f'<div class="vm" style="margin-top:4px">{esc(txt_pregao)}'
+        h += '<div class="r2"><span class="ix">—</span></div><div class="nt">Sem dados do índice agora.</div>'
+    h += (f'<div class="nt">{esc(nota_pregao.strip().capitalize() or txt_pregao)}'
           + (f' · última cotação {ult:%d/%m/%Y}' if ult is not None and pd.notna(ult) else "") + '</div>')
-    # amplitude
-    h += (f'<div class="am"><span style="width:{amp["pct_sobem"]:.1f}%;background:#1f8a4c"></span>'
-          f'<span style="width:{100 - amp["pct_sobem"] - amp["pct_caem"]:.1f}%;background:rgba(128,128,128,.35)"></span>'
-          f'<span style="width:{amp["pct_caem"]:.1f}%;background:#c23b3b"></span></div>'
-          f'<div class="aml"><span style="color:#1f8a4c"><b>▲ {amp["sobem"]}</b> sobem</span>'
-          f'<span style="opacity:.7">{amp["estaveis"]} estáve{"l" if amp["estaveis"] == 1 else "is"} · mediana {_pct(amp["mediana"], 2)}</span>'
-          f'<span style="color:#c23b3b"><b>▼ {amp["caem"]}</b> caem</span></div>')
     # humor
     if hm:
-        h += (f'<div class="hu"><div class="aml"><span class="lb">Humor do Sr. Mercado</span>'
-              f'<span><b style="color:{hm["cor"]}">{esc(hm["faixa"])}</b> · {hm["valor"]:.0f}/100</span></div>'
-              f'<div class="hb"><i style="left:{min(max(hm["valor"], 1), 99):.1f}%"></i></div>'
-              f'<div class="ptlg"><span>eufórico (caro)</span><span>deprimido (barato)</span></div></div>')
-    # frase
+        dif = hm["valor"] - hm["um_mes"] if pd.notna(hm.get("um_mes", np.nan)) else np.nan
+        comp = ""
+        if pd.notna(dif):
+            comp = (" · igual a 1 mês atrás" if abs(dif) < 1 else
+                    f' · {"▲" if dif > 0 else "▼"} {abs(dif):.0f} em 1 mês')
+        h += (f'<div class="sec hu"><div style="color:inherit">{_ib_medidor(hm["valor"])}</div><div>'
+              f'<div class="lb">Humor do Sr. Mercado</div><div class="hn" style="color:{hm["cor"]}">{esc(hm["faixa"])}</div>'
+              f'<div class="hv2">{hm["valor"]:.0f} de 100{comp}</div>'
+              f'<div class="ihl">{esc(_HUMOR_CURTO.get(hm["faixa"], ""))}</div></div></div>')
+    # ações do app hoje
+    if amp["n"]:
+        h += (f'<div class="sec"><div class="sh"><b style="font-size:.9rem">Ações do app hoje</b>'
+              f'<span>mediana {_pct(amp["mediana"], 2)}</span></div><div class="am">')
+        for qt, pc_, cor in ((amp["sobem"], amp["pct_sobem"], "#1f8a4c"),
+                             (amp["estaveis"], 100 - amp["pct_sobem"] - amp["pct_caem"], "rgba(128,128,128,.4)"),
+                             (amp["caem"], amp["pct_caem"], "#c23b3b")):
+            if qt:
+                h += f'<span style="flex:{pc_:.2f} 1 0;background:{cor}"></span>'
+        h += (f'</div><div class="aml"><span style="color:#1f8a4c">▲ {amp["sobem"]} sobem</span>'
+              f'<span style="opacity:.6;font-weight:600">{amp["estaveis"]} estáve{"l" if amp["estaveis"] == 1 else "is"}</span>'
+              f'<span style="color:#c23b3b">▼ {amp["caem"]} caem</span></div>')
+        if quedas:
+            h += '<div class="ch"><span>Mais caem</span>' + "".join(
+                f'<a class="dn" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in quedas) + '</div>'
+        if altas:
+            h += '<div class="ch"><span>Mais sobem</span>' + "".join(
+                f'<a class="up" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in altas) + '</div>'
+        d_ = tab[["Ticker", "Dia %"]].dropna().sort_values("Dia %")
+        cel = ""
+        for r in d_.itertuples():
+            vv = r._2
+            if abs(vv) < 0.05:
+                bg, fg = "rgba(128,128,128,.14)", "inherit"
+            else:
+                base = "#1f8a4c" if vv > 0 else "#c23b3b"
+                a_ = 0.13 + 0.72 * min(abs(vv) / 3, 1)
+                escuro = "#11532e" if vv > 0 else "#8a1f1f"
+                bg, fg = _rgba_hex(base, round(a_, 2)), ("#fff" if a_ >= 0.62 else escuro)
+            cel += (f'<a href="{link_acao(r.Ticker)}" target="_self" style="background:{bg};color:{fg}">'
+                    f'<b>{esc(r.Ticker)}</b><small>{_pct(vv, 1)}</small></a>')
+        h += (f'<details class="mp"><summary>Ver o mapa das {len(d_)} ações <i>▾</i></summary><div class="mpg">{cel}</div>'
+              '<div class="mpl"><span>◀ caíram mais</span><span>cor mais forte = variação maior</span>'
+              '<span>subiram mais ▶</span></div></details></div>')
+    # resumo
     fr = ptl.frase(ib_dia, amp, hm, len(ind), dest)
-    fr = esc(fr)
-    fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", fr)
-    h += f'<div class="fr">{fr}'
-    if quedas:
-        h += '<div class="ch"><span style="opacity:.7">Mais caem:</span>' + "".join(
-            f'<a class="dn" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in quedas) + '</div>'
-    if altas:
-        h += '<div class="ch"><span style="opacity:.7">Mais sobem:</span>' + "".join(
-            f'<a class="up" href="{link_acao(t)}" target="_self">{esc(t)} {_pct(v, 1)}</a>' for t, v in altas) + '</div>'
-    h += '</div></div>'
+    fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(fr))
+    if dest:
+        fr = fr.replace(f"<b>{esc(dest)}</b>", f'<a href="{link_acao(dest)}" target="_self">{esc(dest)}</a>')
+    ic = "📈" if pd.notna(ib_dia) and ib_dia >= 0.3 else "📉" if pd.notna(ib_dia) and ib_dia <= -0.3 else "⚖️"
+    h += f'<div class="fr"><span class="ifi">{ic}</span><div>{fr}</div></div></div>'
     st.markdown(h, unsafe_allow_html=True)
 
     dois = ind[ind["Selo"] == "Graham + Bazin"] if len(ind) else ind
     dep = tab[tab["Sr. Mercado"].str.startswith("Sr. Mercado deprimido")]
-    cartoes([("Em promoção", f"{len(ind)}", "indicadas pelos livros", "verde" if len(ind) else None,
+    caiu20 = acoes_onde(tab["Da máx. 52s %"] <= -20)
+    atalhos([("🏷️", "Em promoção", len(ind), "indicadas pelos livros", "#1f8a4c",
               list(ind["Ticker"]) if len(ind) else []),
-             ("Os dois livros", f"{len(dois)}", "Graham + Bazin", "verde" if len(dois) else None,
+             ("📚", "Os dois livros", len(dois), "aprovadas por Graham e Bazin", "#3b6fd6",
               list(dois["Ticker"]) if len(dois) else []),
-             ("Sr. Mercado deprimido", f"{len(dep)}", "caíram e têm valor", None, list(dep["Ticker"])),
-             ("−20% ou mais da máx.", f"{(tab['Da máx. 52s %'] <= -20).sum()}", "52 semanas", None,
-              acoes_onde(tab["Da máx. 52s %"] <= -20))])
+             ("🎭", "Sr. Mercado deprimido", len(dep), "caíram e têm valor", "#7c3aed", list(dep["Ticker"])),
+             ("📉", "Caíram 20% ou mais", len(caiu20), "desde a máxima de 52 semanas", "#c23b3b", caiu20)])
     with st.expander("📊 Mais indicadores do dia"):
         vol = tab["Volume x média"] >= 2 if "Volume x média" in tab else pd.Series(False, index=tab.index)
         perto_min = tab["Preço (R$)"] <= tab["Mín. 52s (R$)"] * 1.03
-        cartoes([("Em queda hoje", f"{(tab['Dia %'] < 0).sum()} de {len(tab)}", "", None, acoes_onde(tab["Dia %"] < 0)),
-                 ("Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "tendência de baixa", None,
+        atalhos([("🔻", "Em queda hoje", f"{(tab['Dia %'] < 0).sum()}", f"de {len(tab)} ações", "#c23b3b",
+                  acoes_onde(tab["Dia %"] < 0)),
+                 ("〰️", "Abaixo da MM200", f"{(tab['vs MM200 %'] < 0).sum()}", "tendência de baixa", "#b7791f",
                   acoes_onde(tab["vs MM200 %"] < 0)),
-                 ("Sobrevendidas (RSI<30)", f"{(tab['RSI 14'] < 30).sum()}", "queda forte recente", None,
+                 ("🌡️", "Sobrevendidas", f"{(tab['RSI 14'] < 30).sum()}", "RSI abaixo de 30", "#7c3aed",
                   acoes_onde(tab["RSI 14"] < 30)),
-                 ("Volume 2x a média", f"{int(vol.sum())}", "pode haver notícia", None, acoes_onde(vol)),
-                 ("Perto da mínima", f"{int(perto_min.sum())}", "até 3% da mínima de 52s", None, acoes_onde(perto_min))])
+                 ("🔊", "Volume 2× a média", f"{int(vol.sum())}", "pode haver notícia", "#3b6fd6", acoes_onde(vol)),
+                 ("⬇️", "Perto da mínima", f"{int(perto_min.sum())}", "até 3% da mínima de 52 semanas", "#6b7280",
+                  acoes_onde(perto_min))], col="Dia %", rot_col="hoje")
         st.caption("Indicadores técnicos servem só de contexto: Bazin chama a decisão por gráficos de “tecnomania”.")
+
+
+AT_CSS = """<style>
+.atg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 12px}
+@media (min-width:900px){.atg{grid-template-columns:repeat(4,minmax(0,1fr))}.atg.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.atg.c6,.atg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.at{border:1px solid rgba(128,128,128,.2);border-radius:16px;padding:11px 12px 10px;text-align:left;
+box-shadow:0 2px 8px rgba(0,0,0,.04);min-width:0}
+.at[open]{grid-column:1/-1}
+.at summary{list-style:none;cursor:pointer}.at summary::-webkit-details-marker{display:none}
+.at .tp{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.at .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.15rem}
+.at .n{font-size:1.75rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;
+letter-spacing:-.01em}
+.at .t{font-weight:800;font-size:.86rem;margin-top:8px;line-height:1.2}
+.at .s{font-size:.72rem;opacity:.68;margin-top:1px;line-height:1.25}
+.at .pv{display:flex;align-items:center;gap:4px;margin-top:8px;min-height:20px;flex-wrap:nowrap;overflow:hidden}
+.at .pv span{font-size:.66rem;font-weight:700;border-radius:8px;padding:2px 6px;white-space:nowrap}
+.at .pv em{font-style:normal;font-size:.66rem;opacity:.6;white-space:nowrap}
+.at .pv i{margin-left:auto;font-style:normal;font-size:.8rem;opacity:.55;transition:transform .2s}
+.at[open] .pv span,.at[open] .pv em{display:none}.at[open] .pv i{transform:rotate(180deg)}
+.at[open] .pv{min-height:0;margin-top:0;position:relative;top:-14px;height:0;overflow:visible}
+.at .ls{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:9px;border-top:1px solid rgba(128,128,128,.15)}
+.at .ls a{display:inline-flex;align-items:baseline;gap:4px;border-radius:10px;padding:3px 9px;font-size:.8rem;font-weight:800;
+text-decoration:none!important;border:1px solid}
+.at .ls a small{font-size:.68rem;font-weight:600;opacity:.75}
+.at .vz{font-size:.72rem;opacity:.68;margin-top:8px;line-height:1.3}
+</style>"""
+
+
+def _rgba(hx, a):
+    hx = hx.lstrip("#")
+    return f"rgba({int(hx[0:2], 16)},{int(hx[2:4], 16)},{int(hx[4:6], 16)},{a})"
+
+
+def _tam_num(txt):
+    """Número grande dos cartões: diminui com o tamanho do texto para caber numa linha."""
+    n = len(txt)
+    return 1.75 if n <= 5 else 1.5 if n <= 7 else 1.3 if n <= 8 else 1.15
+
+
+def atalhos(itens, col="Da máx. 52s %", rot_col="da máx."):
+    """Cartões de atalho: ícone, número grande, os primeiros tickers e, ao tocar, a lista completa.
+    itens: (ícone, título, número, legenda, cor, tickers[, opções]); opções: vals = {ticker: texto ao lado}
+    e vazio = texto quando não há lista."""
+    from html import escape as esc
+    t_ = tab.set_index("Ticker")
+    h = AT_CSS + f'<div class="atg{ {3: " c3", 5: " c5", 6: " c6"}.get(len(itens), "")}">'
+    for it in itens:
+        ic, tit, num, sub, cor, tks = it[:6]
+        op = it[6] if len(it) > 6 else {}
+        topo = (f'<div class="tp"><span class="ic" style="background:{_rgba(cor, .13)}">{ic}</span>'
+                f'<b class="n" style="color:{cor};font-size:{_tam_num(str(num))}rem">{esc(str(num))}</b></div>'
+                f'<div class="t">{esc(tit)}</div><div class="s">{esc(sub)}</div>')
+        fundo = f'background:linear-gradient(160deg,{_rgba(cor, .09)} 0%,{_rgba(cor, 0)} 55%)'
+        if not tks:
+            vz_ = op.get("vazio", "nenhuma hoje")
+            h += f'<div class="at" style="{fundo}">{topo}' + (f'<div class="vz">{esc(vz_)}</div>' if vz_ else "") + '</div>'
+            continue
+        pv = "".join(f'<span style="background:{_rgba(cor, .12)};color:{cor}">{esc(t)}</span>' for t in tks[:2])
+        if len(tks) > 2:
+            pv += f'<em>+{len(tks) - 2}</em>'
+        ls = ""
+        for t in tks:
+            if "vals" in op:
+                txt = op["vals"].get(t, "")
+            else:
+                v_ = t_.loc[t, col] if t in t_.index and col in t_.columns else np.nan
+                txt = f"{_pct(v_, 0)} {rot_col}" if pd.notna(v_) else ""
+            ls += (f'<a class="tk" href="{link_acao(t)}" target="_self" style="border-color:{_rgba(cor, .35)};'
+                   f'background:{_rgba(cor, .06)};color:{cor}">{esc(t)}'
+                   + (f'<small>{esc(txt)}</small>' if txt else "") + '</a>')
+        h += (f'<details class="at" style="{fundo}"><summary>{topo}<div class="pv">{pv}<i>▾</i></div></summary>'
+              f'<div class="ls">{ls}</div></details>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
 
 
 LB_CSS = """<style>
@@ -4898,16 +6883,28 @@ SC_CSS = """<style>
 .scx td,.scx th{padding:5px 4px;border:none;border-bottom:1px solid rgba(128,128,128,.15);text-align:right;
 white-space:nowrap}.scx td:first-child{white-space:normal}
 .scx td:first-child,.scx th:first-child{text-align:left}.scx th{font-size:.72rem;opacity:.7;font-weight:600}
+.scx .sc-bar{display:grid;grid-template-columns:5.6rem 1fr 5.4rem;gap:4px 8px;align-items:center;font-size:.8rem;margin:3px 0}
+.scx .sc-bar .bx{height:12px;border-radius:6px;background:rgba(128,128,128,.12);overflow:hidden}
+.scx .sc-bar .bx i{display:block;height:100%;border-radius:6px}
+.scx .sc-bar b{text-align:right}
+.scx .sc-kp div small{display:block;font-size:.7rem;opacity:.8}
 </style>"""
 
 
 def simular_compra(tk, k=""):
     from html import escape as esc
     l_ = tab.set_index("Ticker").loc[tk]
-    valor = st.number_input("Quanto você investiria nesta ação (R$)", 0.0, 1e9, 1000.0, 500.0, key=f"simc_{k}{tk}")
+    px0 = float(l_["Preço (R$)"])
+    modo_ = st.radio("Simular por", ["Valor em R$", "Quantidade de ações"], horizontal=True, key=f"simm_{k}{tk}")
+    if modo_ == "Valor em R$":
+        valor = st.number_input("Quanto você investiria nesta ação (R$)", 0.0, 1e9, 1000.0, 500.0, key=f"simc_{k}{tk}")
+    else:
+        q_in = st.number_input("Quantas ações você compraria", 1, 10_000_000, 100, 10, key=f"simq_{k}{tk}")
+        valor = q_in * px0 + 1e-6
     cart_ = st.session_state.get("cart", [])
     precos_ = dict(zip(tab["Ticker"], tab["Preço (R$)"]))
-    s_ = pc.simular_compra(valor, l_, avb[tk], "partes", cart_, precos_, dy_min)
+    s_ = pc.simular_compra(valor, l_, avb[tk], "partes", cart_, precos_, dy_min, taxa_rf,
+                           dados[tk]["Close"] if tk in dados else None)
     if not s_.get("acoes"):
         st.info(f"Com R$ {_br(valor)} não dá para comprar nem uma ação (cada uma custa R$ {_br(s_['preco'])}).")
         return
@@ -4927,13 +6924,46 @@ def simular_compra(tk, k=""):
     # a compra
     h += ('<div class="sc-hd">🛒 Comprando tudo hoje</div><div class="sc-kp">'
           f'<div>Ações<b>{s_["acoes"]}</b>a R$ {_br(s_["preco"])}</div>'
-          f'<div>Investido<b>R$ {_br(s_["custo"])}</b>sobra R$ {_br(s_["sobra"])}</div>')
+          f'<div>Investido<b>R$ {_br(s_["custo"])}</b>sobra R$ {_br(max(s_["sobra"], 0))}</div>')
     if s_.get("renda_ano"):
         h += (f'<div>Dividendos por ano<b style="color:#1f8a4c">R$ {_br(s_["renda_ano"])}</b>'
               f'{_br(s_["yield"], 1)}% sobre o que pagou</div>'
               f'<div>Por mês, em média<b>R$ {_br(s_["renda_mes"])}</b>'
               f'{_br(s_["anos_volta"], 0)} anos de dividendos pagam a compra</div>')
     h += '</div>'
+    lo_, fr_ = s_.get("lotes", 0), s_.get("frac", 0)
+    h += (f'<div class="sc-sb" style="margin-top:4px">🧾 Na corretora: '
+          + (f'{lo_} lote{"s" if lo_ > 1 else ""} de 100 com o código {tk}' if lo_ else "")
+          + (" e " if lo_ and fr_ else "")
+          + (f'{fr_} {"ações" if fr_ > 1 else "ação"} no fracionário, com o código {tk}F' if fr_ else "") + '.</div>')
+
+    # renda fixa
+    rf_ = s_.get("rf")
+    if rf_:
+        mx_ = max(rf_["rf_ano"], rf_["div_ano"], 1e-9)
+        h += ('<div class="sc-hd">🏦 Contra a renda fixa, em 1 ano</div>'
+              f'<div class="sc-sb">O mesmo dinheiro rendendo {_br(rf_["taxa"], 1)}% ao ano na renda fixa, contra só os '
+              'dividendos (preço parado).</div>'
+              f'<div class="sc-bar"><span>Renda fixa</span><div class="bx"><i style="width:{rf_["rf_ano"] / mx_ * 100:.0f}%;'
+              f'background:#3b6fd6"></i></div><b>R$ {_br(rf_["rf_ano"])}</b></div>'
+              f'<div class="sc-bar"><span>Dividendos</span><div class="bx"><i style="width:{rf_["div_ano"] / mx_ * 100:.0f}%;'
+              f'background:#1f8a4c"></i></div><b>R$ {_br(rf_["div_ano"])}</b></div>')
+        if rf_["alta_nec"] > 0:
+            h += (f'<div class="sc-it"><span>⚖️</span><span>Os dividendos rendem {_br(rf_["y"], 1)}%: para empatar com '
+                  f'a renda fixa, o preço precisa subir pelo menos <b>{_br(rf_["alta_nec"], 1)}% em 1 ano</b>. O resto '
+                  'do retorno depende do Sr. Mercado.</span></div>')
+        else:
+            h += (f'<div class="sc-it"><span>✅</span><span>Só os dividendos ({_br(rf_["y"], 1)}%) já rendem mais que a '
+                  'renda fixa, mesmo que o preço não suba. É o que Bazin procura.</span></div>')
+        pj = s_.get("proj") or []
+        if pj:
+            h += ('<table style="margin-top:4px"><tr><th>Em</th><th>Ação (dividendos reinvestidos)</th><th>Renda fixa</th></tr>'
+                  + "".join(f'<tr><td>{p_["ano"]} ano{"s" if p_["ano"] > 1 else ""}</td>'
+                            f'<td style="color:{"#1f8a4c" if p_["acao"] >= p_["rf"] else "inherit"}">R$ {_br(p_["acao"], 0)}</td>'
+                            f'<td style="color:{"#3b6fd6" if p_["rf"] > p_["acao"] else "inherit"}">R$ {_br(p_["rf"], 0)}</td></tr>'
+                            for p_ in pj if p_["ano"] in (1, 3, 5)) + '</table>'
+                  '<div class="sc-sb">Ação com o preço parado e os dividendos recomprando ações; sem impostos nem '
+                  'custos. Se o preço subir ou cair, o resultado muda.</div>')
     # pelos livros
     itens = []
     if s_.get("valor_graham"):
@@ -4964,6 +6994,33 @@ def simular_compra(tk, k=""):
                   f'<td style="color:{cor};font-weight:700">{"+" if c_["ganho"] >= 0 else "−"}{_br(abs(c_["pct"]), 0)}%'
                   '</td></tr>')
         h += '</table>'
+    # o maior tombo
+    tb_ = s_.get("tombo")
+    if tb_ and tb_["pct"] <= -10:
+        h += ('<div class="sc-hd">🎢 O pior que já aconteceu</div>'
+              f'<div class="sc-it"><span>📉</span><span>Nos últimos {_br(min(tb_["anos"], 5), 0)} anos, a maior queda foi de '
+              f'<b style="color:#c23b3b">{_br(tb_["pct"], 0)}%</b> ({tb_["de"]:%m/%Y} a {tb_["ate"]:%m/%Y}). Com esta '
+              f'compra, seria uma perda de <b>R$ {_br(abs(tb_["perda"]))}</b> no papel'
+              + (f', recuperada em {tb_["voltou"]:%m/%Y}.' if tb_["voltou"] is not None else ', ainda não recuperada.')
+              + ' Só compre se aguentar ver isso sem vender: Graham diz que o investidor não deve se deixar levar '
+                'pelo humor do Sr. Mercado.</span></div>')
+    # no preço dos livros
+    nl_ = s_.get("no_limite")
+    if nl_ and nl_["acoes"] > 0:
+        h += ('<div class="sc-hd">⏳ Se esperar o preço dos livros</div>'
+              f'<div class="sc-it"><span>🎯</span><span>A R$ {_br(nl_["preco"])} (“comprar até”), o mesmo dinheiro compra '
+              f'<b>{nl_["acoes"]} ações</b> ({nl_["a_mais"]} a mais)'
+              + (f', e o dividendo médio renderia <b>{_br(nl_["yield"], 1)}%</b> ao ano' if nl_["yield"] else "")
+              + '. Graham prefere esperar o preço certo a pagar caro por uma boa empresa.</span></div>')
+    # metas de renda
+    if s_.get("metas"):
+        h += ('<div class="sc-hd">🎯 Quanto precisa para viver de renda</div><div class="sc-sb">Ações necessárias para '
+              'receber cada valor por mês, em média, pelos dividendos dos 3 últimos anos.</div>'
+              '<table><tr><th>Renda por mês</th><th>Ações</th><th>Investimento hoje</th></tr>'
+              + "".join(f'<tr><td>R$ {_br(m_["mes"], 0)}</td><td>{_br(m_["acoes"], 0)}</td><td>R$ {_br(m_["custo"], 0)}</td></tr>'
+                        for m_ in s_["metas"]) + '</table>'
+              '<div class="sc-sb">Bazin recomenda espalhar a renda por várias empresas: nenhuma deve carregar a carteira '
+              'sozinha.</div>')
     # em 3 partes
     if s_.get("partes"):
         h += ('<div class="sc-hd">🪜 Ou em 3 partes, como Graham sugere</div><div class="sc-sb">Um terço hoje e o '
@@ -4996,6 +7053,98 @@ def simular_compra(tk, k=""):
                f"fracionário, com o código {tk}F.")
 
 
+PV_CSS = """<style>
+.pvx{border-radius:20px;padding:14px 15px 13px;margin:6px 0 14px;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.05)}
+.pvx .hd{display:flex;align-items:center;gap:12px}
+.pvx .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.pvx .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.pvx .hd b{display:block;font-size:1.16rem;line-height:1.25;margin-top:1px}
+.pvx .tx{font-size:.9rem;line-height:1.55;margin:11px 0 0;opacity:.88;text-align:left}
+.pvx .k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.pvx .k3>div{border-radius:13px;background:rgba(255,255,255,.72);padding:8px 10px;min-width:0;
+border:1px solid rgba(128,128,128,.12)}
+.pvx .k3 small{display:block;font-size:.66rem;font-weight:700;opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvx .k3 b{display:block;font-size:1.02rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.pvx .k3 span{display:block;font-size:.64rem;opacity:.6;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvx .br{position:relative;height:10px;border-radius:99px;background:rgba(128,128,128,.16);margin:16px 2px 4px}
+.pvx .br .fl{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.pvx .br .lm{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#374151}
+.pvx .br .pt{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);
+border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pvx .bl{position:relative;height:16px;font-size:.66rem;font-weight:700;opacity:.7;margin:0 2px}
+.pvx .bl span{position:absolute;top:0;white-space:nowrap}
+.pvx .sr{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px 11px;margin-top:11px;font-size:.84rem;
+line-height:1.45}
+.pvx .sr .i{font-size:1.25rem;line-height:1.1}
+.pvx .sr b{display:block;font-size:.88rem}
+.pvx .lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.pvx .lk a{display:inline-block;border-radius:999px;padding:4px 12px;font-size:.76rem;font-weight:800;
+text-decoration:none!important;border:1px solid;background:rgba(255,255,255,.6)}
+</style>"""
+
+
+def quadro_parecer(tk, pr, k=""):
+    """Veredito dos livros no topo da análise: título, resumo, preço contra o limite de compra e o Sr. Mercado."""
+    import re
+    from html import escape as esc
+    l = tab.set_index("Ticker").loc[tk]
+    cor = {"otimo": "#1f8a4c", "bom": "#1f8a4c", "atencao": "#b7791f", "ruim": "#c23b3b", "neutro": "#6b7280"}[pr["tom"]]
+    ico = {"otimo": "🏆", "bom": "✅", "atencao": "⏳", "ruim": "⛔", "neutro": "⚖️"}[pr["tom"]]
+    md = lambda t: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(t))
+    rs = lambda v: "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    preco = float(l["Preço (R$)"])
+    h = (f'<div class="pvx" style="background:linear-gradient(165deg,{_rgba_hex(cor, .13)} 0%,{_rgba_hex(cor, .03)} 62%);'
+         f'border:1px solid {_rgba_hex(cor, .3)}"><div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .16)}">'
+         f'{ico}</span><div><small>Parecer dos livros</small><b style="color:{cor}">{esc(pr["titulo"])}</b></div></div>'
+         f'<div class="tx">{md(pr.get("base") or pr["resumo"])}</div>')
+    ca = pr.get("comprar_ate")
+    if ca:
+        lim = float(ca[1])
+        folga = (lim / preco - 1) * 100
+        dentro = preco <= lim
+        c3 = "#1f8a4c" if dentro else "#b7791f"
+        h += ('<div class="k3">'
+              f'<div><small>Preço hoje</small><b>{rs(preco)}</b><span>{_pct(l["Dia %"], 2)} hoje</span></div>'
+              f'<div><small>Comprar até</small><b>{rs(lim)}</b><span>{esc(ca[0])}</span></div>'
+              + (f'<div><small>Folga</small><b style="color:{c3}">+{_br(folga, 1)}%</b><span>até o limite</span></div>'
+                 if dentro else
+                 f'<div><small>Precisa cair</small><b style="color:{c3}">{_br((1 - lim / preco) * 100, 1)}%</b>'
+                 '<span>para ter margem</span></div>') + '</div>')
+        esc_ = max(preco, lim) * 1.12
+        xp, xl = preco / esc_ * 100, lim / esc_ * 100
+        h += (f'<div class="br"><div class="fl" style="width:{xp:.1f}%;background:linear-gradient(90deg,'
+              f'{_rgba_hex(c3, .35)} 0%,{c3} 100%)"></div><i class="lm" style="left:calc({xl:.1f}% - 1.5px)"></i>'
+              f'<i class="pt" style="left:{xp:.1f}%;background:{c3}"></i></div>'
+              f'<div class="bl"><span style="left:{min(xp, 70):.0f}%;transform:translateX(-50%)">hoje</span>'
+              f'<span style="left:{xl:.1f}%;transform:translateX(-{"0" if xl > 80 and not dentro else "50"}%)">limite</span></div>')
+    else:
+        ng, teto = l["Nº de Graham (R$)"], l["Preço teto Bazin (R$)"]
+        k3 = [("Preço hoje", rs(preco), f'{_pct(l["Dia %"], 2)} hoje', "")]
+        for nm_, v_ in (("Nº de Graham", ng), ("Teto de Bazin", teto)):
+            if pd.notna(v_) and v_ > 0:
+                d_ = (preco / v_ - 1) * 100
+                k3.append((nm_, rs(v_), f"{_br(abs(d_), 0)}% {'abaixo' if d_ < 0 else 'acima'} dele",
+                           "#1f8a4c" if d_ < 0 else "#c23b3b"))
+        if len(k3) > 1:
+            h += '<div class="k3">' + "".join(f'<div><small>{a_}</small><b>{b_}</b><span style="color:{c_ or "inherit"};'
+                                              f'opacity:{1 if c_ else .6}">{d_}</span></div>' for a_, b_, d_, c_ in k3) + '</div>'
+    ex = pr.get("extra")
+    if ex:
+        ce = "#7c3aed" if ex[0] == "bom" else "#b7791f"
+        h += (f'<div class="sr" style="background:{_rgba_hex(ce, .1)}"><span class="i">{"🎭" if ex[0] == "bom" else "📉"}</span>'
+              f'<div><b style="color:{ce}">{esc(ex[1])}</b>{esc(ex[2])}</div></div>')
+    lk = []
+    if pr.get("ap_g") is False and pr["tom"] in ("otimo", "bom", "atencao"):
+        lk.append(("graham", "📘 O que falta para Graham"))
+    if pr.get("ap_b") is False and pr["tom"] in ("otimo", "bom", "atencao"):
+        lk.append(("bazin", "📗 O que falta para Bazin"))
+    lk.append(("livros", "📚 O que cada livro diria"))
+    h += ('<div class="lk">' + "".join(f'<a href="#ai-{n_}{k}" target="_self" style="color:{cor};'
+                                       f'border-color:{_rgba_hex(cor, .4)}">{t_} ›</a>' for n_, t_ in lk) + '</div></div>')
+    st.markdown(PV_CSS + h, unsafe_allow_html=True)
+
+
 def analise_individual(tk: str, k: str = ""):
     """Análise completa de uma ação: técnica, Graham, Bazin e gráficos. k diferencia as chaves dos widgets."""
     nome = nome_empresa(tk)
@@ -5003,21 +7152,25 @@ def analise_individual(tk: str, k: str = ""):
     st.markdown(f"### {tk}" + (f" · {nome}" if nome else ""))
     st.caption(setor)
     ficha_topo(tk)
+    _indice_analise(k)
+    _ancora("parecer", k)
 
     # ---- Parecer escrito: Graham + Bazin ----
     pr = pc.parecer(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
-    caixa = {"otimo": st.success, "bom": st.success, "atencao": st.warning, "ruim": st.error, "neutro": st.info}
-    icone = {"otimo": "🟢", "bom": "🟢", "atencao": "🟡", "ruim": "🔴", "neutro": "⚪"}
-    caixa[pr["tom"]](f"**{icone[pr['tom']]} {pr['titulo']}**\n\n{pr['resumo']}")
+    quadro_parecer(tk, pr, k)
     quadro_recomendacao(tk, pr, aval[tk], avb[tk])
+    _ancora("queda", k)
     por_que_caiu(tk)
+    _ancora("livros", k)
     lv_ = pc.livros(tab.set_index("Ticker").loc[tk], aval[tk], avb[tk], taxa_rf, dy_min)
     with st.expander("📘 O que Graham diria", expanded=True):
         bloco_graham(lv_["graham"])
     with st.expander("📗 O que Bazin diria", expanded=True):
         bloco_bazin(lv_["bazin"])
+    _ancora("pontos", k)
     with st.expander("✅ Pontos fortes e ⚠️ pontos de atenção", expanded=True):
         pontos_fortes_atencao(tk)
+    _ancora("simular", k)
     with st.expander("🔔 Quando reavaliar"):
         quando_reavaliar(tk, pr)
     with st.expander("🛒 Simular compra"):
@@ -5042,6 +7195,7 @@ def analise_individual(tk: str, k: str = ""):
 
     # ---- Graham ----
     av = aval[tk]
+    _ancora("graham", k)
     st.subheader(f"Graham: {l['Classificação de Graham']}")
     st.markdown(f"**Leitura do Sr. Mercado:** {l['Sr. Mercado']}")
     fmt = lambda v, p="R$ ", d=2: "—" if pd.isna(v) else f"{p}{v:.{d}f}"
@@ -5059,13 +7213,18 @@ def analise_individual(tk: str, k: str = ""):
 
     # ---- Bazin ----
     bv = avb[tk]
+    _ancora("bazin", k)
     st.subheader(f"Bazin: {bv['Classificação Bazin'].removeprefix('Bazin: ')}")
     bazin_detalhado(tk, bv, setor, float(l["Preço (R$)"]), df["Close"], av.get("LPA (R$)"))
 
+    _ancora("grafico", k)
     grafico_precos(tk, df, av, bv, pr, k)
     st.divider()
+    _ancora("raiox", k)
     raio_x(tk)
+    _ancora("pares", k)
     comparar_setor(tk)
+    _ancora("alertas", k)
     historico_acao(tk)
     links_acao(tk)
 
@@ -5234,6 +7393,117 @@ def _cartao_rank(pos, r, per, ib_var, px):
     return h + d + '</div>'
 
 
+RKP_CSS = """<style>
+.rkp{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 10px;margin:6px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.rkp .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.rkp .sb{font-size:.8rem;opacity:.72;margin:3px 0 10px;line-height:1.45}
+.rkp .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.73rem;margin-bottom:8px}
+.rkp .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.rkp .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.rkp .rw{display:grid;grid-template-columns:24px 80px 1fr 50px;align-items:center;gap:0 6px;padding:5px 0;
+text-decoration:none!important;color:inherit}
+.rkp .rw .n{font-size:.72rem;font-weight:700;opacity:.5}
+.rkp .rw .t{font-weight:800;font-size:.86rem;white-space:nowrap;line-height:1.1}
+.rkp .rw .t small{display:inline-block;font-size:.58rem;font-weight:700;color:#fff;background:#3b6fd6;border-radius:6px;
+padding:0 4px;margin-left:3px;vertical-align:2px}
+.rkp .rw .br{position:relative;height:16px;border-radius:5px;background:rgba(128,128,128,.10)}
+.rkp .rw .br i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.rkp .rw .br em{position:absolute;top:-3px;bottom:-3px;width:0;border-left:1.5px dashed rgba(25,25,25,.55)}
+.rkp .rw .v{text-align:right;font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums}
+.rkp .rw .w{grid-column:3/5;font-size:.68rem;opacity:.75;margin-top:1px;line-height:1.2}
+.rkp .ib{display:grid;grid-template-columns:24px 80px 1fr 50px;gap:0 6px;font-size:.66rem;opacity:.7;margin:2px 0 4px}
+.rkp .ib span{grid-column:3/4;position:relative;height:12px}
+.rkp .ib span b{position:absolute;transform:translateX(-50%);white-space:nowrap;font-weight:700}
+.rkp .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:8px;padding-top:9px;font-size:.8rem;line-height:1.45}
+.rkp .ft .ch{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 6px}
+.rkp .ft .ch a{display:inline-block;border:1px solid rgba(59,111,214,.45);background:rgba(59,111,214,.06);border-radius:11px;
+padding:1px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.rkp .ft .ch a small{font-weight:600;opacity:.7;margin-left:3px}
+.rkc{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:.72rem;margin:2px 0 4px}
+.rkc th{font-size:.64rem;opacity:.65;font-weight:600;text-align:center;padding:2px 0;border:none}
+.rkc td{text-align:center;border-radius:6px;padding:6px 0;font-weight:700;font-variant-numeric:tabular-nums;border:none}
+.rkc tr,.rkc th,.rkc td{border:none!important}
+.rkc td.tk,.rkc th.tk{text-align:left;padding-left:2px;width:64px;background:none}
+.rkc td.tk a{font-weight:800;text-decoration:none!important}
+</style>"""
+_RK_TOM = {"bom": ("#1f8a4c", "parece exagero"), "atencao": ("#d07a00", "pede leitura"),
+           "ruim": ("#c23b3b", "caiu com motivo"), "neutro": ("#9aa4b2", "sem leitura clara")}
+
+
+def _rk_painel(t, per, col, ib_var):
+    """As 10 maiores quedas em barras, coloridas pelo motivo da queda, com o Ibovespa como referência."""
+    from html import escape as esc
+    pont = per == "Pontuação"
+    top = t.head(10) if pont else t[t[col] < 0].head(10)
+    if top.empty:
+        st.markdown(RKP_CSS + f'<div class="rkp"><div class="hd">📈 Nenhuma ação caiu {rk.NOME_LONGO[per]}</div>'
+                    '<div class="sb">Com os filtros escolhidos, todas ficaram estáveis ou subiram.</div></div>',
+                    unsafe_allow_html=True)
+        return
+    toms = {}
+    for tk_ in top["Ticker"]:
+        q_ = _queda(tk_)
+        toms[tk_] = (q_.get("tom", "neutro") if q_ else "neutro", q_.get("curto", "") if q_ else "")
+    cnt = {k: sum(1 for v_ in toms.values() if v_[0] == k) for k in _RK_TOM}
+    if pont:
+        mx = 100.0
+        fortes = int((t[col] >= 50).sum())
+        sub = (f'{len(t)} ações analisadas · {fortes} com queda forte (pontuação 50 ou mais) · mediana '
+               f'{t[col].median():.0f} de 100.')
+    else:
+        mx = max(float(-top[col].min()), abs(ib_var) if pd.notna(ib_var) else 0, 1.0)
+        caiu = int((t[col] < 0).sum())
+        sub = ((f'Ibovespa {_pct(ib_var, 1)} {rk.NOME_LONGO[per]} · ' if pd.notna(ib_var) else "")
+               + f'{caiu} de {len(t)} caíram · mediana {_pct(t[col].median(), 1)}.')
+    tem_c = {c["t"] for c in st.session_state.get("cart", [])}
+    h = (RKP_CSS + '<div class="rkp"><div class="hd">📉 '
+         + (f'As {len(top)} quedas mais intensas' if pont else f'As {len(top)} maiores quedas {rk.NOME_LONGO[per]}')
+         + f'</div><div class="sb">{esc(sub)}</div><div class="lgd">'
+         + "".join(f'<span><i style="background:{c_}"></i>{cnt[k]} {esc(n_)}</span>'
+                   for k, (c_, n_) in _RK_TOM.items() if cnt[k]) + '</div>')
+    ib_pos = None
+    if not pont and pd.notna(ib_var) and ib_var < 0:
+        ib_pos = min(-ib_var / mx * 100, 100)
+        h += f'<div class="ib"><span><b style="left:{ib_pos:.1f}%">Ibovespa {_pct(ib_var, 1)}</b></span></div>'
+    elif pont:
+        h += '<div class="ib"><span><b style="left:50%">forte a partir de 50</b></span></div>'
+        ib_pos = 50.0
+    for i, (_, r) in enumerate(top.iterrows()):
+        tk = r["Ticker"]
+        v = float(r[col])
+        tom, curto = toms[tk]
+        cor = _RK_TOM[tom][0]
+        larg = (v / mx * 100) if pont else max(-v, 0) / mx * 100
+        val = f"{v:.0f}" if pont else _pct(v, 1)
+        h += (f'<a class="rw" href="{link_acao(tk)}" target="_self"><span class="n">#{i + 1}</span>'
+              f'<span class="t">{esc(tk)}' + ('<small>sua</small>' if tk in tem_c else "") + '</span>'
+              f'<span class="br"><i style="width:{max(larg, 1.5):.1f}%;background:{cor}"></i>'
+              + (f'<em style="left:{ib_pos:.1f}%"></em>' if ib_pos is not None else "") + '</span>'
+              f'<span class="v" style="color:{cor if tom != "neutro" else "inherit"}">{val}</span>'
+              f'<span class="n"></span><span></span><span class="w">{esc(curto or _RK_TOM[tom][1])}</span></a>')
+    pos_c = [(tk_, i + 1) for i, tk_ in enumerate(t["Ticker"]) if tk_ in tem_c]
+    h += '<div class="ft">'
+    if pos_c:
+        h += ('<b>📂 Suas ações no ranking</b><div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(tk_)}" target="_self">{esc(tk_)}<small>#{p_} de {len(t)}</small></a>'
+            for tk_, p_ in pos_c) + '</div>')
+    h += ('<span style="opacity:.8">Cor = o que o “Por que caiu” encontrou. Graham: ação que caiu não está barata só '
+          'por isso. As que seguem aprovadas pelos livros e ficaram abaixo do preço máximo estão em “Ações em '
+          'promoção”.</span></div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _rk_cor(v):
+    """Cor da célula do mapa de calor: vermelho (caiu), cinza claro (0) e verde (subiu), limitada a ±30%."""
+    if pd.isna(v):
+        return "rgba(128,128,128,.08)", "inherit"
+    f = min(abs(v) / 30, 1) ** .8
+    a, b = (0xf1, 0xf1, 0xf3), ((0xc2, 0x3b, 0x3b) if v < 0 else (0x1f, 0x8a, 0x4c))
+    c = tuple(round(a[k] + (b[k] - a[k]) * f) for k in range(3))
+    return "#%02x%02x%02x" % c, ("#ffffff" if f > .5 else "#191919")
+
+
 def ranking_quedas():
     from html import escape as esc
     per0 = rk.DA_COLUNA.get(horizonte, "Pontuação")
@@ -5260,50 +7530,7 @@ def ranking_quedas():
     if t.empty:
         st.info("Nenhuma ação com esses filtros.")
         return
-    if per == "Pontuação":
-        fortes = t[t[col] >= 50]
-        cartoes([("Analisadas", f"{len(t)}", "com os filtros", None),
-                 ("Queda intensa", f"{len(fortes)}", "pontuação ≥ 50", "vermelho" if len(fortes) else None,
-                  list(fortes["Ticker"])),
-                 ("Pontuação mediana", f"{t[col].median():.0f}", "de 0 a 100", None),
-                 ("Mais castigada", t.iloc[0]["Ticker"], f"pontuação {t.iloc[0][col]:.0f}", "vermelho")])
-    else:
-        caiu = t[t[col] < 0]
-        pior_ib = t[t[col] < ib_var] if pd.notna(ib_var) else t.iloc[0:0]
-        cartoes([("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", rk.NOME_LONGO[per],
-                  ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None),
-                 ("Caíram", f"{len(caiu)} de {len(t)}", rk.NOME_LONGO[per], None, list(caiu["Ticker"])),
-                 ("Variação mediana", _pct(t[col].median(), 1), "das ações filtradas", None),
-                 ("Piores que o Ibovespa", f"{len(pior_ib)}", "caíram mais que o índice", None,
-                  list(pior_ib["Ticker"]))])
-
-    # leitura do dia: das 10 primeiras, quais parecem exagero do mercado e quais têm motivo
-    top10 = t.head(10)
-    lei = {"bom": [], "ruim": [], "atencao": [], "neutro": []}
-    for tk_ in top10["Ticker"]:
-        q_ = _queda(tk_)
-        lei[q_.get("tom", "neutro") if q_ else "neutro"].append(tk_)
-    lst = lambda xs: ", ".join(xs[:5]) + ("…" if len(xs) > 5 else "")
-    itens_ = []
-    if lei["bom"]:
-        itens_.append(f'<li><b style="color:#1f8a4c">{len(lei["bom"])} parece{"m" if len(lei["bom"]) > 1 else ""} '
-                      f'exagero do Sr. Mercado</b> (caíram com o mercado ou o setor, sem notícia ruim): '
-                      f'{lst(lei["bom"])}.</li>')
-    if lei["atencao"]:
-        itens_.append(f'<li><b style="color:#d07a00">{len(lei["atencao"])} pede{"m" if len(lei["atencao"]) > 1 else ""} '
-                      f'leitura</b> (caíram mais que o setor ou têm comunicados): {lst(lei["atencao"])}.</li>')
-    if lei["ruim"]:
-        itens_.append(f'<li><b style="color:#c23b3b">{len(lei["ruim"])} caíra{"m" if len(lei["ruim"]) > 1 else ""} '
-                      f'com motivo</b> (lucro, dividendos ou notícia negativa): {lst(lei["ruim"])}.</li>')
-    if lei["neutro"]:
-        itens_.append(f'<li>{len(lei["neutro"])} sem leitura clara: {lst(lei["neutro"])}.</li>')
-    cor_ = "#1f8a4c" if len(lei["bom"]) >= len(lei["ruim"]) + len(lei["atencao"]) else "#d07a00"
-    st.markdown(SM_CSS, unsafe_allow_html=True)
-    st.markdown(f'<div class="rkv" style="background:{cor_}12;border-left:4px solid {cor_}">'
-                f'<b>📌 Leitura das {len(top10)} maiores quedas:</b><ul>{"".join(itens_)}</ul>'
-                f'<div style="margin-top:4px;font-size:.84rem;opacity:.85">Graham: ação que caiu não está barata só '
-                f'por isso. As que seguem aprovadas pelos livros e ficaram abaixo do preço máximo estão em '
-                f'“Ações em promoção”.</div></div>', unsafe_allow_html=True)
+    _rk_painel(t, per, col, ib_var)
 
     st.subheader(f"Maiores quedas · {rk.NOME_LONGO[per]}" if per != "Pontuação" else "Quedas mais intensas")
     todas = st.toggle(f"Mostrar todas as {len(t)}", value=False, key="rk_todas") if len(t) > 10 else True
@@ -5325,19 +7552,18 @@ def ranking_quedas():
     cols_h = ["Dia %", "5 dias %", "1 mês %", "3 meses %", "6 meses %", "12 meses %", "Da máx. 52s %"]
     rot_h = ["Hoje", "5d", "1m", "3m", "6m", "12m", "Máx."]
     hm = t.head(30 if not todas else len(t))
-    z = hm[cols_h].values.astype(float)
-    zc = np.clip(z, -30, 30)
-    txt = [[("" if np.isnan(v_) else "0" if round(v_) == 0 else f"{round(v_):+d}".replace("-", "−"))
-            for v_ in linha] for linha in z]
-    fig = go.Figure(go.Heatmap(z=zc, x=rot_h, y=hm["Ticker"], text=txt, texttemplate="%{text}",
-                               textfont=dict(size=10 if CELULAR else 11), colorscale=[[0, "#b42318"], [0.5, "#f4f4f5"],
-                                                                                     [1, "#1f8a4c"]],
-                               zmin=-30, zmax=30, showscale=False, xgap=2, ygap=2,
-                               customdata=z, hovertemplate="%{y} · %{x}: %{customdata:+.1f}%<extra></extra>"))
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=10, b=10), xaxis_side="top",
-                      plot_bgcolor="rgba(0,0,0,0)")
-    mostrar(fig, max(320, 26 * len(hm) + 40), max(300, 24 * len(hm) + 40))
-    st.caption("Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a variação real.")
+    h_ = ('<table class="rkc"><tr><th class="tk"></th>' + "".join(f'<th>{r_}</th>' for r_ in rot_h) + '</tr>')
+    for _, r in hm.iterrows():
+        h_ += f'<tr><td class="tk"><a class="tk" href="{link_acao(r["Ticker"])}" target="_self">{r["Ticker"]}</a></td>'
+        for c_ in cols_h:
+            v_ = r[c_]
+            bg, fg = _rk_cor(v_)
+            txt_ = "" if pd.isna(v_) else "0" if round(v_) == 0 else f"{round(v_):+d}".replace("-", "−")
+            h_ += f'<td style="background:{bg};color:{fg}" title="{r["Ticker"]} · {c_}: {_pct(v_, 1)}">{txt_}</td>'
+        h_ += '</tr>'
+    st.markdown(RKP_CSS + h_ + '</table>', unsafe_allow_html=True)
+    st.caption("Números em %. Cores limitadas a ±30% para não esconder as diferenças menores; o número mostra a "
+               "variação real. Toque no ticker para abrir a análise.")
 
     panorama_quedas()
 
@@ -5364,6 +7590,232 @@ def ranking_quedas():
 
 
 # ---------------- Quedas por setor ----------------
+SE_CSS = """<style>
+.sep{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 10px;margin:6px 0 14px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.sep .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.sep .sb{font-size:.8rem;opacity:.72;margin:3px 0 8px;line-height:1.45}
+.sep .ld{font-size:.86rem;line-height:1.45;margin:0 0 10px;padding:8px 10px;border-radius:10px}
+.sep .lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.73rem;margin-bottom:8px}
+.sep .lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sep .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.sep .lgd i.ln{width:0;height:12px;border-radius:0;border-left:1.5px dashed #3b6fd6}
+.sep .lgd i.bl{border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 1px 2px rgba(0,0,0,.25)}
+.sep .rw{display:grid;grid-template-columns:124px 1fr 52px;align-items:center;gap:0 8px;padding:6px 0 5px;
+border-top:1px solid rgba(128,128,128,.10)}
+.sep .rw .t{font-weight:800;font-size:.8rem;line-height:1.15;word-break:keep-all;overflow-wrap:normal}
+.sep .rw .br{position:relative;height:18px}
+.sep .rw .br .z{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1px solid rgba(128,128,128,.55)}
+.sep .rw .br .i{position:absolute;top:-5px;bottom:-5px;width:0;border-left:1.5px dashed #3b6fd6;z-index:1}
+.sep .rw .br b{position:absolute;top:0;bottom:0}
+.sep .rw .v{text-align:right;font-weight:800;font-size:.92rem;font-variant-numeric:tabular-nums}
+.sep .rw .w{grid-column:1/4;font-size:.7rem;opacity:.75;margin-top:3px;line-height:1.3}
+.sep .rw .w a{font-weight:700;text-decoration:none!important}
+.sep .ib{display:grid;grid-template-columns:124px 1fr 52px;gap:0 8px;font-size:.66rem;margin:0 0 4px}
+.sep .ib span{grid-column:2/3;position:relative;height:13px}
+.sep .ib span b{position:absolute;transform:translateX(-50%);white-space:nowrap;font-weight:700;color:#3b6fd6}
+.sep .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:6px;padding-top:9px;font-size:.8rem;line-height:1.45}
+.sep .ft .ch{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 9px}
+.sep .ft .ch a{display:inline-block;border:1px solid rgba(59,111,214,.45);background:rgba(59,111,214,.06);border-radius:11px;
+padding:1px 9px;font-size:.78rem;font-weight:700;text-decoration:none!important}
+.sep .ft .ch a small{font-weight:600;opacity:.7;margin-left:4px}
+.sep .pl{position:relative;margin:4px 4px 30px 30px}
+.sep .pl .q{position:absolute;width:50%;height:50%}
+.sep .pl .qn{position:absolute;font-size:.66rem;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px;
+opacity:.85}
+.sep .pl .qn i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.sep .pl .gy{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(128,128,128,.18)}
+.sep .pl .gx{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(128,128,128,.18)}
+.sep .pl .gy.z{border-top:1.5px solid rgba(128,128,128,.55)}.sep .pl .gx.z{border-left:1.5px solid rgba(128,128,128,.55)}
+.sep .pl .gy span{position:absolute;left:-32px;top:-7px;width:27px;text-align:right;font-size:.62rem;opacity:.6}
+.sep .pl .gx span{position:absolute;bottom:-18px;left:0;transform:translateX(-50%);font-size:.62rem;opacity:.6;
+white-space:nowrap}
+.sep .pl .pt{position:absolute;border-radius:50%;transform:translate(-50%,-50%);z-index:2;
+box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.28)}
+.sep .pl .lb{position:absolute;font-size:.68rem;font-weight:700;line-height:1;white-space:nowrap;z-index:3}
+.sep .xt{text-align:center;font-size:.68rem;opacity:.6;margin-top:-4px}
+.sep .yt{font-size:.68rem;opacity:.6;margin:0 0 4px}
+.sep .fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.sep .fs>div{border-radius:12px;padding:8px 10px;font-size:.76rem;line-height:1.35}
+.sep .fs .h{font-weight:800;font-size:.82rem;display:flex;align-items:center;gap:5px}
+.sep .fs .h i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.sep .fs .e{opacity:.7;font-size:.7rem;margin:1px 0 5px}
+.sep .fs .s{display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-top:1px solid rgba(128,128,128,.12)}
+.sep .fs .s b{font-weight:700}.sep .fs .s span{opacity:.75;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>"""
+_SE_FASE = {"Liderando": ("#1f8a4c", "melhor que o Ibovespa em 3 meses e no último mês"),
+            "Perdendo força": ("#b7791f", "melhor em 3 meses, mas pior no último mês"),
+            "Ficando para trás": ("#c23b3b", "pior que o Ibovespa em 3 meses e no último mês"),
+            "Melhorando": ("#3b6fd6", "pior em 3 meses, mas melhor no último mês")}
+
+
+def _pp(v):
+    """Diferença em pontos percentuais com sinal."""
+    return "—" if pd.isna(v) else (f'+{_br(v, 1)}' if v >= 0 else _br(v, 1).replace("-", "−")) + " p.p."
+
+
+def _se_painel(res, nl, ib_var, prom, cart_):
+    """Os setores em barras divergentes a partir do zero, com a linha do Ibovespa e onde olhar."""
+    from html import escape as esc
+    lk = lambda t_: f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>'
+    vals = list(res["var"]) + ([ib_var] if pd.notna(ib_var) else [])
+    lo, hi = min(min(vals), 0.0), max(max(vals), 0.0)
+    pad = max(hi - lo, 1.0) * .06
+    lo, hi = lo - (pad if lo < 0 else 0), hi + (pad if hi > 0 else 0)
+    P = lambda v: (v - lo) / (hi - lo) * 100
+    z = P(0)
+    caindo = int((res["var"] < 0).sum())
+    pior_ = res.iloc[0]
+    if pior_["var"] < 0:
+        gen_ = pior_["caindo"] >= 75
+        cor_l = "#c23b3b" if gen_ else "#d07a00"
+        ld = (f'<b>{esc(pior_["Setor"])}</b> é o setor que mais caiu ({_pct(pior_["var"], 1)} {esc(nl)}'
+              + (f', {_br(abs(pior_["vs_ibov"]), 1)} p.p. pior que o Ibovespa' if pd.notna(pior_["vs_ibov"])
+                 and pior_["vs_ibov"] < 0 else "") + '). '
+              + ("A queda é geral no setor: o motivo costuma ser o setor ou o mercado, não uma empresa."
+                 if gen_ else "A queda se concentra em poucas empresas: vale ver o que aconteceu com elas."))
+    else:
+        cor_l = "#1f8a4c"
+        ld = f'Nenhum setor caiu {esc(nl)}: com tudo subindo, promoções ficam raras.'
+    h = (SE_CSS + f'<div class="sep"><div class="hd">🏭 Os setores {esc(nl)}</div><div class="sb">'
+         + (f'Ibovespa {_pct(ib_var, 1)} · ' if pd.notna(ib_var) else "")
+         + f'{caindo} de {len(res)} setores caíram · cada barra é a mediana das ações do setor.</div>'
+         f'<div class="ld" style="background:{cor_l}12;border-left:3px solid {cor_l}">{ld}</div>'
+         '<div class="lgd"><span><i style="background:#c23b3b"></i>caiu</span>'
+         '<span><i style="background:#1f8a4c"></i>subiu</span>'
+         + ('<span><i class="ln"></i>Ibovespa</span>' if pd.notna(ib_var) else "") + '</div>')
+    if pd.notna(ib_var):
+        h += f'<div class="ib"><span><b style="left:{min(max(P(ib_var), 12), 88):.1f}%">Ibovespa {_pct(ib_var, 1)}</b></span></div>'
+    for _, r in res.iterrows():
+        v = float(r["var"])
+        cor = "#c23b3b" if v < 0 else "#1f8a4c"
+        a_, b_ = sorted((z, P(v)))
+        raio = "4px 0 0 4px" if v < 0 else "0 4px 4px 0"
+        nc = round(r["caindo"] / 100 * r["n"])
+        em_prom = [t_ for t_, *_ in r["acoes"] if t_ in prom]
+        meus = [t_ for t_, *_ in r["acoes"] if t_ in cart_]
+        w_ = [f'{nc} de {r["n"]} caíram']
+        if pd.notna(r["vs_ibov"]):
+            w_.append(f'{_pp(r["vs_ibov"])} vs Ibovespa')
+        if em_prom:
+            w_.append('🏷️ ' + ", ".join(lk(t_) for t_ in em_prom))
+        if meus:
+            w_.append('<span style="color:#3b6fd6">📂 ' + ", ".join(lk(t_) for t_ in meus) + '</span>')
+        h += (f'<div class="rw"><span class="t">{esc(r["Setor"])}</span><span class="br">'
+              f'<b style="left:{a_:.2f}%;width:{max(b_ - a_, .8):.2f}%;background:{cor};border-radius:{raio}"></b>'
+              f'<span class="z" style="left:{z:.2f}%"></span>'
+              + (f'<span class="i" style="left:{P(ib_var):.2f}%"></span>' if pd.notna(ib_var) else "")
+              + f'</span><span class="v" style="color:{cor}">{_pct(v, 1)}</span>'
+              f'<span class="w">{" · ".join(w_)}</span></div>')
+    olhar = [(t_, r_["Setor"]) for _, r_ in res.iterrows() if r_["var"] < 0
+             for t_, *_ in r_["acoes"] if t_ in prom]
+    h += '<div class="ft">'
+    if olhar:
+        h += ('<b style="color:#1f8a4c">🏷️ Onde olhar</b>: setores em queda com ações em promoção pelos livros.'
+              '<div class="ch">' + "".join(f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}'
+                                           f'<small>{esc(s_)}</small></a>' for t_, s_ in olhar) + '</div>')
+    meus_ = [(t_, r_["Setor"], r_["var"]) for _, r_ in res.iterrows() for t_, *_ in r_["acoes"] if t_ in cart_]
+    if meus_:
+        h += ('<b style="color:#3b6fd6">📂 Sua carteira por setor</b><div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}<small>{esc(s_)} {_pct(v_, 1)}</small></a>'
+            for t_, s_, v_ in meus_) + '</div>')
+    h += ('<span style="opacity:.8">Mediana: uma ação muito fora da curva não distorce o setor. Barra à esquerda da '
+          'linha azul = setor pior que o Ibovespa. 🏷️ = em promoção pelos livros (aprovada e abaixo do preço '
+          'máximo).</span></div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _se_rotacao(rot, aprov_fase):
+    """Rotação setorial desenhada em HTML: quadrantes, bolhas por setor e a lista de cada fase."""
+    from html import escape as esc
+    def faixa(v):
+        """Limites do eixo: os dados com folga e pelo menos 28% do espaço de cada lado do zero."""
+        neg, pos_ = max(-float(v.min()), 0.0), max(float(v.max()), 0.0)
+        tot = max(neg + pos_, 2.0)
+        neg, pos_ = neg + tot * .16, pos_ + tot * .16
+        neg, pos_ = max(neg, pos_ * .39), max(pos_, neg * .39)
+        return -neg, pos_
+    x0_, x1_ = faixa(rot["rel3"])
+    y0_, y1_ = faixa(rot["rel1"])
+    W, H = (300, 290) if CELULAR else (720, 400)
+    X = lambda v: (v - x0_) / (x1_ - x0_) * 100
+    Y = lambda v: (y1_ - v) / (y1_ - y0_) * 100
+    raio = lambda n_: min(max(9 + n_ * 1.2, 12), 24) / 2
+    pts = [(X(a_) * W / 100, Y(b_) * H / 100, raio(n_) + 2) for a_, b_, n_ in zip(rot["rel3"], rot["rel1"], rot["n"])]
+    caixas = [(0, 92, 0, 18), (W - 80, W, 0, 18), (0, 112, H - 18, H), (W - 100, W, H - 18, H)]
+    pos = {}
+
+    def custo(b):
+        a0, a1, b0, b1 = b
+        c = sum(1 for px_, py_, r_ in pts if a0 - r_ < px_ < a1 + r_ and b0 - r_ < py_ < b1 + r_)
+        c += sum(3 for c0, c1, d0, d1 in caixas if a0 < c1 and c0 < a1 and b0 < d1 and d0 < b1)
+        c += 6 * (a0 < -26 or a1 > W + 2 or b0 < 0 or b1 > H)
+        return c
+    for i, r in rot.sort_values("rel1", ascending=False).iterrows():
+        px_, py_ = X(r["rel3"]) * W / 100, Y(r["rel1"]) * H / 100
+        w_, h_, o = len(r["Setor"]) * 6.2 + 2, 12, raio(r["n"]) + 4
+        cand = [("t", (px_ - w_ / 2, px_ + w_ / 2, py_ - o - h_, py_ - o)),
+                ("b", (px_ - w_ / 2, px_ + w_ / 2, py_ + o, py_ + o + h_)),
+                ("r", (px_ + o, px_ + o + w_, py_ - h_ / 2, py_ + h_ / 2)),
+                ("l", (px_ - o - w_, px_ - o, py_ - h_ / 2, py_ + h_ / 2))]
+        k_, bx = min(cand, key=lambda c_: custo(c_[1]))
+        pos[i] = (k_, o)
+        caixas.append(bx)
+    def marcas(a0, a1):
+        pa = next(p_ for p_ in (.5, 1, 2, 5, 10, 20, 50, 100) if (a1 - a0) / p_ <= 4.5)
+        return [k * pa for k in range(int(np.ceil(a0 / pa)), int(np.floor(a1 / pa)) + 1)
+                if a0 + (a1 - a0) * .06 < k * pa < a1 - (a1 - a0) * .06 or k == 0]
+    fmt = lambda v: "0" if v == 0 else (f"+{v:g}" if v > 0 else f"−{abs(v):g}").replace(".", ",")
+    h = (SE_CSS + '<div class="sep"><div class="hd">🔄 Rotação setorial</div>'
+         '<div class="sb">Cada bolha é um setor (maior = mais ações), comparado ao Ibovespa. Para a <b>direita</b>: '
+         'melhor em 3 meses (tendência). Para <b>cima</b>: melhor no último mês (momento). Os setores costumam girar '
+         'no sentido horário: Melhorando → Liderando → Perdendo força → Ficando para trás.</div>'
+         '<div class="yt">↑ melhor no último mês</div>'
+         f'<div class="pl" style="height:{H}px">')
+    cx, cy = X(0), Y(0)
+    for (css_, f_) in ((f"left:0;top:0;width:{cx:.2f}%;height:{cy:.2f}%", "Melhorando"),
+                       (f"left:{cx:.2f}%;top:0;width:{100 - cx:.2f}%;height:{cy:.2f}%", "Liderando"),
+                       (f"left:{cx:.2f}%;top:{cy:.2f}%;width:{100 - cx:.2f}%;height:{100 - cy:.2f}%", "Perdendo força"),
+                       (f"left:0;top:{cy:.2f}%;width:{cx:.2f}%;height:{100 - cy:.2f}%", "Ficando para trás")):
+        h += f'<div class="q" style="{css_};background:{_SE_FASE[f_][0]}0d"></div>'
+    for (css_, f_) in (("left:6px;top:6px", "Melhorando"), ("right:6px;top:6px", "Liderando"),
+                       ("right:6px;bottom:6px", "Perdendo força"), ("left:6px;bottom:6px", "Ficando para trás")):
+        h += f'<div class="qn" style="{css_}"><i style="background:{_SE_FASE[f_][0]}"></i>{f_}</div>'
+    for v in marcas(y0_, y1_):
+        h += f'<div class="gy{" z" if v == 0 else ""}" style="top:{Y(v):.2f}%"><span>{fmt(v)}</span></div>'
+    for v in marcas(x0_, x1_):
+        h += f'<div class="gx{" z" if v == 0 else ""}" style="left:{X(v):.2f}%"><span>{fmt(v)}</span></div>'
+    for i, r in rot.iterrows():
+        c_ = _SE_FASE[r["Fase"]][0]
+        d_ = raio(r["n"]) * 2
+        tit = (f'{r["Setor"]} · 3 meses {_pct(r["r3"], 1)} ({_pp(r["rel3"])} vs Ibov) · 1 mês {_pct(r["r1"], 1)} '
+               f'({_pp(r["rel1"])})')
+        h += (f'<span class="pt" title="{esc(tit)}" style="left:{X(r["rel3"]):.2f}%;top:{Y(r["rel1"]):.2f}%;'
+              f'width:{d_:.0f}px;height:{d_:.0f}px;background:{c_}"></span>')
+        k_, o = pos[i]
+        tr = {"t": f"translate(-50%,calc(-100% - {o:.0f}px))", "r": f"translate({o:.0f}px,-50%)",
+              "l": f"translate(calc(-100% - {o:.0f}px),-50%)", "b": f"translate(-50%,{o:.0f}px)"}[k_]
+        h += (f'<span class="lb" style="left:{X(r["rel3"]):.2f}%;top:{Y(r["rel1"]):.2f}%;transform:{tr}">'
+              f'{esc(r["Setor"])}</span>')
+    h += '</div><div class="xt">vs Ibovespa em 3 meses, em p.p. · melhor →</div><div class="fs">'
+    for f_ in ("Melhorando", "Liderando", "Ficando para trás", "Perdendo força"):
+        c_, e_ = _SE_FASE[f_]
+        d_ = rot[rot["Fase"] == f_].sort_values("rel3", ascending=False)
+        h += (f'<div style="background:{c_}0f"><div class="h"><i style="background:{c_}"></i>{f_}</div>'
+              f'<div class="e">{e_}</div>'
+              + ("".join(f'<div class="s"><b>{esc(r_["Setor"])}</b><span>{_pp(r_["rel3"]).replace(" p.p.", "")} · '
+                         f'{_pp(r_["rel1"]).replace(" p.p.", "")}</span></div>' for _, r_ in d_.iterrows())
+                 if len(d_) else '<div class="s"><span>nenhum setor</span></div>') + '</div>')
+    h += ('</div><div class="sb" style="margin:2px 0 0">Números: 3 meses · 1 mês, em p.p. contra o Ibovespa.</div>'
+          '<div class="ft"><b>Graham:</b> o investidor não precisa adivinhar a próxima rotação. Setores ficando para '
+          'trás com empresas aprovadas pelos livros são onde o Sr. Mercado costuma oferecer preços melhores.')
+    if aprov_fase:
+        h += ('<div class="ch">' + "".join(
+            f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}<small>{esc(s_)}</small></a>'
+            for t_, s_ in aprov_fase) + '</div>')
+    st.markdown(h + '</div></div>', unsafe_allow_html=True)
+
+
 def quedas_por_setor():
     from html import escape as esc
     per = st.segmented_control("Período", list(se.PERIODOS), default="1 mês", key="st_per") or "1 mês"
@@ -5378,64 +7830,9 @@ def quedas_por_setor():
         st.info("Sem setores para mostrar.")
         return
     nl = se.NOME_LONGO[per]
-    caindo = res[res["var"] < 0]
-    cartoes([("Mais castigado", res.iloc[0]["Setor"], f"{_pct(res.iloc[0]['var'], 1)} {nl}", "vermelho"),
-             ("Mais forte", res.iloc[-1]["Setor"], f"{_pct(res.iloc[-1]['var'], 1)} {nl}",
-              "verde" if res.iloc[-1]["var"] >= 0 else None),
-             ("Setores em queda", f"{len(caindo)} de {len(res)}", "pela mediana das ações", None),
-             ("Ibovespa", _pct(ib_var, 1) if pd.notna(ib_var) else "—", nl,
-              ("vermelho" if ib_var < 0 else "verde") if pd.notna(ib_var) else None)])
-
-    # ---- leitura dos setores ----
     prom = set(pl.indicadas(tab)["Ticker"]) if len(tab) else set()
     cart_ = {c_["t"]: c_["q"] for c_ in st.session_state.get("cart", [])}
-    pior_ = res.iloc[0]
-    itens_ = []
-    if pior_["var"] < 0:
-        gen_ = pior_["caindo"] >= 75
-        itens_.append(f'<li><b>{esc(pior_["Setor"])}</b> é o setor que mais caiu ({_pct(pior_["var"], 1)} {esc(nl)}'
-                      + (f', {_br(abs(pior_["vs_ibov"]), 1)} p.p. pior que o Ibovespa' if pd.notna(pior_["vs_ibov"])
-                         and pior_["vs_ibov"] < 0 else "") + '). '
-                      + ("A queda é geral no setor: o motivo costuma ser o setor ou o mercado, não uma empresa."
-                         if gen_ else "A queda se concentra em poucas empresas: vale ver o que aconteceu com elas.")
-                      + '</li>')
-    else:
-        itens_.append(f'<li>Nenhum setor caiu {esc(nl)}: com tudo subindo, promoções ficam raras.</li>')
-    olhar = [(r_["Setor"], [t_ for t_, *_ in r_["acoes"] if t_ in prom]) for _, r_ in res.iterrows()
-             if r_["var"] < 0]
-    olhar = [(s_, ts) for s_, ts in olhar if ts]
-    if olhar:
-        itens_.append('<li><b style="color:#1f8a4c">Onde olhar:</b> setores em queda com ações em promoção pelos '
-                      'livros: ' + "; ".join(f'{esc(s_)} (' + ", ".join(
-                          f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts) + ')'
-                          for s_, ts in olhar) + '.</li>')
-    if cart_:
-        exp_ = []
-        for _, r_ in res.iterrows():
-            meus = [t_ for t_, *_ in r_["acoes"] if t_ in cart_]
-            if meus:
-                exp_.append(f'{esc(r_["Setor"])} {_pct(r_["var"], 1)} ({", ".join(meus)})')
-        if exp_:
-            itens_.append('<li><b style="color:#3b6fd6">Sua carteira:</b> ' + "; ".join(exp_) + '.</li>')
-    cor_ = "#c23b3b" if pior_["var"] < 0 and pior_["caindo"] >= 75 else "#3b6fd6"
-    st.markdown(SM_CSS, unsafe_allow_html=True)
-    st.markdown(f'<div class="rkv" style="background:{cor_}10;border-left:4px solid {cor_}">'
-                f'<b>📌 Leitura dos setores · {esc(nl)}</b><ul>{"".join(itens_)}</ul></div>', unsafe_allow_html=True)
-
-    # ---- barras por setor com a linha do Ibovespa ----
-    fig = go.Figure(go.Bar(x=res["var"], y=res["Setor"], orientation="h",
-                           marker_color=["#c23b3b" if x < 0 else "#2e9e5b" for x in res["var"]],
-                           text=[_pct(x, 1) for x in res["var"]], textposition="auto",
-                           hovertemplate="%{y}: %{x:+.1f}% (mediana)<extra></extra>"))
-    if pd.notna(ib_var):
-        fig.add_vline(x=ib_var, line_dash="dash", line_color="#3b6fd6",
-                      annotation_text=f"Ibovespa {_pct(ib_var, 1)}", annotation_position="bottom",
-                      annotation_font_color="#3b6fd6", annotation_yshift=-18)
-    fig.update_layout(yaxis_autorange="reversed", margin=dict(l=10, r=10, t=40, b=34), xaxis_ticksuffix="%",
-                      title=f"Variação mediana por setor · {nl}", showlegend=False)
-    mostrar(fig, 40 * len(res) + 100, 34 * len(res) + 90)
-    st.caption("Mediana das ações de cada setor (uma ação muito fora da curva não distorce). A linha azul é o "
-               "Ibovespa no mesmo período: barras à esquerda dela foram piores que o mercado.")
+    _se_painel(res, nl, ib_var, prom, cart_)
 
     # ---- cartões por setor ----
     st.subheader("Setor a setor")
@@ -5491,41 +7888,12 @@ def quedas_por_setor():
                "e abaixo do preço máximo de compra. Toque num ticker para abrir a análise.")
 
     # ---- rotação setorial ----
-    st.subheader("🔄 Rotação setorial")
-    st.caption("Cada bolha é um setor, comparado ao Ibovespa. Para a direita: melhor que o mercado em 3 meses "
-               "(tendência). Para cima: melhor no último mês (momento). Setores costumam girar no sentido horário: "
-               "Melhorando → Liderando → Perdendo força → Ficando para trás.")
     rot = se.rotacao(px, tab, grupo, ib)
     if len(rot):
-        cores_f = {"Liderando": "#1f8a4c", "Perdendo força": "#b7791f", "Ficando para trás": "#c23b3b",
-                   "Melhorando": "#3b6fd6"}
-        fig = go.Figure()
-        for fase, c_ in cores_f.items():
-            d_ = rot[rot["Fase"] == fase]
-            if len(d_):
-                fig.add_trace(go.Scatter(
-                    x=d_["rel3"], y=d_["rel1"], mode="markers+text", name=fase, text=d_["Setor"],
-                    textposition="top center", textfont=dict(size=10 if CELULAR else 11),
-                    marker=dict(size=10 + d_["n"] * 2.5, color=c_, opacity=0.8, line=dict(width=1, color="#fff")),
-                    customdata=np.c_[d_["r3"], d_["r1"]],
-                    hovertemplate="%{text}<br>3 meses: %{customdata[0]:+.1f}% (%{x:+.1f} p.p. vs Ibov)"
-                                  "<br>1 mês: %{customdata[1]:+.1f}% (%{y:+.1f} p.p.)<extra></extra>"))
-        mx = max(rot["rel3"].abs().max(), rot["rel1"].abs().max(), 2) * 1.35
-        fig.add_hline(y=0, line_color="#9aa4b2", line_width=1)
-        fig.add_vline(x=0, line_color="#9aa4b2", line_width=1)
-        for (x_, y_, t_, c_) in ((mx, mx, "Liderando", "#1f8a4c"), (mx, -mx, "Perdendo força", "#b7791f"),
-                                 (-mx, -mx, "Ficando para trás", "#c23b3b"), (-mx, mx, "Melhorando", "#3b6fd6")):
-            fig.add_annotation(x=x_ * 0.97, y=y_ * 0.95, text=t_, showarrow=False, font=dict(color=c_, size=11),
-                               xanchor="right" if x_ > 0 else "left", yanchor="top" if y_ > 0 else "bottom")
-        fig.update_layout(xaxis=dict(range=[-mx, mx], title="vs Ibovespa em 3 meses (p.p.)", zeroline=False),
-                          yaxis=dict(range=[-mx, mx], title="vs Ibovespa em 1 mês (p.p.)", zeroline=False),
-                          margin=dict(l=10, r=10, t=10, b=10), showlegend=False)
-        mostrar(fig, 480, 420)
-        fr = {f: list(rot.loc[rot["Fase"] == f, "Setor"]) for f in cores_f}
-        txt = " · ".join(f"**{f}:** {', '.join(v)}" for f, v in fr.items() if v)
-        st.markdown(txt)
-        st.caption("Graham lembra que o investidor não precisa adivinhar a próxima rotação: setores \"ficando para "
-                   "trás\" com empresas aprovadas pelos livros são onde o Sr. Mercado costuma oferecer preços melhores.")
+        atras = set(rot.loc[rot["Fase"] == "Ficando para trás", "Setor"])
+        tg_ = tab.assign(_g=grupo.values)
+        aprov_fase = [(r_["Ticker"], r_["_g"]) for _, r_ in tg_[tg_["Aprovada"] & tg_["_g"].isin(atras)].iterrows()]
+        _se_rotacao(rot, aprov_fase)
 
     # ---- evolução ----
     with st.expander("📈 Evolução dos setores (base 100)"):
@@ -5597,21 +7965,132 @@ border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top;text-align:left
 </style>"""
 
 
+LVX_CSS = """<style>
+.lvh{border:1px solid rgba(128,128,128,.22);border-radius:18px;padding:14px 14px 12px;margin:4px 0 12px;text-align:left;
+box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.lvh .hd{font-weight:800;font-size:1.06rem;line-height:1.25}
+.lvh .sb{font-size:.8rem;opacity:.72;margin:3px 0 6px;line-height:1.45}
+.lvh .vn{position:relative;height:184px;margin:2px auto 4px;max-width:330px}
+.lvh .vn .c{position:absolute;top:8px;width:172px;height:172px;border-radius:50%;border:2px solid}
+.lvh .vn .c.g{left:calc(50% - 142px);background:rgba(31,138,76,.12);border-color:rgba(31,138,76,.55)}
+.lvh .vn .c.b{left:calc(50% - 30px);background:rgba(183,121,31,.12);border-color:rgba(183,121,31,.6)}
+.lvh .vn .n{position:absolute;top:96px;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
+.lvh .vn .n b{display:block;font-size:1.75rem;font-weight:800}
+.lvh .vn .n small{font-size:.64rem;opacity:.75;font-weight:700;white-space:nowrap}
+.lvh .vn .tt{position:absolute;top:34px;transform:translateX(-50%);font-size:.74rem;font-weight:800;white-space:nowrap}
+.lvh .gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.lvh .gr>div{border-radius:10px;padding:7px 8px;font-size:.72rem;line-height:1.3}
+.lvh .gr .k{font-weight:800;font-size:.74rem;margin-bottom:4px}
+.lvh .gr a{display:inline-block;font-weight:700;font-size:.76rem;margin:0 6px 3px 0;text-decoration:none!important}
+.lvh .gr span.v{opacity:.6}
+.lvh .ft{border-top:1px solid rgba(128,128,128,.16);margin-top:9px;padding-top:8px;font-size:.78rem;line-height:1.45;
+opacity:.85}
+.lvb{border-radius:18px;padding:14px 14px 12px;margin:10px 0 6px;text-align:left;color:#fff;
+box-shadow:0 4px 14px rgba(0,0,0,.10);scroll-margin-top:64px}
+.lvb .tp{display:flex;gap:12px;align-items:center}
+.lvb .ic{flex:0 0 auto;width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.95);display:flex;
+align-items:center;justify-content:center;font-size:1.6rem}
+.lvb .ti{font-weight:800;font-size:1.08rem;line-height:1.2}
+.lvb .au{font-size:.78rem;opacity:.88;margin-top:2px}
+.lvb .es{font-size:.86rem;line-height:1.45;margin:10px 0 8px;font-style:italic;opacity:.96}
+.lvb .st{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.lvb .st span{background:rgba(255,255,255,.18);border-radius:10px;padding:2px 9px;font-size:.74rem;font-weight:700}
+.lvb .ix{display:flex;flex-wrap:wrap;gap:5px}
+.lvb .ix a{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.95);color:#191919!important;
+border-radius:11px;padding:3px 9px;font-size:.76rem;font-weight:700;text-decoration:none!important}
+.lvb .ix a i{font-style:normal;font-size:.66rem;font-weight:800;opacity:.55}
+.lv{scroll-margin-top:64px}
+.lv .t .nr{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:rgba(128,128,128,.14);display:flex;
+align-items:center;justify-content:center;font-size:.7rem;font-weight:800}
+.lv a.up{display:block;text-align:right;font-size:.74rem;font-weight:700;margin-top:8px;text-decoration:none!important;
+opacity:.7}
+.glc{border:1px solid rgba(128,128,128,.2);border-radius:12px;padding:9px 12px;margin:6px 0;text-align:left}
+.glc b{display:block;font-size:.92rem;margin-bottom:2px}.glc span{font-size:.86rem;line-height:1.45;opacity:.9}
+.glc mark{background:rgba(244,114,48,.22);color:inherit;border-radius:3px;padding:0 1px}
+.gll{font-size:.8rem;font-weight:800;opacity:.5;margin:12px 0 2px;letter-spacing:.05em}
+</style>"""
+_LV_LIVRO = {
+    "Graham": ("📘", "O Investidor Inteligente", "Benjamin Graham",
+               "Compre com margem de segurança e trate o mercado como um sócio de humor instável, nunca como um guia.",
+               "linear-gradient(135deg,#1f8a4c 0%,#2f6f9f 100%)", "g"),
+    "Bazin": ("📗", "Faça Fortuna com Ações, Antes que Seja Tarde", "Décio Bazin",
+              "Ação boa é a que entrega pelo menos 6% ao ano em dividendos, com regularidade. O resto é ruído.",
+              "linear-gradient(135deg,#b7791f 0%,#c2410c 100%)", "b"),
+    "Juntos": ("🤝", "Graham + Bazin", "Onde os dois livros se encontram",
+               "Margem no preço (Graham) e margem na renda (Bazin): quem passa nos dois tem dupla proteção.",
+               "linear-gradient(135deg,#3b6fd6 0%,#6d4bc4 100%)", "j")}
+
+
+def _lv_hero():
+    """Quem passa em cada livro hoje, num diagrama de dois círculos."""
+    from html import escape as esc
+    g_ = set(tab.loc[tab["Aprovada Graham"], "Ticker"])
+    b_ = set(tab.loc[tab["Bazin aprovada"], "Ticker"])
+    so_g, dois, so_b = sorted(g_ - b_), sorted(g_ & b_), sorted(b_ - g_)
+    nenhum = len(tab) - len(g_ | b_)
+    lk = lambda ts: "".join(f'<a class="tk" href="{link_acao(t_)}" target="_self">{esc(t_)}</a>' for t_ in ts) \
+        or '<span class="v">nenhuma</span>'
+    h = (LVX_CSS + '<div class="lvh"><div class="hd">📚 O que os livros aprovam hoje</div>'
+         f'<div class="sb">Das {len(tab)} ações analisadas, quem passa nos critérios de cada livro. No meio, as que '
+         'passam nos dois ao mesmo tempo.</div><div class="vn">'
+         '<div class="c g"></div><div class="c b"></div>'
+         '<div class="tt" style="left:calc(50% - 82px);color:#1f8a4c">📘 Graham</div>'
+         '<div class="tt" style="left:calc(50% + 82px);color:#b7791f">📗 Bazin</div>'
+         f'<div class="n" style="left:calc(50% - 86px)"><b>{len(so_g)}</b><small>só Graham</small></div>'
+         f'<div class="n" style="left:50%"><b>{len(dois)}</b><small>os dois</small></div>'
+         f'<div class="n" style="left:calc(50% + 86px)"><b>{len(so_b)}</b><small>só Bazin</small></div></div>'
+         '<div class="gr">'
+         f'<div style="background:rgba(31,138,76,.08)"><div class="k" style="color:#1f8a4c">Só Graham</div>{lk(so_g)}</div>'
+         f'<div style="background:rgba(59,111,214,.08)"><div class="k" style="color:#3b6fd6">Os dois</div>{lk(dois)}</div>'
+         f'<div style="background:rgba(183,121,31,.09)"><div class="k" style="color:#b7791f">Só Bazin</div>{lk(so_b)}</div>'
+         f'</div><div class="ft">{nenhum} {"ação não passa" if nenhum == 1 else "ações não passam"} em nenhum dos dois '
+         'livros hoje. Graham aprova pelo defensivo, empreendedor ou net-net; Bazin, pelo yield de '
+         f'{_br(dy_min, 0)}% ou mais com regularidade. Toque num ticker para abrir a análise.</div></div>')
+    st.markdown(h, unsafe_allow_html=True)
+
+
+def _capa_livro(livro):
+    """Capa do livro com a ideia central, os números de hoje e o índice das lições."""
+    from html import escape as esc
+    emo, tit, aut, ess, fundo, sl = _LV_LIVRO[livro]
+    lcs = [x for x in lv.LICOES if x[0] == livro]
+    if livro == "Graham":
+        n_ap = f'{int(tab["Aprovada Graham"].sum())} aprovadas hoje'
+    elif livro == "Bazin":
+        n_ap = f'{int(tab["Bazin aprovada"].sum())} aprovadas hoje'
+    else:
+        n_ap = f'{int((tab["Selo"] == "Graham + Bazin").sum())} passam nos dois hoje'
+    h = (LVX_CSS + f'<div class="lvb" id="lv-capa-{sl}" style="background:{fundo}"><div class="tp">'
+         f'<div class="ic">{emo}</div><div><div class="ti">{esc(tit)}</div><div class="au">{esc(aut)}</div></div></div>'
+         f'<div class="es">“{esc(ess)}”</div><div class="st"><span>{len(lcs)} '
+         f'{"lição" if len(lcs) == 1 else "lições"}</span><span>{n_ap}</span></div>')
+    if len(lcs) > 1:
+        h += ('<div class="ix">' + "".join(f'<a href="#lv-{sl}-{i + 1}" target="_self"><i>{i + 1}</i>{x[1]} '
+                                           f'{esc(x[2])}</a>' for i, x in enumerate(lcs)) + '</div>')
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
 def _cartoes_licoes(livro):
     from html import escape as esc
     cls = {"Graham": "", "Bazin": " bz", "Juntos": " jt"}[livro]
+    sl = _LV_LIVRO[livro][5]
     h = LV_CSS
-    for lc in [x for x in lv.LICOES if x[0] == livro]:
+    lcs = [x for x in lv.LICOES if x[0] == livro]
+    for n_, lc in enumerate(lcs, 1):
         _, emo, tit, cap, ideia, expl, app_, _f = lc
         txt, tks = lv.hoje(lc, tab, taxa_rf, dy_min)
         links = "".join(f'<a class="tk" href="{link_acao(t)}" target="_self"><b>{esc(t)} ›</b></a>' for t in tks)
-        h += (f'<div class="lv{cls}"><div class="t"><span class="e">{emo}</span>{esc(tit)}'
+        h += (f'<div class="lv{cls}" id="lv-{sl}-{n_}"><div class="t">'
+              + (f'<span class="nr">{n_}</span>' if len(lcs) > 1 else "")
+              + f'<span class="e">{emo}</span>{esc(tit)}'
               f'<span class="c">{esc(cap)}</span></div><div class="i">{esc(ideia)}</div>'
               f'<details><summary>Entenda</summary><div>{esc(expl)}</div>'
               f'<div><b>No app:</b> {esc(app_)}</div></details>')
         if txt:
             h += (f'<div class="h"><b class="k">Hoje no app</b>{esc(txt)}'
                   + (f'<div style="margin-top:4px">{links}</div>' if links else "") + '</div>')
+        if len(lcs) > 1:
+            h += f'<a class="up" href="#lv-capa-{sl}" target="_self">↑ lições de {livro}</a>'
         h += '</div>'
     st.markdown(h, unsafe_allow_html=True)
 
@@ -5695,47 +8174,253 @@ def _calculadoras():
 
 
 def _teste():
-    st.caption("Oito perguntas rápidas para fixar as ideias. Nada é salvo.")
-    with st.form("lv_quiz"):
+    import random
+    n_q = 8
+    st.caption(f"{n_q} perguntas sorteadas de {len(lv.QUIZ)}. Toque em “Novo teste” para outras. Nada é salvo.")
+    rodada = st.session_state.setdefault("lv_rodada", 0)
+    idx = sorted(random.Random(rodada).sample(range(len(lv.QUIZ)), min(n_q, len(lv.QUIZ))))
+    perg = [lv.QUIZ[i] for i in idx]
+    with st.form(f"lv_quiz_{rodada}"):
         resp = []
-        for i, (q, ops, _, _) in enumerate(lv.QUIZ):
-            resp.append(st.radio(f"**{i + 1}.** {q}", ops, index=None, key=f"lv_q{i}"))
+        for i, (q, ops, _, _) in enumerate(perg):
+            resp.append(st.radio(f"**{i + 1}.** {q}", ops, index=None, key=f"lv_q{rodada}_{i}"))
         enviado = st.form_submit_button("Corrigir", type="primary", width="stretch")
+    if st.button("🔄 Novo teste", key="lv_novo", width="stretch"):
+        st.session_state["lv_rodada"] = rodada + 1
+        st.rerun()
     if enviado:
-        acertos = sum(1 for (q, ops, c, _), r_ in zip(lv.QUIZ, resp) if r_ == ops[c])
+        acertos = sum(1 for (q, ops, c, _), r_ in zip(perg, resp) if r_ == ops[c])
         msg = ("Excelente: Graham e Bazin aprovariam! 🏆" if acertos >= 7 else
                "Bom resultado: revise as que errou." if acertos >= 5 else
                "Vale reler as lições de Graham e Bazin acima.")
         (st.success if acertos >= 7 else st.info if acertos >= 5 else st.warning)(
-            f"Você acertou **{acertos} de {len(lv.QUIZ)}**. {msg}")
-        for i, ((q, ops, c, expl), r_) in enumerate(zip(lv.QUIZ, resp)):
+            f"Você acertou **{acertos} de {len(perg)}**. {msg}")
+        for i, ((q, ops, c, expl), r_) in enumerate(zip(perg, resp)):
             certo = r_ == ops[c]
             st.markdown(f"{'✅' if certo else '❌'} **{i + 1}.** "
                         + ("" if certo else f"Resposta: *{ops[c]}*. ") + expl)
 
 
+LH_CSS = """<style>
+.lvh{border-radius:14px;padding:12px 14px;margin:8px 0 12px;text-align:left;border:1px solid}
+.lvh .k{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;opacity:.75}
+.lvh .t{font-weight:800;font-size:1.05rem;margin:2px 0 4px}
+.lvh .q{font-style:italic;font-size:.92rem;margin:4px 0 6px;line-height:1.45}
+.lvh .l{font-size:.86rem;line-height:1.5;margin:4px 0}
+.lvh .ch a{display:inline-block;margin:4px 6px 0 0;padding:2px 10px;border-radius:12px;font-size:.82rem;
+border:1px solid rgba(128,128,128,.4);text-decoration:none!important;font-weight:700}
+.lvc{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;padding:10px 0;align-items:start;
+border-bottom:1px solid rgba(128,128,128,.15);text-align:left}
+.lvc .e{font-size:1.35rem;line-height:1.2;text-align:center}
+.lvc .n b{font-size:.92rem}.lvc .n small{display:block;font-size:.72rem;opacity:.65}
+.lvc .n .d{font-size:.84rem;line-height:1.45;margin-top:3px}
+.lvc .n .ch a{display:inline-block;margin:4px 5px 0 0;font-size:.8rem;font-weight:700;text-decoration:none}
+.lvc .s{font-size:.72rem;font-weight:800;border-radius:9px;padding:2px 8px;color:#fff;white-space:nowrap}
+.lvs{display:flex;align-items:center;gap:12px;border:1px solid rgba(128,128,128,.25);border-radius:14px;
+padding:10px 14px;margin:6px 0 8px}
+.lvs .g{flex:none;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:800;font-size:1.05rem;color:#fff}
+.lvs .x{font-size:.86rem;line-height:1.45}
+</style>"""
+
+
+def _licao_de_hoje():
+    """A lição que o mercado de hoje pede, pelo humor do Sr. Mercado."""
+    from html import escape as esc
+    try:
+        hm = _humor_dados()[2]
+        faixa = hm.get("faixa")
+    except Exception:
+        hm, faixa = {}, None
+    por_titulo = {lc[2]: lc for lc in lv.LICOES}
+    escolha = {"Deprimido": ("Crashes necessários", "O mercado está deprimido. Bazin diria que é agora que os bons "
+                             "pagadores ficam baratos; Graham, que o pessimismo é seu aliado, desde que haja lucro."),
+               "Pessimista": ("O Sr. Mercado", "O Sr. Mercado está pessimista: ele oferece preços baixos. Você não é "
+                              "obrigado a vender para ele; pode comprar dele."),
+               "Indeciso": ("Margem de segurança", "Sem euforia nem pânico, as boas compras aparecem uma a uma. O que "
+                            "decide é a margem de cada preço."),
+               "Otimista": ("Margem de segurança", "Com o Sr. Mercado otimista, as margens encolhem. Compre só o que "
+                            "ainda tiver folga e guarde o resto."),
+               "Eufórico": ("Investimento × especulação", "Euforia é quando a especulação parece investimento. Graham "
+                            "pede para separar as duas coisas, principalmente agora.")}
+    if faixa in escolha:
+        tit, porque = escolha[faixa]
+        lc = por_titulo.get(tit, lv.LICOES[0])
+    else:
+        lc = lv.LICOES[pd.Timestamp.today().toordinal() % len(lv.LICOES)]
+        porque = "A lição muda todo dia."
+    cor = hm.get("cor") or "#3b6fd6"
+    txt, tks = lv.hoje(lc, tab, taxa_rf, dy_min)
+    h = (LH_CSS + f'<div class="lvh" style="border-color:{cor}66;background:{cor}10">'
+         f'<div class="k">📌 Lição de hoje' + (f' · Sr. Mercado {esc(faixa.lower())}' if faixa else "") + '</div>'
+         f'<div class="t">{lc[1]} {esc(lc[2])} <span style="font-weight:500;font-size:.78rem;opacity:.65">'
+         f'({esc(lc[0])}, {esc(lc[3])})</span></div><div class="q">“{esc(lc[4])}”</div>'
+         f'<div class="l"><b>Por que hoje:</b> {esc(porque)}</div>')
+    if txt:
+        h += f'<div class="l"><b>No app agora:</b> {esc(txt)}</div>'
+    if tks:
+        h += '<div class="ch">' + "".join(f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)} ›</a>'
+                                          for t in tks[:6]) + '</div>'
+    st.markdown(h + '</div>', unsafe_allow_html=True)
+
+
+def _licoes_carteira():
+    """As lições dos dois livros aplicadas à carteira do usuário."""
+    from html import escape as esc
+    cart = st.session_state.get("cart", [])
+    if not cart:
+        st.info("Cadastre suas ações na aba **Minha carteira** para ver como ela se sai em cada lição dos livros.")
+        return
+    try:
+        base_ = _carteira_base(cart)
+        tab_c, fund_c = base_[0], base_[4]
+    except Exception:
+        tab_c, fund_c = tab, fund
+    t_ = tab_c.set_index("Ticker")
+    pos = [(c, t_.loc[c["t"]]) for c in cart if c["t"] in t_.index]
+    fora = [c["t"] for c in cart if c["t"] not in t_.index]
+    if not pos:
+        st.info("Nenhuma ação da sua carteira tem dados para a análise agora.")
+        return
+    val = {c["t"]: c["q"] * float(l["Preço (R$)"]) for c, l in pos}
+    tot = sum(val.values()) or 1
+    lk = lambda tks: '<div class="ch">' + "".join(
+        f'<a class="tk" href="{link_acao(t)}" target="_self">{esc(t)} ›</a>' for t in tks) + '</div>' if tks else ""
+    TOM = {"ok": ("#1f8a4c", "segue"), "at": ("#b7791f", "atenção"), "no": ("#c23b3b", "não segue"),
+           "ne": ("#8a8f98", "ainda não")}
+    linhas = []
+
+    def add(emo, tit, fonte, tom, txt, tks=()):
+        linhas.append((emo, tit, fonte, tom, txt, list(tks)))
+
+    # Diversificação
+    n_ = len(pos)
+    setores = {str(l.get("Setor", "")) for _, l in pos}
+    maior = max(val, key=val.get)
+    pm_ = val[maior] / tot * 100
+    tom = "ok" if 10 <= n_ <= 30 and pm_ <= 25 else "at" if n_ >= 5 else "no"
+    add("🧺", "Diversificação", "Graham, cap. 5", tom,
+        f"{n_} {'ação' if n_ == 1 else 'ações'} de {len(setores)} {'setor' if len(setores) == 1 else 'setores'}. Graham pede "
+        f"de 10 a 30. A maior posição, {maior}, é {_br(pm_, 0)}% da carteira"
+        + (" (Bazin prefere cotas iguais)." if pm_ > 25 else "."))
+    # Especulação
+    tem_bal = lambda t: bool([x for x in (fund_c.get(t, {}).get("lucros") or []) if x is not None])
+    sem_bal = [c["t"] for c, _ in pos if not tem_bal(c["t"])]
+    esp = [c["t"] for c, l in pos if tem_bal(c["t"])
+           and str(l.get("Classificação de Graham", "")).startswith("Especulação")]
+    add("⚖️", "Investimento × especulação", "Graham, cap. 1", "ok" if not esp else "no",
+        ("Todas as suas ações com balanço dão lucro: nenhuma é especulação pelo critério de Graham." if not esp else
+         f"{len(esp)} {'ação está' if len(esp) == 1 else 'ações estão'} sem lucro recente. Para Graham isso é "
+         "especulação, por mais barata que pareça.")
+        + (f" Sem balanço de empresa na CVM (fundos e similares), fora desta lição: {', '.join(sem_bal)}."
+           if sem_bal else ""), esp)
+    # Margem de segurança
+    mg = [(c["t"], l.get("Margem de Graham %")) for c, l in pos]
+    com = [t for t, m in mg if pd.notna(m) and m > 0]
+    sem = [t for t, m in mg if pd.notna(m) and m <= 0]
+    pc_ = sum(val[t] for t in com) / tot * 100
+    add("🧱", "Margem de segurança", "Graham, cap. 20", "ok" if pc_ >= 60 else "at" if pc_ >= 30 else "no",
+        f"{_br(pc_, 0)}% do dinheiro está em ações abaixo do número de Graham ({len(com)} de {n_})."
+        + (f" Sem margem hoje: {', '.join(sem[:5])}{'…' if len(sem) > 5 else ''}." if sem else ""), com)
+    # Rendimento dos lucros
+    ey = [(val[c["t"]], 100 / l["P/L"]) for c, l in pos if pd.notna(l.get("P/L")) and l["P/L"] > 0]
+    if ey:
+        ey_m = sum(v * e for v, e in ey) / sum(v for v, _ in ey)
+        add("📈", "Rendimento dos lucros × renda fixa", "Graham, cap. 20",
+            "ok" if ey_m >= taxa_rf else "at" if ey_m >= taxa_rf * .7 else "no",
+            f"Suas empresas lucram, juntas, {_br(ey_m, 1)}% do que você pagaria por elas hoje, contra "
+            f"{_br(taxa_rf, 1)}% da renda fixa." + (" A ação precisa compensar com crescimento." if ey_m < taxa_rf else ""))
+    # Regra dos 6%
+    dys = [(val[c["t"]], l.get("DY médio 3a %")) for c, l in pos]
+    dy_c = sum(v * (d if pd.notna(d) else 0) for v, d in dys) / tot
+    baixo = [c["t"] for c, l in pos if not (pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] >= dy_min)]
+    add("6️⃣", f"A regra dos {dy_min:g}%", "Bazin", "ok" if dy_c >= dy_min else "at" if dy_c >= dy_min * .75 else "no",
+        f"A carteira rende {_br(dy_c, 1)}% ao ano em dividendos (média de 3 anos, pelo preço de hoje)."
+        + (f" Abaixo de {dy_min:g}%: {', '.join(baixo[:6])}{'…' if len(baixo) > 6 else ''}." if baixo else ""))
+    # Sem dividendos
+    sd = [c["t"] for c, l in pos if not (pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] > 0)]
+    if sd:
+        add("💰", "Dividendos, a única motivação", "Bazin", "no",
+            f"Para Bazin, ação sem dividendo “não existe”: {', '.join(sd)}.", sd)
+    # Quando vender
+    try:
+        vd = sorted(set(dv.venderia(tab_c)["Ticker"]) & {c["t"] for c, _ in pos})
+    except Exception:
+        vd = []
+    add("🚪", "Quando vender", "Bazin", "ok" if not vd else "at",
+        "Nenhuma das suas ações está na regra de venda de Bazin." if not vd else
+        f"{len(vd)} {'ação está' if len(vd) == 1 else 'ações estão'} com yield abaixo de {dy_min:g}% há dois anos: "
+        "pela regra, o dinheiro renderia mais em outra pagadora.", vd)
+    # Preço teto
+    acima = [c["t"] for c, l in pos if pd.notna(l.get("Margem Bazin %")) and l["Margem Bazin %"] < 0
+             and pd.notna(l.get("DY médio 3a %")) and l["DY médio 3a %"] > 0]
+    if acima:
+        add("🎯", "O preço teto", "Bazin", "at",
+            f"Acima do preço teto hoje (não compraria mais): {', '.join(acima[:6])}{'…' if len(acima) > 6 else ''}.",
+            acima)
+    # Selo
+    gb = [c["t"] for c, l in pos if l.get("Selo") == "Graham + Bazin"]
+    add("🤝", "Onde os dois se encontram", "Graham + Bazin", "ok" if gb else "ne",
+        (f"{len(gb)} {'ação passa' if len(gb) == 1 else 'ações passam'} nos dois livros ao mesmo tempo: dupla proteção."
+         if gb else "Nenhuma das suas ações passa nos dois livros ao mesmo tempo hoje."), gb)
+
+    ok = sum(1 for x in linhas if x[3] == "ok")
+    aval_ = [x for x in linhas if x[3] != "ne"]
+    pct = ok / len(aval_) * 100 if aval_ else 0
+    cor = "#1f8a4c" if pct >= 70 else "#b7791f" if pct >= 40 else "#c23b3b"
+    frase = ("Graham e Bazin reconheceriam essa carteira." if pct >= 70 else
+             "No caminho, com alguns pontos a ajustar." if pct >= 40 else "Bem longe do que os dois livros pedem.")
+    h = (LH_CSS + f'<div class="lvs"><span class="g" style="background:{cor}">{ok}/{len(aval_)}</span>'
+         f'<div class="x"><b>Sua carteira segue {ok} de {len(aval_)} lições.</b> {frase}</div></div>')
+    for emo, tit, fonte, tom, txt, tks in linhas:
+        c_, rot = TOM[tom]
+        h += (f'<div class="lvc"><span class="e">{emo}</span><div class="n"><b>{esc(tit)}</b><small>{esc(fonte)}</small>'
+              f'<div class="d">{esc(txt)}</div>{lk(tks[:8])}</div>'
+              f'<span class="s" style="background:{c_}">{rot}</span></div>')
+    st.markdown(h, unsafe_allow_html=True)
+    if fora:
+        st.caption(f"Sem dados agora: {', '.join(fora)}.")
+    st.caption("Pesos pelo valor de cada posição a preço de hoje. Resumo didático, não recomendação.")
+
+
+LVS_CSS = """<style>
+.st-key-lv_sec,.st-key-lv_sec [data-testid="stButtonGroup"]{width:100%!important}
+.st-key-lv_sec [role="radiogroup"]{width:100%!important;max-width:none!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;
+background:none!important;padding:0!important}
+@media (min-width:700px){.st-key-lv_sec [role="radiogroup"]{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.st-key-lv_sec button{border:1px solid rgba(128,128,128,.22)!important;border-radius:14px!important;padding:9px 3px 8px!important;
+min-height:62px;background:rgba(128,128,128,.05)!important;width:100%}
+.st-key-lv_sec button span[data-has-shortcut]{display:flex!important;flex-direction:column;align-items:center;gap:4px}
+.st-key-lv_sec button [data-testid="stIconEmoji"]{font-size:1.4rem;line-height:1;margin:0!important}
+.st-key-lv_sec button p{font-size:.72rem!important;font-weight:700;line-height:1.1;white-space:normal;text-align:center!important;
+-webkit-hyphens:none!important;hyphens:none!important}
+.st-key-lv_sec button[aria-checked="true"]{border-color:transparent!important;box-shadow:0 4px 12px rgba(0,0,0,.18)!important;
+background:linear-gradient(135deg,#d64545,#a8326e)!important}
+.st-key-lv_sec button[aria-checked="true"] p{color:#fff!important}
+.st-key-lv_sec button:nth-child(1)[aria-checked="true"]{background:linear-gradient(135deg,#1f8a4c,#2f6f9f)!important}
+.st-key-lv_sec button:nth-child(2)[aria-checked="true"]{background:linear-gradient(135deg,#b7791f,#c2410c)!important}
+.st-key-lv_sec button:nth-child(3)[aria-checked="true"]{background:linear-gradient(135deg,#3b6fd6,#6d4bc4)!important}
+</style>"""
+
+
 def licoes_livros():
     from html import escape as esc
-    cartoes([("Graham aprova", f"{int(tab['Aprovada Graham'].sum())}", "defensivo, empreendedor ou net-net", None,
-              list(tab.loc[tab["Aprovada Graham"], "Ticker"])),
-             ("Bazin aprova", f"{int(tab['Bazin aprovada'].sum())}", f"yield ≥ {_br(dy_min, 0)}% com regularidade",
-              None, list(tab.loc[tab["Bazin aprovada"], "Ticker"])),
-             ("Os dois juntos", f"{int((tab['Selo'] == 'Graham + Bazin').sum())}", "selo Graham + Bazin",
-              "verde" if (tab["Selo"] == "Graham + Bazin").any() else None,
-              list(tab.loc[tab["Selo"] == "Graham + Bazin", "Ticker"])),
-             ("Analisadas", f"{len(tab)}", "ações com dados", None)])
+    _lv_hero()
+    _licao_de_hoje()
     st.caption("Cada lição mostra a ideia do livro, como o app a aplica e quais ações a ilustram **hoje**. "
                "Toque no ticker para abrir a análise.")
-    sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "✅ Checklist", "🧮 Calculadoras",
-                                         "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
+    st.markdown(LVS_CSS, unsafe_allow_html=True)
+    sec = st.segmented_control("Seção", ["📘 Graham", "📗 Bazin", "🤝 Juntos", "💼 Sua carteira", "✅ Checklist",
+                                         "🧮 Calcular", "🎓 Teste", "📖 Glossário"], default="📘 Graham", key="lv_sec",
                                label_visibility="collapsed") or "📘 Graham"
     if sec == "📘 Graham":
-        st.markdown("#### Benjamin Graham · *O Investidor Inteligente*")
+        _capa_livro("Graham")
         _cartoes_licoes("Graham")
     elif sec == "📗 Bazin":
-        st.markdown("#### Décio Bazin · *Faça Fortuna com Ações, Antes que Seja Tarde*")
+        _capa_livro("Bazin")
         _cartoes_licoes("Bazin")
     elif sec == "🤝 Juntos":
+        _capa_livro("Juntos")
         _cartoes_licoes("Juntos")
         linhas = [("Objetivo", "Segurança do capital e retorno adequado", "Renda: dividendos de pelo menos 6% ao ano"),
                   ("Margem", "Preço abaixo do nº de Graham (lucro e patrimônio)", "Preço abaixo do teto (dividendo ÷ 6%)"),
@@ -5760,16 +8445,52 @@ def licoes_livros():
 - Bancos e seguradoras não têm ativo/passivo circulante; o critério de liquidez não se aplica a eles.
 - Nada aqui substitui ler os relatórios da empresa, como o próprio Graham recomenda.
 """)
+    elif sec == "💼 Sua carteira":
+        st.markdown("#### Sua carteira pelas lições dos livros")
+        _licoes_carteira()
     elif sec == "✅ Checklist":
         _checklist_livros()
-    elif sec == "🧮 Calculadoras":
+    elif sec == "🧮 Calcular":
         _calculadoras()
     elif sec == "🎓 Teste":
         _teste()
     else:
-        st.markdown(LV_CSS + '<dl class="gl">' + "".join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>'
-                                                          for k, v in lv.GLOSSARIO.items()) + '</dl>',
-                    unsafe_allow_html=True)
+        _glossario()
+
+
+def _glossario():
+    """Glossário com busca (sem diferenciar acentos e maiúsculas) e os termos em ordem alfabética."""
+    import re
+    import unicodedata
+    from html import escape as esc
+    sem = lambda x: "".join(c for c in unicodedata.normalize("NFD", x.lower()) if unicodedata.category(c) != "Mn")
+    q = st.text_input("Buscar", placeholder="🔎 Buscar termo: P/L, teto, yield, JCP…", key="lv_gl_q",
+                      label_visibility="collapsed").strip()
+    itens = sorted(lv.GLOSSARIO.items(), key=lambda kv: sem(kv[0]))
+    if q:
+        itens = [(k_, v_) for k_, v_ in itens if sem(q) in sem(k_ + " " + v_)]
+    if not itens:
+        st.info(f"Nenhum termo com “{q}”.")
+        return
+
+    def marca(t_):
+        t_ = esc(t_)
+        if not q:
+            return t_
+        alvo, out, i_ = sem(t_), [], 0
+        for m in re.finditer(re.escape(sem(esc(q))), alvo):
+            out.append(t_[i_:m.start()] + "<mark>" + t_[m.start():m.end()] + "</mark>")
+            i_ = m.end()
+        return "".join(out) + t_[i_:]
+    h = LVX_CSS + (f'<div class="gll">{len(itens)} DE {len(lv.GLOSSARIO)} TERMOS</div>' if q else "")
+    letra = None
+    for k_, v_ in itens:
+        l_ = sem(k_)[0].upper()
+        if not q and l_ != letra:
+            h += f'<div class="gll">{l_}</div>'
+            letra = l_
+        h += f'<div class="glc"><b>{marca(k_)}</b><span>{marca(v_)}</span></div>'
+    st.markdown(h, unsafe_allow_html=True)
 
 
 def ao_tocar(ev, df: pd.DataFrame, nome: str):
@@ -6079,13 +8800,19 @@ if aba_graham.open:
             novas = set(hist[(hist["evento"] == "entrou") & (hist["data"] >= limite)]["ticker"])
             if len(rec):
                 st.subheader("🔔 Alertas recentes")
+                from html import escape as _esc
+                h_al = SMX_CSS
                 for _, e in rec.sort_values("data", ascending=False).head(12).iterrows():
                     quando = e["data"].strftime("%d/%m %H:%M")
                     if e["evento"] == "entrou":
-                        st.success(f"**{e['ticker']}** entrou na lista ({e['selo']}) em {quando}: R$ {e['preco']:.2f}, "
-                                   f"{e['da_max_52s']:.0f}% da máxima.")
+                        cor_, txt_ = "#1f8a4c", (f'entrou na lista ({_esc(str(e["selo"]))}) a R$&nbsp;{_br(e["preco"])}, '
+                                                 f'{_br(e["da_max_52s"], 0)}% da máxima')
                     else:
-                        st.info(f"**{e['ticker']}** saiu da lista em {quando}.")
+                        cor_, txt_ = "#8a8f98", "saiu da lista"
+                    h_al += (f'<div class="smal"><span class="w">{quando}</span><div><a class="tk" href="'
+                             f'{link_acao(e["ticker"])}" target="_self"><span class="ev" style="color:{cor_}">'
+                             f'{_esc(str(e["ticker"]))} ›</span></a> {txt_}</div></div>')
+                st.markdown(h_al, unsafe_allow_html=True)
         # ---- Listas: deprimidas, na fila e armadilhas ----
         lista_sr_mercado(tab, dados, _ib, hist, novas)
         with st.expander("🔔 Receber alertas no iPhone"):
@@ -6109,30 +8836,9 @@ if aba_graham.open:
         st.markdown(
             "Para Graham, a queda de uma ação **não é sinal de venda nem de compra**. Ela só importa quando abre uma "
             "**margem de segurança**: preço bem abaixo do valor que os lucros e o patrimônio da empresa sustentam. "
-            "Ações que caíram muito e ainda passam nos critérios ficam no canto superior esquerdo do gráfico.")
+            "Ações que caíram muito e ainda têm margem ficam na área azul, no canto de cima à esquerda.")
 
-        m = tab.dropna(subset=["Margem de Graham %"]).copy()
-        m["y"] = m["Margem de Graham %"].clip(-100, 300)
-        fig = go.Figure()
-        for classe, cor in CORES.items():
-            d = m[m["Classificação de Graham"] == classe]
-            if len(d):
-                fig.add_trace(go.Scatter(
-                    x=d["Da máx. 52s %"], y=d["y"], mode="markers" if CELULAR else "markers+text",
-                    text=d["Ticker"], hovertext=d["Ticker"] + " · " + d["Sr. Mercado"], hoverinfo="text+x+y",
-                    textposition="top center", textfont_size=9, name=classe,
-                    marker=dict(size=[15 if b_ else 10 for b_ in d["Bazin aprovada"]], color=cor,
-                                symbol=["star" if b_ else "circle" for b_ in d["Bazin aprovada"]])))
-        fig.add_hline(y=0, line_dash="dot", annotation_text="preço = nº de Graham")
-        fig.add_vline(x=-20, line_dash="dot")
-        fig.add_annotation(x=m["Da máx. 52s %"].min(), y=290, xanchor="left", showarrow=False,
-                           text="Caiu muito e tem margem", font=dict(color="#1f8a4c"))
-        fig.update_layout(xaxis_title="Queda desde a máxima de 52 semanas (%)",
-                          yaxis_title="Margem de Graham (%, limitada a 300)", margin=dict(l=10, r=10, t=10, b=10),
-                          legend=dict(orientation="h", y=-0.2))
-        mostrar(fig, 560, 460)
-        st.caption("★ = também aprovada por Bazin (dividendos ≥ 6% por 3 anos). Sem lucro positivo não há número "
-                   "de Graham: essas ações não aparecem no gráfico.")
+        _sm_dispersao(tab)
 
         st.subheader("Oportunidades, pela ótica de Graham e Bazin")
         n_ap = int(f["Aprovada"].sum())
@@ -6195,30 +8901,40 @@ if aba_bazin.open:
         ag = dv.agenda(provs)
         ag = ag[ag["Ticker"].isin(tab["Ticker"])]
         dy_ab = ab["DY médio 3a %"].mean() if len(ab) else np.nan
-        cartoes([
-            ("Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos", "verde",
-             sorted(ab["Ticker"])),
-            ("Faixa aceitável", f"{(tab['Classificação Bazin'] == 'Bazin: faixa aceitável (5–6%)').sum()}",
-             "yield entre 5% e 6%", None, acoes_onde(tab["Classificação Bazin"] == "Bazin: faixa aceitável (5–6%)")),
-            ("Abaixo do mínimo há 2 anos", f"{tab['Classificação Bazin'].str.startswith('Abaixo').sum()}",
-             "Bazin venderia", "vermelho", acoes_onde(tab["Classificação Bazin"].str.startswith("Abaixo"))),
-            ("Sem dividendos", f"{(tab['Classificação Bazin'] == 'Sem dividendos: ' + chr(39) + 'não existe' + chr(39)).sum()}",
-             "“como se não existisse”", "vermelho",
-             acoes_onde(tab["Classificação Bazin"] == "Sem dividendos: " + chr(39) + "não existe" + chr(39))),
-            ("Yield médio das aprovadas", f"{_br(dy_ab, 1)}%" if pd.notna(dy_ab) else "—",
+        cls_ = tab["Classificação Bazin"]
+        aceit = tab[cls_ == "Bazin: faixa aceitável (5–6%)"].sort_values("DY médio 3a %", ascending=False)
+        venda_ = tab[cls_.str.startswith("Abaixo")].sort_values("DY 12m %")
+        semdiv = tab[cls_ == "Sem dividendos: " + chr(39) + "não existe" + chr(39)].sort_values("Ticker")
+        ab_dy = ab.dropna(subset=["DY médio 3a %"]).sort_values("DY médio 3a %", ascending=False)
+        tempo_ = (ag[ag["Ainda dá tempo"]].sort_values("Data com").drop_duplicates("Ticker"))
+
+        def _dy(v):
+            return f"{_br(v, 1)}% ao ano" if pd.notna(v) else ""
+        atalhos([
+            ("✅", "Aprovadas por Bazin", f"{len(ab)} de {len(tab)}", f"yield ≥ {dy_min:g}% nos 3 últimos anos",
+             "#1f8a4c", list(ab["Ticker"]),
+             {"vals": {r["Ticker"]: f'margem {_br(r["Margem Bazin %"], 0)}%' for _, r in ab.iterrows()
+                       if pd.notna(r["Margem Bazin %"])}}),
+            ("🟡", "Faixa aceitável", len(aceit), "yield entre 5% e 6%", "#b7791f", list(aceit["Ticker"]),
+             {"vals": {r["Ticker"]: _dy(r["DY médio 3a %"]) for _, r in aceit.iterrows()}}),
+            ("🔴", "Abaixo do mínimo", len(venda_), "há 2 anos: Bazin venderia", "#c23b3b", list(venda_["Ticker"]),
+             {"vals": {r["Ticker"]: f'{_br(r["DY 12m %"], 1)}% em 12 meses' for _, r in venda_.iterrows()
+                       if pd.notna(r["DY 12m %"])}}),
+            ("🚫", "Sem dividendos", len(semdiv), "“como se não existisse”", "#6b7280", list(semdiv["Ticker"]),
+             {"vals": {}}),
+            ("💰", "Yield das aprovadas", f"{_br(dy_ab, 1)}%" if pd.notna(dy_ab) else "—",
              (f"{_br(abs(dy_ab - taxa_rf), 1)} p.p. {'acima' if dy_ab >= taxa_rf else 'abaixo'} da renda fixa "
               f"({_br(taxa_rf, 1)}%)") if pd.notna(dy_ab) else "nenhuma aprovada",
-             "verde" if pd.notna(dy_ab) and dy_ab >= taxa_rf else None),
-            ("Ainda dá tempo", f"{ag.loc[ag['Ainda dá tempo'], 'Ticker'].nunique()}", "proventos com data com futura",
-             None, sorted(ag.loc[ag["Ainda dá tempo"], "Ticker"].unique())),
+             "#1f8a4c" if pd.notna(dy_ab) and dy_ab >= taxa_rf else "#0e7c86", list(ab_dy["Ticker"]),
+             {"vals": {r["Ticker"]: _dy(r["DY médio 3a %"]) for _, r in ab_dy.iterrows()}, "vazio": "nenhuma aprovada"}),
+            ("⏰", "Ainda dá tempo", len(tempo_), "data com ainda por vir", "#3b6fd6", list(tempo_["Ticker"]),
+             {"vals": {r["Ticker"]: f'data com {r["Data com"]:%d/%m}' for _, r in tempo_.iterrows()},
+              "vazio": "nenhuma data com à vista"}),
         ])
-        st.markdown(
-            f"Para Bazin, **o dividendo é a única razão para ter ações**. O preço justo é no máximo **{100 / dy_min:.2f} "
-            f"vezes o dividendo anual** (yield de {dy_min:g}%). Ele só comprava empresas que pagaram pelo menos isso nos "
-            "**três últimos anos**, com regularidade e sem endividamento excessivo, e vendia quando o yield ficava abaixo "
-            "do mínimo por dois períodos seguidos.")
+        st.markdown(_bz_metodo(), unsafe_allow_html=True)
 
         st.markdown(_bz_hoje(tab, ab, info_bz, ag), unsafe_allow_html=True)
+        meta_dividendos(tab, dy_ab)
 
         st.subheader("Ações pela ótica de Bazin")
         listas_bazin(tab, info_bz, ag)
@@ -6251,12 +8967,18 @@ if aba_bazin.open:
             c_["Investido (R$)"] = c_["Ações"] * c_["Preço (R$)"]
             c_["Dividendos/ano (R$)"] = c_["Ações"] * c_["Dividendo médio 3a (R$)"]
             tot_inv, tot_div = c_["Investido (R$)"].sum(), c_["Dividendos/ano (R$)"].sum()
-            cartoes([("Empresas", f"{len(c_)}", f"R$ {_br(cota, 0)} em cada", None),
-                     ("Investido", f"R$ {_br(tot_inv, 0)}", f"sobra R$ {_br(valor - tot_inv, 0)} (ações inteiras)", None),
-                     ("Dividendos esperados/ano", f"R$ {_br(tot_div, 0)}",
+            c_ord = c_.sort_values("Dividendos/ano (R$)", ascending=False)
+            atalhos([("🏢", "Empresas", len(c_), f"R$ {_br(cota, 0)} em cada", "#3b6fd6", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'{r["Ações"]} ações' for _, r in c_ord.iterrows()}}),
+                     ("💵", "Investido", f"R$ {_br(tot_inv, 0)}", f"sobra R$ {_br(valor - tot_inv, 0)} (ações inteiras)",
+                      "#6b7280", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'R$ {_br(r["Investido (R$)"], 0)}' for _, r in c_ord.iterrows()}}),
+                     ("💰", "Dividendos por ano", f"R$ {_br(tot_div, 0)}",
                       f"{_br(tot_div / tot_inv * 100, 1)}% ao ano, se a média de 3 anos se repetir" if tot_inv else "",
-                      "verde"),
-                     ("Por mês, em média", f"R$ {_br(tot_div / 12, 0)}", "a renda cai em meses diferentes", None)])
+                      "#1f8a4c", list(c_ord["Ticker"]),
+                      {"vals": {r["Ticker"]: f'R$ {_br(r["Dividendos/ano (R$)"], 0)}/ano' for _, r in c_ord.iterrows()}}),
+                     ("🗓️", "Por mês, em média", f"R$ {_br(tot_div / 12, 0)}", "a renda cai em meses diferentes",
+                      "#0e7c86", [], {"vazio": "veja em que meses no calendário acima"})])
             st.dataframe(c_.drop(columns=["Cota (R$)"]), hide_index=True, width="stretch", column_config={
                 "Preço (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
                 "DY médio 3a %": st.column_config.NumberColumn("Yield", format="%.1f%%"),
@@ -6306,6 +9028,8 @@ if aba_bazin.open:
                              "Margem Bazin %": st.column_config.NumberColumn("Margem", format="%+.0f%%"),
                              "Da máx. 52s %": st.column_config.NumberColumn("Da máx. 52s", format="%.0f%%"),
                          })
+        st.divider()
+        carteiras_automatizadas(tab, info_bz)
 
 if aba_rank.open:
     with aba_rank:

@@ -97,6 +97,26 @@ def humor(hist: pd.DataFrame, tab: pd.DataFrame, taxa_rf: float) -> dict:
             "maximo": (ref.idxmax(), float(ref.max())), "minimo": (ref.idxmin(), float(ref.min()))}
 
 
+def depois(hist: pd.DataFrame) -> pd.DataFrame:
+    """O que o Ibovespa fez 6 e 12 meses depois de cada faixa de humor (mediana e fração de vezes em alta)."""
+    if hist.empty or hist["Ibovespa"].isna().all():
+        return pd.DataFrame()
+    ib = hist["Ibovespa"]
+    f6 = (ib.shift(-126) / ib - 1) * 100
+    f12 = (ib.shift(-252) / ib - 1) * 100
+    fx = hist["Humor"].map(lambda v: faixa(v)[0])
+    linhas = []
+    for _, nome, cor in FAIXAS:
+        m = fx == nome
+        a6, a12 = f6[m].dropna(), f12[m].dropna()
+        linhas.append({"faixa": nome, "cor": cor, "dias": int(m.sum()), "n6": len(a6), "n12": len(a12),
+                       "med6": float(a6.median()) if len(a6) else np.nan,
+                       "med12": float(a12.median()) if len(a12) else np.nan,
+                       "alta12": float((a12 > 0).mean() * 100) if len(a12) else np.nan,
+                       "alta6": float((a6 > 0).mean() * 100) if len(a6) else np.nan})
+    return pd.DataFrame(linhas)
+
+
 def setores(tab: pd.DataFrame) -> pd.DataFrame:
     """Onde o Sr. Mercado está mais deprimido: queda mediana por setor."""
     g = tab.groupby("Setor").agg(queda=("Da máx. 52s %", "median"), n=("Ticker", "size"),

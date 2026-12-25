@@ -86,9 +86,28 @@ def regua(preco: float, ate: float, minimo: float, maximo: float) -> dict:
     return {"preco": pos(preco), "ate": pos(ate), "min": pos(minimo), "max": pos(maximo)}
 
 
-def dividir(cart: pd.DataFrame, valor: float, modo: str) -> pd.DataFrame:
-    """Cotas iguais (Bazin) ou peso proporcional à nota."""
+def dividir(cart: pd.DataFrame, valor: float, modo: str, tenho: dict | None = None) -> pd.DataFrame:
+    """Cotas iguais (Bazin), peso proporcional à nota, ou "Completar minha carteira": o aporte vai primeiro para as
+    ações da lista em que você tem menos, até todas ficarem com o mesmo valor (tenho = {ticker: quantidade})."""
     c = cart.copy()
+    if modo.startswith("Completar"):
+        tenho = tenho or {}
+        c["Já tenho (R$)"] = c["Ticker"].map(lambda t: tenho.get(t, 0)).astype(float) * c["Preço (R$)"]
+        atual = c["Já tenho (R$)"].to_numpy()
+        # nível de água: o maior alvo comum que o aporte consegue pagar
+        lo, hi = 0.0, float(atual.max() + valor)
+        for _ in range(60):
+            m = (lo + hi) / 2
+            if np.clip(m - atual, 0, None).sum() <= valor:
+                lo = m
+            else:
+                hi = m
+        c["Cota (R$)"] = np.clip(lo - atual, 0, None)
+        c["Peso %"] = c["Cota (R$)"] / valor * 100 if valor else 0.0
+        c["Ações"] = (c["Cota (R$)"] // c["Preço (R$)"]).astype(int)
+        c["Investido (R$)"] = c["Ações"] * c["Preço (R$)"]
+        c["Dividendos/ano (R$)"] = c["Ações"] * c["Dividendo médio 3a (R$)"].fillna(0)
+        return c
     if modo.startswith("Cotas") or c["Nota"].fillna(0).sum() <= 0:
         c["Peso %"] = 100 / len(c)
     else:
