@@ -97,6 +97,8 @@ except Exception:
 CELULAR = any(k in _ua for k in ("iPhone", "iPad", "Android", "Mobile"))
 
 st.markdown("""<style>
+/* botões do topo (Share, estrela, editar, GitHub, Deploy e o menu ⋮): fica só o de abrir a lateral */
+[data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],[data-testid="stMainMenu"]{display:none!important}
 @media (max-width: 640px){
   .block-container{padding:1rem .6rem 3rem}
   h1{font-size:1.6rem!important}
