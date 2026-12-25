@@ -13,8 +13,9 @@ SP = ZoneInfo("America/Sao_Paulo")
 
 
 def pregao(agora: datetime | None = None) -> tuple[str, str]:
-    """Situação do pregão da B3: "rótulo: explicação". Aberto das 10h (13h na Quarta-feira de Cinzas) às 17h55,
-    só nos dias de pregão; feriados, Carnaval e as vésperas de Natal e Ano-Novo vêm de feriados.py."""
+    """Situação do pregão da B3: "rótulo: explicação". Abre às 10h (13h na Quarta-feira de Cinzas) e fecha às 17h55,
+    com leilão até 18h (16h55 e 17h no horário de verão dos EUA), só nos dias de pregão; feriados, Carnaval, as
+    vésperas de Natal e Ano-Novo e a grade de horários vêm de feriados.py."""
     a = agora or datetime.now(SP)
     hoje = a.date()
     ant, prox = fer.pregao_anterior(hoje), fer.proximo_pregao(hoje)
@@ -28,13 +29,16 @@ def pregao(agora: datetime | None = None) -> tuple[str, str]:
         return "fechado", (f"Fim de semana: cotações do pregão de {fer.DIAS_SEM[ant.weekday()]}, {ant:%d/%m}; "
                            f"{volta}")
     m = a.hour * 60 + a.minute
-    ab = fer.abertura(hoje)
+    ab, fim, leilao = fer.horario(hoje)
     if m < ab.hour * 60 + ab.minute:
         return "fechado", (f"Antes da abertura ({ab.hour}h): cotações do pregão de "
                            f"{fer.DIAS_SEM[ant.weekday()]}, {ant:%d/%m}"
                            + (" (hoje é Quarta-feira de Cinzas)" if ab.hour != 10 else ""))
-    if m <= 17 * 60 + 55:
-        return "aberto", "Pregão aberto: cotações com atraso de até 15 min"
+    if m < fim.hour * 60 + fim.minute:
+        return "aberto", f"Pregão aberto: cotações com atraso de até 15 min; a negociação vai até {fer.hora_txt(fim)}"
+    if m < leilao.hour * 60 + leilao.minute:
+        return "aberto", (f"Leilão de fechamento: os preços de fechamento saem às {fer.hora_txt(leilao)}; "
+                          "cotações com atraso de até 15 min")
     # se a bolsa pula algum dia útil por feriado (ou véspera de Natal e Ano-Novo), diz qual
     pula = next((fer.feriado(hoje + pd.Timedelta(days=k)) for k in range(1, (prox - hoje).days)
                  if fer.feriado(hoje + pd.Timedelta(days=k))), None)

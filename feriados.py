@@ -1,10 +1,15 @@
-"""Calendário de pregões da B3: feriados, véspera de Natal e de Ano-Novo, e o horário de abertura.
+"""Calendário de pregões da B3: feriados, vésperas de Natal e de Ano-Novo e os horários do pregão (abertura,
+fechamento e leilão de fechamento).
 
 Só usa a biblioteca padrão (os robôs do GitHub também usam este arquivo).
 
 A B3 não abre nos feriados nacionais, no Carnaval (segunda e terça), na Sexta-feira Santa, em Corpus Christi
 e nos dias 24 e 31 de dezembro. Na Quarta-feira de Cinzas o pregão só começa às 13h. Desde 2022 ela funciona
 nos feriados da cidade e do estado de São Paulo (25/01 e 09/07); o 20 de novembro virou feriado nacional em 2024.
+
+O fechamento acompanha o horário de verão dos EUA: enquanto ele vale (do 2º domingo de março ao 1º domingo de
+novembro), a negociação de ações vai até 16h55, com leilão de fechamento até 17h; no resto do ano, até 17h55,
+com leilão até 18h.
 """
 from __future__ import annotations
 
@@ -68,6 +73,26 @@ def eh_pregao(d: date) -> bool:
 def abertura(d: date) -> time:
     """Hora em que o pregão começa nesse dia (13h na Quarta-feira de Cinzas)."""
     return ABERTURA_CINZAS if d == pascoa(d.year) - timedelta(days=46) else ABERTURA
+
+
+def verao_eua(d: date) -> bool:
+    """Se os EUA estão no horário de verão nesse dia: do 2º domingo de março ao sábado antes do 1º domingo de
+    novembro (regra americana desde 2007). A B3 muda a grade no primeiro pregão depois da troca."""
+    mar, nov = date(d.year, 3, 1), date(d.year, 11, 1)
+    inicio = mar + timedelta(days=(6 - mar.weekday()) % 7 + 7)
+    fim = nov + timedelta(days=(6 - nov.weekday()) % 7)
+    return inicio <= d < fim
+
+
+def horario(d: date) -> tuple[time, time, time]:
+    """(abertura, fim da negociação contínua, fim do leilão de fechamento) do pregão de ações nesse dia."""
+    fim, leilao = (time(16, 55), time(17, 0)) if verao_eua(d) else (time(17, 55), time(18, 0))
+    return abertura(d), fim, leilao
+
+
+def hora_txt(t: time) -> str:
+    """10h, 17h55."""
+    return f"{t.hour}h" + (f"{t.minute:02d}" if t.minute else "")
 
 
 def proximo_pregao(d: date) -> date:
