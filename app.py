@@ -15,6 +15,7 @@ import licoes as lv
 import ficha as fi
 import promocao as pm
 import painel as ptl
+import feriados as fer
 import carteira as ct
 import queda as qd
 import plotly.graph_objects as go
@@ -36,7 +37,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn, rbs):
+for _m in (fer, do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn, rbs):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -582,12 +583,16 @@ _reserva = _fp.get("Investidor10", 0) + sum(n_ for k_, n_ in _ff.items() if "Inv
 faltando = sorted(set(universo) - set(dados))
 _ult = pd.to_datetime(tab["Data"]).max() if "Data" in tab else None
 _n_ok = len(dados)
+# "hoje" só quando a última cotação é de hoje; em feriado, fim de semana ou antes da abertura, a data do pregão
+_hoje_sp = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+ROT_DIA = ("hoje" if _ult is None or pd.isna(_ult) or pd.Timestamp(_ult).date() >= _hoje_sp
+           else f"em {pd.Timestamp(_ult):%d/%m}")
 def _sb_cartao_dados():
     """Cartão da lateral: se os dados estão em dia, quantas ações têm dados e de onde vieram."""
     from html import escape as esc
     hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").tz_localize(None).normalize()
     tem_ult = _ult is not None and pd.notna(_ult)
-    atraso = tem_ult and len(pd.bdate_range(pd.Timestamp(_ult).normalize() + pd.Timedelta(days=1), hoje_)) > 2
+    atraso = tem_ult and fer.pregoes_entre(pd.Timestamp(_ult).date(), hoje_.date()) > 2
     cor, txt = (("#c23b3b", "Faltam dados") if faltando else ("#b7791f", "Cotações atrasadas") if atraso
                 else ("#1f8a4c", "Dados em dia"))
     pct_ = _n_ok / len(universo) * 100 if universo else 0
@@ -612,7 +617,7 @@ def _status_dados():
     """Uma linha no topo: dados em dia (verde) ou o que está atrasado ou faltando, e o que isso afeta."""
     from html import escape as esc
     hoje_ = pd.Timestamp.now(tz="America/Sao_Paulo").tz_localize(None).normalize()
-    uteis = lambda d: max(len(pd.bdate_range(d + pd.Timedelta(days=1), hoje_)), 0)   # dias úteis desde d
+    uteis = lambda d: fer.pregoes_entre(pd.Timestamp(d).date(), hoje_.date())   # pregões desde d (sem feriados)
     prob, ok = [], []
     if _ult is not None and pd.notna(_ult):
         if uteis(pd.Timestamp(_ult).normalize()) > 2:
@@ -3227,7 +3232,7 @@ def ficha_topo(tk):
         bad.append(("Sr. Mercado deprimido", "#7c3aed"))
     bad.append((f"{pos}º de {len(pp)} no setor", "#6b7280"))
     h = (FI_CSS + f'<div class="fi"><div class="top"><span class="p">R$ {_br(l["Preço (R$)"])}</span>'
-         f'<span class="v" style="color:{cor_d}">{_pct(l["Dia %"], 2)} hoje</span>'
+         f'<span class="v" style="color:{cor_d}">{_pct(l["Dia %"], 2)} {ROT_DIA}</span>'
          f'<span class="cr">{_pct(l["12 meses %"], 0)} em 12 meses · {_pct(l["Da máx. 52s %"], 0)} da máxima</span>'
          f'<span class="nt" style="background:{_cor_nota(n)}"><b>{n:.0f}</b><span>nota de 0 a 100</span></span></div>'
          '<div class="bd">' + "".join(f'<span style="color:{c};border-color:{c}">{esc(t)}</span>' for t, c in bad)
@@ -5816,7 +5821,7 @@ def o_que_fazer_hoje():
              f'<a href="?aba={quote("Minha carteira")}{par_}" target="_self">ver carteira ›</a></div>'
              f'<div class="r2"><span class="v">R$ {_br(valor, 0)}</span>'
              f'<span class="pl" style="background:{cor_}">{"▲" if sobe_ else "▼"} {_pct(pct_d, 2)}</span>'
-             f'<span class="dd" style="color:{cor_}">{"+" if sobe_ else "−"}{_rs(dia)} hoje</span></div>')
+             f'<span class="dd" style="color:{cor_}">{"+" if sobe_ else "−"}{_rs(dia)} {ROT_DIA}</span></div>')
         # quem mexeu na carteira hoje
         mv = (pos.dropna(subset=["Dia %"])
               .assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
@@ -6486,6 +6491,12 @@ def painel_topo():
     ib_ano = (ib_.iloc[-1] / ib_.iloc[-253] - 1) * 100 if ok and len(ib_) > 253 else np.nan
     ib_max = (ib_.iloc[-1] / ib_.iloc[-252:].max() - 1) * 100 if ok else np.nan
     estado, txt_pregao = ptl.pregao()
+    try:                             # data do último ponto do Ibovespa: "hoje" só se for de hoje
+        d_ib = pd.Timestamp(ib_.index[-1]).date() if ok else None
+    except (TypeError, ValueError):
+        d_ib = None
+    hoje_ib = pd.Timestamp.now(tz="America/Sao_Paulo").date()
+    rot_ib = "hoje" if d_ib is None or d_ib >= hoje_ib else f"em {d_ib:%d/%m}"
     amp = ptl.amplitude(tab)
     quedas, altas = ptl.extremos(tab)
     ind = pl.indicadas(tab)
@@ -6504,7 +6515,7 @@ def painel_topo():
             return "#1f8a4c" if x >= 0 else "#c23b3b"
         h += (f'<div class="r2"><span class="ix">{_br(ib_.iloc[-1], 0)}</span>'
               f'<span class="dv" style="background:{cor_d}">{"▲" if sobe else "▼"} {_pct(ib_dia, 2)}</span>'
-              f'<span class="pts" style="color:{cor_d}">{"+" if ib_pts >= 0 else "−"}{_br(abs(ib_pts), 0)} pts hoje</span></div>'
+              f'<span class="pts" style="color:{cor_d}">{"+" if ib_pts >= 0 else "−"}{_br(abs(ib_pts), 0)} pts {rot_ib}</span></div>'
               '<div class="st3">'
               f'<div><small>1 mês</small><b style="color:{cv(ib_mes)}">{_pct(ib_mes, 1)}</b></div>'
               + (f'<div><small>12 meses</small><b style="color:{cv(ib_ano)}">{_pct(ib_ano, 1)}</b></div>'
@@ -6522,7 +6533,8 @@ def painel_topo():
         h += "".join(_ib_grafico(s_, k, tit, fd, fx) for k, (_, s_, tit, fd, fx) in enumerate(per)) + '</div>'
     else:
         h += '<div class="r2"><span class="ix">—</span></div><div class="nt">Sem dados do índice agora.</div>'
-    h += (f'<div class="nt">{esc(nota_pregao.strip().capitalize() or txt_pregao)}'
+    nota_pregao = nota_pregao.strip()
+    h += (f'<div class="nt">{esc(nota_pregao[:1].upper() + nota_pregao[1:] if nota_pregao else txt_pregao)}'
           + (f' · última cotação {ult:%d/%m/%Y}' if ult is not None and pd.notna(ult) else "") + '</div>')
     # humor
     if hm:
@@ -6537,7 +6549,7 @@ def painel_topo():
               f'<div class="ihl">{esc(_HUMOR_CURTO.get(hm["faixa"], ""))}</div></div></div>')
     # ações do app hoje
     if amp["n"]:
-        h += (f'<div class="sec"><div class="sh"><b style="font-size:.9rem">Ações do app hoje</b>'
+        h += (f'<div class="sec"><div class="sh"><b style="font-size:.9rem">Ações do app {ROT_DIA if rot_ib == "hoje" else rot_ib}</b>'
               f'<span>mediana {_pct(amp["mediana"], 2)}</span></div><div class="am">')
         for qt, pc_, cor in ((amp["sobem"], amp["pct_sobem"], "#1f8a4c"),
                              (amp["estaveis"], 100 - amp["pct_sobem"] - amp["pct_caem"], "rgba(128,128,128,.4)"),
@@ -6570,7 +6582,7 @@ def painel_topo():
               '<div class="mpl"><span>◀ caíram mais</span><span>cor mais forte = variação maior</span>'
               '<span>subiram mais ▶</span></div></details></div>')
     # resumo
-    fr = ptl.frase(ib_dia, amp, hm, len(ind), dest)
+    fr = ptl.frase(ib_dia, amp, hm, len(ind), dest, ref=None if rot_ib == "hoje" else rot_ib.removeprefix("em "))
     fr = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(fr))
     if dest:
         fr = fr.replace(f"<b>{esc(dest)}</b>", f'<a href="{link_acao(dest)}" target="_self">{esc(dest)}</a>')

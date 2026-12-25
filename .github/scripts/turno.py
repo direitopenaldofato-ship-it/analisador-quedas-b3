@@ -15,12 +15,16 @@ import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # feriados.py fica na raiz do repositório
+import feriados as fer  # noqa: E402
+
 BRT = timezone(timedelta(hours=-3))
 ABRE, FECHA = time(11, 0), time(18, 15)      # com folga: o Yahoo atrasa uns 15 min
 
 
 def turno(quando: datetime) -> tuple[date, str] | None:
-    """Turno a que a hora pertence: "pregao" (11h às 18h15) ou "fechamento" (18h15 às 10h do dia seguinte)."""
+    """Turno a que a hora pertence: "pregao" (11h às 18h15) ou "fechamento" (18h15 às 10h do dia seguinte).
+    Em fins de semana e feriados da B3 não há turno: a bolsa não abriu e não há nada novo para conferir."""
     q = quando.astimezone(BRT)
     dia, h = q.date(), q.time()
     if h < time(10, 0):                      # madrugada e manhã: ainda valem os preços do fechamento de ontem
@@ -29,7 +33,7 @@ def turno(quando: datetime) -> tuple[date, str] | None:
         return None
     else:
         nome = "pregao" if h < FECHA else "fechamento"
-    return (dia, nome) if dia.weekday() < 5 else None
+    return (dia, nome) if fer.eh_pregao(dia) else None
 
 
 def alertas(agora: datetime, ultimo: datetime | None) -> bool:

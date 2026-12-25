@@ -13,6 +13,8 @@ import urllib.request
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
+import feriados as fer
+
 BRT = timezone(timedelta(hours=-3))
 REPO = "direitopenaldofato-ship-it/analisador-quedas-b3"
 AQUI = Path(__file__).parent
@@ -37,10 +39,11 @@ def _em(dia: date, h: int, m: int = 0) -> datetime:
 
 def alertas_desde(agora: datetime) -> datetime:
     """A última verificação dos alertas tem de ser posterior a esta hora, já com folga para o atraso do GitHub:
-    a do pregão (11h) é cobrada às 19h; a do fechamento (18h15), às 10h do dia seguinte. Só dias úteis."""
+    a do pregão (11h) é cobrada às 19h; a do fechamento (18h15), às 10h do dia seguinte. Só dias de pregão
+    (sem fins de semana, feriados da B3 nem as vésperas de Natal e Ano-Novo)."""
     dia = agora.date()
     while True:
-        if dia.weekday() < 5:
+        if fer.eh_pregao(dia):
             if agora >= _em(dia + timedelta(days=1), 10):
                 return _em(dia, 18, 15)
             if agora >= _em(dia, 19):
