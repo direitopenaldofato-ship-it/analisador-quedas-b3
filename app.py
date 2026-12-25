@@ -5391,18 +5391,19 @@ font-size:1.45rem}
 .cdx .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
 .cdx .hd b{display:block;font-size:1.15rem;line-height:1.25}
 .cdx .tx{font-size:.86rem;line-height:1.5;opacity:.85;margin-top:9px}
-.cdx .k2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}
-.cdx .k2>div{border-radius:15px;padding:10px 12px;background:rgba(255,255,255,.78);border:1px solid rgba(128,128,128,.12);
+.cdx .ini{font-size:.74rem;font-weight:700;opacity:.65;margin-top:11px}
+.cdx .k2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:6px}
+.cdx .k2>div{border-radius:15px;padding:10px 10px;background:rgba(255,255,255,.78);border:1px solid rgba(128,128,128,.12);
 min-width:0}
 .cdx .k2 small{display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;opacity:.7}
 .cdx .k2 small i{width:9px;height:9px;border-radius:3px;flex:none}
-.cdx .k2 b{display:block;font-size:1.5rem;line-height:1.2;margin-top:3px}
+.cdx .k2 b{display:block;font-size:1.32rem;line-height:1.2;margin-top:3px;white-space:nowrap}
 .cdx .k2 span{display:block;font-size:.72rem;opacity:.72;margin-top:2px;line-height:1.35}
 .cdx .st{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.68rem;font-weight:800;
 letter-spacing:.07em;text-transform:uppercase;opacity:.65;margin:15px 0 6px}
 .cdx .st em{font-style:normal;letter-spacing:0;text-transform:none;font-weight:700}
 .cdx .pr{border-radius:15px;background:rgba(255,255,255,.78);border:1px solid rgba(128,128,128,.12);padding:2px 12px}
-.cdx .rw{display:grid;grid-template-columns:4.3rem minmax(0,1fr) 4.9rem;gap:4px 10px;align-items:center;padding:9px 0;
+.cdx .rw{display:grid;grid-template-columns:4.1rem minmax(0,1fr) 5.4rem;gap:4px 9px;align-items:center;padding:9px 0;
 border-bottom:1px solid rgba(128,128,128,.1)}
 .cdx .rw:last-child{border-bottom:none}
 .cdx .rw .lb{font-size:.8rem;font-weight:800;line-height:1.2}
@@ -5413,15 +5414,16 @@ border-bottom:1px solid rgba(128,128,128,.1)}
 .cdx .rw .b .tr i{position:absolute;top:0;bottom:0;border-radius:99px}
 .cdx .rw .b .tr u{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:rgba(0,0,0,.3)}
 .cdx .rw .b span{text-align:right;font-weight:800}
-.cdx .rw .vd{justify-self:end;font-size:.68rem;font-weight:800;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.cdx .rw .vds{display:grid;gap:4px;justify-items:end}
+.cdx .rw .vd{font-size:.66rem;font-weight:800;border-radius:999px;padding:2px 7px;white-space:nowrap}
 .cdx .lg{display:flex;flex-wrap:wrap;gap:12px;font-size:.7rem;opacity:.75;margin-top:7px}
 .cdx .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 </style>"""
 
 
 def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
-    """Valorização das ações de hoje (mesmas quantidades, com proventos pela data com) contra o CDI em 1, 3, 6 e
-    12 meses e no ano, com o gráfico do período escolhido."""
+    """Valorização das ações de hoje (mesmas quantidades, com proventos pela data com) contra o CDI e o Ibovespa em
+    1, 3, 6 e 12 meses e no ano, com o gráfico do período escolhido."""
     qtd: dict[str, float] = {}
     for c in cart:
         qtd[c["t"]] = qtd.get(c["t"], 0.0) + float(c.get("q") or 0)
@@ -5468,6 +5470,11 @@ def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
                        f"taxa fixa de {_br(taxa_rf, 2)}% ao ano (o Banco Central não respondeu)")
     idx_ = rb.indice(cdi_)
     C = idx_.reindex(idx_.index.union(P.index)).ffill().reindex(P.index)
+    try:                                 # Ibovespa: índice de retorno total (já reinveste os dividendos)
+        ib_ = ibov_longo()
+        I = ib_.reindex(ib_.index.union(P.index)).ffill().reindex(P.index) if ib_ is not None and len(ib_) else None
+    except Exception:
+        I = None
     fim = P.index[-1]
 
     def janela(ini):
@@ -5480,8 +5487,9 @@ def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
         prov = (D.loc[ini:, ok_].cumsum() * Q[ok_]).sum(axis=1)
         cart_ = ((pp * Q[ok_]).sum(axis=1) + prov) / v0 * 100 - 100
         cdi_c = C.loc[ini:] / C.loc[ini] * 100 - 100
-        return {"ini": ini, "v0": v0, "cart": cart_, "cdi": cdi_c, "prov": float(prov.iloc[-1]), "n": len(ok_),
-                "fora": [t for t in P.columns if t not in ok_]}
+        ib_c = (I.loc[ini:] / I.loc[ini] * 100 - 100) if I is not None and pd.notna(I.loc[ini]) else None
+        return {"ini": ini, "v0": v0, "cart": cart_, "cdi": cdi_c, "ib": ib_c, "prov": float(prov.iloc[-1]),
+                "n": len(ok_), "fora": [t for t in P.columns if t not in ok_]}
 
     alvos = [("1 mês", fim - pd.DateOffset(months=1)), ("3 meses", fim - pd.DateOffset(months=3)),
              ("6 meses", fim - pd.DateOffset(months=6)), ("12 meses", fim - pd.DateOffset(months=12)),
@@ -5498,21 +5506,32 @@ def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
     ref = "12 meses" if "12 meses" in jan else list(jan)[-1]
     J = jan[ref]
     r_c, r_i = float(J["cart"].iloc[-1]), float(J["cdi"].iloc[-1])
+    r_b = float(J["ib"].iloc[-1]) if J["ib"] is not None and pd.notna(J["ib"].iloc[-1]) else np.nan
     venceu = r_c >= r_i
-    cor = "#1f8a4c" if venceu else "#c23b3b"
+    v_ib = pd.notna(r_b) and r_c >= r_b
+    if pd.isna(r_b):
+        cor = "#1f8a4c" if venceu else "#c23b3b"
+        titulo = f"Venceu o CDI em {ref}" if venceu else f"Perdeu para o CDI em {ref}"
+    else:
+        cor = "#1f8a4c" if venceu and v_ib else "#c23b3b" if not venceu and not v_ib else "#b7791f"
+        titulo = {(True, True): f"Venceu o CDI e o Ibovespa em {ref}",
+                  (True, False): f"Venceu o CDI, mas não o Ibovespa, em {ref}",
+                  (False, True): f"Venceu o Ibovespa, mas não o CDI, em {ref}",
+                  (False, False): f"Perdeu para o CDI e o Ibovespa em {ref}"}[(venceu, v_ib)]
     pct_cdi = r_c / r_i * 100 if r_i > 0 else np.nan
-    dif = r_c - r_i
     v0, v_c, v_i = J["v0"], J["v0"] * (1 + r_c / 100), J["v0"] * (1 + r_i / 100)
+    v_b = J["v0"] * (1 + r_b / 100) if pd.notna(r_b) else np.nan
     rs = lambda x: f"R$&nbsp;{_br(x, 0)}"
-    titulo = (f"Venceu o CDI em {ref}" if venceu else f"Perdeu para o CDI em {ref}")
     frase = (f"Com as ações e quantidades de hoje, a carteira {'valorizou' if r_c >= 0 else 'caiu'} "
              f"<b>{_pct(r_c, 1)}</b> em {ref}"
              + (f" (com {rs(J['prov'])} de proventos)" if J["prov"] > 0.5 else "")
-             + f", contra <b>{_pct(r_i, 1)}</b> do CDI: "
-             + (f"<b>{_br(pct_cdi, 0)}% do CDI</b>." if pd.notna(pct_cdi) and r_c > 0 else
-                f"<b>{_br(abs(dif), 1)} p.p. {'acima' if venceu else 'abaixo'}</b>."))
+             + f", contra <b>{_pct(r_i, 1)}</b> do CDI"
+             + (f" e <b>{_pct(r_b, 1)}</b> do Ibovespa" if pd.notna(r_b) else "") + "."
+             + (f" Rendeu <b>{_br(pct_cdi, 0)}% do CDI</b>." if pd.notna(pct_cdi) and r_c > 0 else ""))
     # barras por período (escala com o zero no lugar certo, para valores negativos)
-    vals = [v for j_ in jan.values() for v in (float(j_["cart"].iloc[-1]), float(j_["cdi"].iloc[-1]))]
+    fim_ib = lambda j_: float(j_["ib"].iloc[-1]) if j_["ib"] is not None and pd.notna(j_["ib"].iloc[-1]) else np.nan
+    vals = [v for j_ in jan.values() for v in (float(j_["cart"].iloc[-1]), float(j_["cdi"].iloc[-1]), fim_ib(j_))
+            if pd.notna(v)]
     lo, hi = min(0.0, min(vals)), max(0.0, max(vals))
     esc_ = (hi - lo) or 1.0
     z = (0 - lo) / esc_ * 100
@@ -5522,30 +5541,44 @@ def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
         return (f'<div class="b"><div class="tr"><i style="left:{a_:.1f}%;width:{max(b_ - a_, 1.2):.1f}%;'
                 f'background:{c_}"></i>' + (f'<u style="left:{z:.1f}%"></u>' if lo < 0 else "") + '</div>'
                 f'<span style="color:{c_}">{_pct(v, 1)}</span></div>')
-    linhas, ganhou = "", 0
+    def selo(nome_, d_):
+        c_ = "#1f8a4c" if d_ >= 0 else "#c23b3b"
+        return (f'<span class="vd" style="background:{_rgba_hex(c_, .12)};color:{c_}">{"✓" if d_ >= 0 else "✕"} '
+                f'{nome_} {"+" if d_ >= 0 else "−"}{_br(abs(d_), 1)}</span>')
+    linhas, ganhou, ganhou_ib, n_ib = "", 0, 0, 0
     for nome_, j_ in jan.items():
-        c1, c2 = float(j_["cart"].iloc[-1]), float(j_["cdi"].iloc[-1])
+        c1, c2, c3 = float(j_["cart"].iloc[-1]), float(j_["cdi"].iloc[-1]), fim_ib(j_)
         ok_ = c1 >= c2
         ganhou += ok_
+        if pd.notna(c3):
+            n_ib += 1
+            ganhou_ib += c1 >= c3
         cc = "#1f8a4c" if ok_ else "#c23b3b"
         linhas += (f'<div class="rw"><span class="lb">{nome_}<small>desde {j_["ini"]:%d/%m/%y}</small></span>'
-                   f'<div class="bs">{barra(c1, cc)}{barra(c2, "#8a8f98")}</div>'
-                   f'<span class="vd" style="background:{_rgba_hex(cc, .12)};color:{cc}">{"✓" if ok_ else "✕"} '
-                   f'{"+" if c1 - c2 >= 0 else "−"}{_br(abs(c1 - c2), 1)} p.p.</span></div>')
+                   f'<div class="bs">{barra(c1, cc)}{barra(c2, "#8a8f98")}'
+                   + (barra(c3, "#3b6fd6") if pd.notna(c3) else "") + '</div>'
+                   f'<div class="vds">{selo("CDI", c1 - c2)}' + (selo("Ibov.", c1 - c3) if pd.notna(c3) else "")
+                   + '</div></div>')
     h = (CDX_CSS + f'<div class="cdx" style="background:linear-gradient(165deg,{_rgba_hex(cor, .12)} 0%,'
          f'{_rgba_hex(cor, .02)} 60%);border:1px solid {_rgba_hex(cor, .28)}">'
-         f'<div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .15)}">{"🏆" if venceu else "📉"}</span>'
-         f'<div><small>Sua carteira × CDI</small><b style="color:{cor}">{titulo}</b></div></div>'
+         f'<div class="hd"><span class="ic" style="background:{_rgba_hex(cor, .15)}">{"🏆" if cor == "#1f8a4c" else "⚖️" if cor == "#b7791f" else "📉"}</span>'
+         f'<div><small>Sua carteira × CDI{" × Ibovespa" if pd.notna(r_b) else ""}</small><b style="color:{cor}">{titulo}</b></div></div>'
          f'<div class="tx">{frase}</div>'
-         '<div class="k2">'
-         f'<div><small><i style="background:{cor}"></i>Sua carteira</small><b style="color:{cor}">{_pct(r_c, 1)}</b>'
-         f'<span>{rs(v0)} viraram {rs(v_c)}</span></div>'
+         f'<div class="ini">{rs(v0)} aplicados em {J["ini"]:%d/%m/%y} viraram:</div><div class="k2">'
+         f'<div><small><i style="background:{"#1f8a4c" if venceu else "#c23b3b"}"></i>Carteira</small>'
+         f'<b style="color:{"#1f8a4c" if r_c >= 0 else "#c23b3b"}">{_pct(r_c, 1)}</b><span>{rs(v_c)}</span></div>'
          f'<div><small><i style="background:#8a8f98"></i>CDI</small><b style="color:#6b7280">{_pct(r_i, 1)}</b>'
-         f'<span>{rs(v0)} virariam {rs(v_i)}</span></div></div>'
-         f'<div class="st"><span>Em cada período</span><em style="color:{"#1f8a4c" if ganhou * 2 >= len(jan) else "#c23b3b"}">'
-         f'venceu em {ganhou} de {len(jan)}</em></div><div class="pr">{linhas}</div>'
+         f'<span>{rs(v_i)}</span></div>'
+         + (f'<div><small><i style="background:#3b6fd6"></i>Ibovespa</small><b style="color:#3b6fd6">{_pct(r_b, 1)}</b>'
+            f'<span>{rs(v_b)}</span></div>' if pd.notna(r_b) else "") + '</div>'
+         f'<div class="st"><span>Em cada período</span><em>venceu o CDI em '
+         f'<b style="color:{"#1f8a4c" if ganhou * 2 >= len(jan) else "#c23b3b"}">{ganhou} de {len(jan)}</b>'
+         + (f' · o Ibovespa em <b style="color:{"#1f8a4c" if ganhou_ib * 2 >= n_ib else "#c23b3b"}">'
+            f'{ganhou_ib} de {n_ib}</b>' if n_ib else "") + f'</em></div><div class="pr">{linhas}</div>'
          f'<div class="lg"><span><i style="background:#1f8a4c"></i>carteira acima do CDI</span>'
-         f'<span><i style="background:#c23b3b"></i>abaixo</span><span><i style="background:#8a8f98"></i>CDI</span></div>'
+         f'<span><i style="background:#c23b3b"></i>abaixo</span><span><i style="background:#8a8f98"></i>CDI</span>'
+         + ('<span><i style="background:#3b6fd6"></i>Ibovespa</span>' if n_ib else "")
+         + '<span>selos: diferença da carteira, em pontos</span></div>'
          '</div>')
     st.markdown(h, unsafe_allow_html=True)
 
@@ -5559,20 +5592,26 @@ def _ct_vs_cdi(cart, tab_c, dados_c, fund_c):
     cc = "#1f8a4c" if c1 >= c2 else "#c23b3b"
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=G["cdi"].index, y=G["cdi"].values, name=f"CDI {_pct(c2, 1)}", mode="lines",
-                             line=dict(color="#8a8f98", width=2, dash="dot"),
+                             line=dict(color="#8a8f98", width=2, dash="dot"), legendrank=2,
                              hovertemplate="CDI: %{y:.1f}%<extra></extra>"))
     fig.add_trace(go.Scatter(x=G["cart"].index, y=G["cart"].values, name=f"Sua carteira {_pct(c1, 1)}", mode="lines",
                              line=dict(color=cc, width=3), fill="tonexty", fillcolor=_rgba_hex(cc, .12),
-                             hovertemplate="Carteira: %{y:.1f}%<extra></extra>"))
+                             legendrank=1, hovertemplate="Carteira: %{y:.1f}%<extra></extra>"))
+    if G["ib"] is not None and G["ib"].notna().any():
+        fig.add_trace(go.Scatter(x=G["ib"].index, y=G["ib"].values, name=f"Ibovespa {_pct(float(G['ib'].iloc[-1]), 1)}",
+                                 mode="lines", line=dict(color="#3b6fd6", width=2), legendrank=3,
+                                 hovertemplate="Ibovespa: %{y:.1f}%<extra></extra>"))
     fig.add_hline(y=0, line_color="rgba(128,128,128,.35)", line_width=1)
     fig.update_layout(title=f"Valorização acumulada em {per_.lower()}", margin=dict(l=10, r=10, t=40, b=10),
-                      yaxis_ticksuffix="%", hovermode="x unified", legend=dict(orientation="h", y=-0.2, x=0))
+                      yaxis_ticksuffix="%", hovermode="x unified",
+                      legend=dict(orientation="h", y=-0.2, x=0, traceorder="normal"))
     fig.update_xaxes(tickformat="%d/%m" if per_ in ("1 mês", "3 meses") else "%m/%y", nticks=6)
     mostrar(fig, 360, 330, leg_y=-0.22)
     notas_ = ["Mostra como as ações que você tem hoje se saíram em cada período, como se já estivessem na carteira "
               "no começo dele: mesmas quantidades, preço mais proventos pela data com, sem reinvestir. Para o "
               "resultado desde as suas compras, veja **Rentabilidade × CDI × Ibovespa**, mais abaixo.",
-              f"Fonte do CDI: {fonte}. Valores brutos, sem imposto de renda."]
+              f"Fonte do CDI: {fonte}. Ibovespa: índice de retorno total da B3 (já reinveste os dividendos), "
+              "pelo Yahoo. Valores brutos, sem imposto de renda."]
     fora_ = sorted(set(fora) | set(jan[ref]["fora"]))
     if fora_:
         notas_.append(f"Sem histórico de preço no período (fora da conta): {', '.join(fora_)}.")
@@ -6222,7 +6261,7 @@ def minha_carteira():
 
     _ct_resumo(pos, ofi_c)
 
-    st.subheader("💹 Valorização × CDI")
+    st.subheader("💹 Valorização × CDI × Ibovespa")
     try:
         _ct_vs_cdi(cart, tab_c, dados_c, fund_c)
     except Exception:                     # o comparativo é complementar: nunca derruba a aba
