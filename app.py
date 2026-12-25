@@ -2186,15 +2186,43 @@ background:#3b6fd6;border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6;padding:0}
 .bzcal i{display:inline-block;width:11px;height:11px;border-radius:50%}
 .bzcal tr.tot td{font-weight:800;border-bottom:none;padding-top:7px}
 .bzcal tr.tot td.vz{color:#c23b3b}
-.bzv{border-radius:12px;padding:10px 13px;margin:4px 0 12px;font-size:.9rem;line-height:1.5;text-align:left}
-.bzv .n{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px}.bzv .n div{line-height:1.2}
-.bzv .n b{font-size:1.15rem;display:block}.bzv .n small{font-size:.72rem;opacity:.7}
-.bzg{margin:12px 0 2px;font-size:.8rem;font-weight:800;letter-spacing:.02em;display:flex;gap:6px;align-items:center}
-.bzg small{font-weight:500;opacity:.65;letter-spacing:0}
-.bzr{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:8px 0 8px 10px;border-left:3px solid;
-border-bottom:1px solid rgba(128,128,128,.12);font-size:.86rem;text-align:left}
-.bzr .v{text-align:right;white-space:nowrap}.bzr .v small,.bzr .d{font-size:.76rem;opacity:.75}
-.bzr .d{grid-column:1/-1;line-height:1.4}.bzr .d b{opacity:1}
+.bzp{text-align:left}
+.bzp .res{border-radius:20px;padding:14px;margin:4px 0 6px}
+.bzp .res .hd{display:flex;align-items:center;gap:12px}
+.bzp .res .hd .ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+font-size:1.45rem}
+.bzp .res .hd small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.bzp .res .hd b{display:block;font-size:1.2rem;line-height:1.25}
+.bzp .res .br{display:flex;gap:3px;height:10px;margin:13px 0 8px}
+.bzp .res .br i{display:block;border-radius:99px}
+.bzp .res .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;line-height:1.4}
+.bzp .res .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.bzp .res .tx{font-size:.8rem;line-height:1.45;opacity:.78;margin-top:9px;padding-top:9px;
+border-top:1px solid rgba(128,128,128,.16)}
+.bzp .gt{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:.95rem;font-weight:800}
+.bzp .gt em{font-style:normal;font-size:.74rem;border-radius:999px;padding:1px 9px;color:#fff}
+.bzp .gt small{font-size:.76rem;font-weight:500;opacity:.7;margin-left:auto}
+.bzp .gs{display:grid;gap:9px}
+.bzp .ac{border-radius:17px;padding:12px 13px 11px;min-width:0}
+.bzp .ac .tp{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bzp .ac .tp a{font-size:1.08rem;font-weight:800;text-decoration:none!important}
+.bzp .ac .tp small{display:block;font-size:.76rem;opacity:.7;line-height:1.3}
+.bzp .ac .tp .vl{text-align:right;white-space:nowrap}.bzp .ac .tp .vl b{font-size:1.08rem}
+.bzp .ac .ms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.bzp .ac .ms div{border-radius:11px;padding:6px 8px 7px;background:rgba(128,128,128,.08);min-width:0}
+.bzp .ac .ms small{display:block;font-size:.69rem;opacity:.75;line-height:1.3}
+.bzp .ac .ms b{font-size:1.02rem;line-height:1.3}
+.bzp .ac .pt{margin-top:11px;font-size:.76rem}
+.bzp .ac .pt .l{display:flex;justify-content:space-between;gap:8px}.bzp .ac .pt .l span{opacity:.78}
+.bzp .ac .pt .tr{position:relative;height:8px;border-radius:99px;background:rgba(128,128,128,.17);margin:8px 7px 3px}
+.bzp .ac .pt .tr i{position:absolute;left:0;top:0;height:8px;border-radius:99px;background:rgba(31,138,76,.42)}
+.bzp .ac .pt .tr u{box-sizing:border-box;position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;
+border-radius:50%;background:#3b6fd6;border:2px solid #fff;box-shadow:0 0 0 1px #3b6fd6}
+.bzp .ac .mt{margin-top:9px;font-size:.81rem;line-height:1.4}
+.bzp .ac .mt div{display:flex;gap:7px;margin-top:3px}.bzp .ac .mt div>b{flex:none}
+.bzp .ac .dc{border-radius:11px;padding:7px 10px;margin-top:9px;font-size:.8rem;line-height:1.4;background:rgba(59,111,214,.1)}
+.bzp .fr{border-radius:14px;padding:9px 12px;margin-top:14px;font-size:.8rem;line-height:1.45;background:rgba(128,128,128,.08)}
+@media (min-width:900px){.bzp .gs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bzme{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.15);font-size:.86rem}
 .bzme .bzme-v{margin-left:auto;text-align:right;white-space:nowrap}
 .bzme .bzme-st{display:inline-block;border-radius:9px;padding:0 7px;font-size:.72rem;font-weight:700;color:#fff;margin-top:3px}
@@ -2366,6 +2394,7 @@ def _bz_minha(tab, info, ag):
     reais = lambda v: f"R$&nbsp;{_br(v, 2 if abs(v) < 100 else 0)}"
     pct_ = lambda v: f"{_br(v, 1)}%" if pd.notna(v) else "—"
     grupos = {"comprar": [], "manter": [], "vender": [], "sem": []}
+    cores = {"comprar": "#1f8a4c", "manter": "#b7791f", "vender": "#c23b3b", "sem": "#6b7280"}
     renda, custo, fora, por_tk = 0.0, 0.0, [], []
     for c in sorted(cart, key=lambda x: -x["q"] * x["pm"]):
         tk = c["t"]
@@ -2382,12 +2411,11 @@ def _bz_minha(tab, info, ag):
         teto = l.get("Preço teto Bazin (R$)")
         if tk in vd_:
             g_ = "vender"
-            pq = (f"O dividendo, sobre o preço de hoje, ficou abaixo de {dy_min:g}% por 2 anos: a regra de venda "
-                  "de Bazin.")
+            pq = [("✕", f"O dividendo, sobre o preço de hoje, ficou abaixo de {dy_min:g}% por 2 anos: é a regra de "
+                        "venda de Bazin")]
         elif l["Bazin aprovada"]:
             g_ = "comprar"
-            pq = (f"Paga mais de {dy_min:g}% ao ano há 3 anos e o preço (R$&nbsp;{_br(l['Preço (R$)'])}) está abaixo "
-                  f"do teto" + (f" de R$&nbsp;{_br(teto)}." if pd.notna(teto) and teto > 0 else "."))
+            pq = [("✓", f"Paga mais de {dy_min:g}% ao ano há 3 anos")]
         elif pd.notna(dy3) and dy3 > 0:
             g_ = "manter"
             motivos = []
@@ -2395,50 +2423,56 @@ def _bz_minha(tab, info, ag):
                 if ok is not False:
                     continue
                 if nome.startswith("Cash-yield"):
-                    motivos.append(f"nos últimos 12 meses pagou só {pct_(dy12)} (o mínimo é {dy_min:g}%)")
+                    motivos.append(f"Nos últimos 12 meses pagou só {pct_(dy12)} (o mínimo é {dy_min:g}%)")
                 elif nome.startswith("3 últimos"):
-                    motivos.append(f"em algum dos 3 últimos anos pagou menos de {dy_min:g}%")
+                    motivos.append(f"Em algum dos 3 últimos anos pagou menos de {dy_min:g}%")
                 elif nome.startswith("Preço abaixo"):
-                    motivos.append("o preço passou do teto" + (f" de R$&nbsp;{_br(teto)}" if pd.notna(teto) and teto > 0
-                                                               else ""))
+                    motivos.append("O preço passou do teto")
                 elif nome.startswith("Dividendos regulares"):
-                    motivos.append("houve ano sem dividendo")
+                    motivos.append("Houve ano sem dividendo")
                 elif nome.startswith("Endividamento"):
-                    motivos.append("a dívida está alta")
+                    motivos.append("A dívida está alta")
                 elif nome.startswith("Empresa com lucro"):
-                    motivos.append("a empresa teve prejuízo")
+                    motivos.append("A empresa teve prejuízo")
                 else:
-                    motivos.append(esc(nome.lower()))
-            pq = ("Não comprar mais agora: " + "; ".join(motivos) + "." if motivos else
-                  "Não passa em todos os critérios de Bazin hoje: não comprar mais agora.")
+                    motivos.append(esc(nome))
+            pq = [("✕", m_) for m_ in motivos] or [("✕", "Não passa em todos os critérios de Bazin hoje")]
         else:
             g_ = "sem"
-            pq = "Não pagou dividendos nos últimos anos: fica fora do método de Bazin."
+            pq = [("–", "Não pagou dividendos nos últimos anos: fica fora do método de Bazin")]
         prox = ag[(ag["Ticker"] == tk) & ag["Ainda dá tempo"]].sort_values("Data com")
+        cor_ = cores[g_]
+        x = (f'<div class="ac" style="background:linear-gradient(165deg,{_rgba_hex(cor_, .09)} 0%,{_rgba_hex(cor_, .015)} 65%);'
+             f'border:1px solid {_rgba_hex(cor_, .26)}"><div class="tp"><div><a class="tk" href="{link_acao(tk)}" '
+             f'target="_self">{esc(tk)} ›</a><small>{ofn.qtd(c["q"])}</small></div>'
+             f'<div class="vl"><b>{reais(r_ano)}</b><small>por ano</small></div></div>')
+        if g_ != "sem":
+            tom = lambda v: "inherit" if pd.isna(v) else "#1f8a4c" if v >= dy_min else "#b7791f"
+            x += '<div class="ms">' + "".join(
+                f'<div><small>{n_}</small><b style="color:{tom(v_)}">{pct_(v_)}</b></div>'
+                for n_, v_ in (("Rende hoje", dy12), ("Média 3 anos", dy3), ("Sobre o que pagou", yoc))) + '</div>'
+        preco = l["Preço (R$)"]
+        if pd.notna(teto) and teto > 0 and pd.notna(preco):
+            esc_ = max(preco, teto) * 1.05
+            dif = (1 - preco / teto) * 100
+            x += (f'<div class="pt"><div class="l"><span>hoje R$&nbsp;{_br(preco)} · teto R$&nbsp;{_br(teto)}</span>'
+                  f'<b style="color:{"#1f8a4c" if dif >= 0 else "#b7791f"}">{_br(abs(dif), 0)}% '
+                  f'{"abaixo" if dif >= 0 else "acima"} do teto</b></div><div class="tr"><i style="width:{teto / esc_ * 100:.1f}%">'
+                  f'</i><u style="left:{preco / esc_ * 100:.1f}%"></u></div></div>')
+        x += '<div class="mt">' + "".join(f'<div><b style="color:{cor_}">{ic_}</b><span>{m_}</span></div>'
+                                          for ic_, m_ in pq) + '</div>'
         if len(prox):
-            pq += (f" 💰 Data com {prox.iloc[0]['Data com']:%d/%m}: você recebe "
-                   f"<b>{reais(prox.iloc[0]['Valor (R$)'] * c['q'])}</b>.")
+            x += (f'<div class="dc">💰 Data com em {prox.iloc[0]["Data com"]:%d/%m}: você recebe '
+                  f'<b>{reais(prox.iloc[0]["Valor (R$)"] * c["q"])}</b></div>')
         por_tk.append((tk, r_ano, yoc, g_))
-        grupos[g_].append(
-            f'<div><a class="tk" href="{link_acao(tk)}" target="_self"><b>{esc(tk)} ›</b></a> '
-            f'<span class="cr">{ofn.qtd(c["q"])}</span></div>'
-            f'<div class="v"><b>{reais(r_ano)}</b> por ano</div>'
-            f'<div class="cr" style="font-size:.76rem">rende {pct_(dy12)} hoje · {pct_(dy3)} na média de 3 anos</div>'
-            f'<div class="v"><small>{pct_(yoc)} sobre o que pagou</small></div>'
-            f'<div class="d">{pq}</div>')
+        grupos[g_].append(x + '</div>')
     n_ok = sum(len(v) for v in grupos.values())
     if not n_ok:
         st.caption("As ações da sua carteira não estão no universo analisado (mude o filtro do menu).")
         return
     yoc_t = renda / custo * 100 if custo else np.nan
-    nv, nc, nm = len(grupos["vender"]), len(grupos["comprar"]), len(grupos["manter"])
+    nv = len(grupos["vender"])
     cor = "#c23b3b" if nv else "#1f8a4c"
-    frase = (f"<b>{'Bazin venderia ' + str(nv) + (' ação' if nv == 1 else ' ações') if nv else 'Bazin manteria todas'}"
-             f".</b> " + (f"{nc} passa{'m' if nc > 1 else ''} em todos os critérios e pode{'m' if nc > 1 else ''} "
-                          f"receber mais dinheiro. " if nc else "")
-             + (f"{nm} {'fica' if nm == 1 else 'ficam'} na carteira, mas sem comprar mais por enquanto. " if nm else "")
-             + ("Bazin não vende porque o preço subiu: só quando o dividendo cai abaixo do mínimo por 2 anos ou a "
-                "empresa piora." if not nv else ""))
     rs_ = lambda v: f"R$ {_br(v, 2 if abs(v) < 100 else 0)}"
     p_renda = sorted((x for x in por_tk if x[1] > 0), key=lambda x: -x[1])
     p_yoc = sorted((x for x in por_tk if pd.notna(x[2]) and x[2] > 0), key=lambda x: -x[2])
@@ -2453,20 +2487,33 @@ def _bz_minha(tab, info, ag):
              ("🧺", "Ações", n_ok, "na análise de Bazin", "#7c3aed", [x[0] for x in p_all],
               {"vals": {x[0]: rot_g[x[3]] for x in p_all}}),
              _bz_a_receber(cart)])
-    h = f'<div class="bzv" style="background:{cor}12;border-left:4px solid {cor}">{frase}</div>'
-    cab = {"comprar": ("✅ Pode comprar mais", "#1f8a4c", "passa em todos os critérios"),
-           "manter": ("🟡 Manter, sem comprar mais", "#b7791f", "falta algum critério"),
-           "vender": ("🔴 Bazin venderia", "#c23b3b", "regra de venda"),
-           "sem": ("⚪ Sem dividendos", "#6b7280", "fora do método")}
-    for g_ in ("vender", "comprar", "manter", "sem"):
-        if grupos[g_]:
-            tit, cor_, sub = cab[g_]
-            h += f'<div class="bzg" style="color:{cor_}">{tit} · {len(grupos[g_])} <small>{sub}</small></div>'
-            h += "".join(f'<div class="bzr" style="border-left-color:{cor_}">{x}</div>' for x in grupos[g_])
-    st.markdown(BZT_CSS + h, unsafe_allow_html=True)
-    st.caption("**Por ano:** sua quantidade × o dividendo médio dos últimos 3 anos. **Rende hoje:** dividendo ÷ "
-               "preço de hoje. **Sobre o que pagou:** dividendo ÷ o seu preço médio (quem comprou barato recebe mais)."
-               + (f" Fora da análise (não são ações do universo escolhido): {', '.join(fora)}." if fora else ""))
+    cab = {"comprar": ("Pode comprar mais", "passa em tudo", "pode receber mais dinheiro", "podem receber mais dinheiro"),
+           "manter": ("Manter, sem comprar mais", "falta critério", "fica, sem comprar mais", "ficam, sem comprar mais"),
+           "vender": ("Bazin venderia", "regra de venda", "está na regra de venda", "estão na regra de venda"),
+           "sem": ("Sem dividendos", "fora do método", "não paga dividendos", "não pagam dividendos")}
+    usados = [g_ for g_ in ("vender", "comprar", "manter", "sem") if grupos[g_]]
+    titulo = f"Venderia {nv} {'ação' if nv == 1 else 'ações'}" if nv else (
+        "Nenhuma na regra de venda" if grupos["sem"] else "Manteria todas")
+    h = (f'<div class="bzp"><div class="res" style="background:linear-gradient(165deg,{_rgba_hex(cor, .12)} 0%,'
+         f'{_rgba_hex(cor, .02)} 60%);border:1px solid {_rgba_hex(cor, .28)}"><div class="hd"><span class="ic" '
+         f'style="background:{_rgba_hex(cor, .15)}">📗</span><div><small>O que Bazin faria</small>'
+         f'<b style="color:{cor}">{titulo}</b></div></div><div class="br">'
+         + "".join(f'<i style="flex:{len(grupos[g_])};background:{cores[g_]}"></i>' for g_ in usados)
+         + '</div><div class="lg">'
+         + "".join(f'<span><i style="background:{cores[g_]}"></i><b>{len(grupos[g_])}</b> '
+                   f'{cab[g_][2 if len(grupos[g_]) == 1 else 3]}</span>' for g_ in usados) + '</div>'
+         f'<div class="tx">Bazin não vende porque o preço subiu: só quando o dividendo fica abaixo de {dy_min:g}% por '
+         '2 anos ou a empresa piora.</div></div>')
+    for g_ in usados:
+        h += (f'<div class="gt" style="color:{cores[g_]}">{cab[g_][0]} <em style="background:{cores[g_]}">{len(grupos[g_])}'
+              f'</em><small>{cab[g_][1]}</small></div><div class="gs">' + "".join(grupos[g_]) + '</div>')
+    if fora:
+        h += (f'<div class="fr">🔎 <b>Fora desta análise:</b> {esc(", ".join(fora))}. Não '
+              f'{"está" if len(fora) == 1 else "estão"} no universo de ações escolhido na barra lateral.</div>')
+    st.markdown(BZT_CSS + h + '</div>', unsafe_allow_html=True)
+    st.caption(f"**Por ano:** sua quantidade × o dividendo médio de 3 anos. **Rende hoje:** dividendos de 12 meses ÷ preço "
+               f"de hoje. **Sobre o que pagou:** dividendo médio ÷ seu preço médio. Verde = {dy_min:g}% ou mais. "
+               "**Régua:** faixa verde até o preço teto, ponto azul no preço de hoje.")
 
 
 def _bz_teto(tab):
