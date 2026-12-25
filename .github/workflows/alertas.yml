@@ -2,8 +2,10 @@ name: Alertas do Sr. Mercado
 
 on:
   schedule:
-    - cron: "17 16 * * 1-5"   # 13h17 em Brasília (meio do pregão)
-    - cron: "23 21 * * 1-5"   # 18h23 em Brasília (depois do fechamento)
+    # O GitHub atrasa de 4 a 5 horas; há vários horários e .github/scripts/turno.py deixa passar só uma
+    # execução durante o pregão (11h às 18h15) e uma depois do fechamento.
+    - cron: "47 9,11,13,15 * * 1-5"    # alvo: meio do pregão
+    - cron: "43 17,19,21,23 * * 1-5"   # alvo: depois do fechamento
   workflow_dispatch: {}       # permite rodar na mão pela aba Actions do GitHub
 
 permissions:
@@ -19,15 +21,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main              # a versão mais recente, mesmo se a execução ficou na fila
+
+      - name: Ver se este horário ainda precisa rodar
+        id: turno
+        if: github.event_name == 'schedule'
+        run: python3 .github/scripts/turno.py alertas alertas/estado.json
 
       - uses: actions/setup-python@v5
+        if: steps.turno.outputs.rodar != 'false'
         with:
           python-version: "3.12"
 
       - name: Instalar dependências
+        if: steps.turno.outputs.rodar != 'false'
         run: pip install "yfinance>=0.2.50" "pandas>=2.0" "numpy>=1.24"
 
       - name: Verificar a lista e notificar
+        if: steps.turno.outputs.rodar != 'false'
         env:
           # Para trocar o tópico sem editar este arquivo, crie um secret NTFY_TOPIC no repositório.
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC || 'quedas-b3-fb2ecbbaba94' }}
@@ -35,11 +47,15 @@ jobs:
         run: python alertas.py
 
       - name: Salvar estado
+        if: steps.turno.outputs.rodar != 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add alertas/
           if git diff --cached --quiet; then echo "Nada a salvar"; exit 0; fi
           git commit -m "Alertas: verificação de $(TZ=America/Sao_Paulo date '+%d/%m %H:%M')"
-          git pull --rebase --quiet
-          git push
+          for i in 1 2 3; do
+            if git pull --rebase --quiet && git push; then exit 0; fi
+            sleep 10
+          done
+          echo "Não consegui salvar no GitHub."; exit 1
