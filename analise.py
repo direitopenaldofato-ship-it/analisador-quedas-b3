@@ -70,17 +70,11 @@ BESST: dict[str, dict] = {
 }
 
 
-def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:
-    """Baixa candles diários do Yahoo Finance. Devolve {ticker: DataFrame OHLCV}."""
-    simbolos = [f"{t.strip().upper()}.SA" for t in tickers if t.strip()]
-    if not simbolos:
-        return {}
-    try:
-        bruto = yf.download(simbolos, period=periodo, interval="1d", group_by="ticker",
-                            auto_adjust=False, progress=False, threads=True)
-    except Exception:
-        bruto = pd.DataFrame()
+def _separar(bruto: pd.DataFrame | None, simbolos: list[str]) -> dict[str, pd.DataFrame]:
+    """Separa por ação o que o Yahoo devolveu, só com quem tem histórico suficiente."""
     dados: dict[str, pd.DataFrame] = {}
+    if bruto is None:
+        return dados
     for s in simbolos:
         try:
             df = bruto[s] if isinstance(bruto.columns, pd.MultiIndex) else bruto
@@ -92,6 +86,30 @@ def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:
         if len(df) >= 30:
             df.attrs["fonte"] = "Yahoo"
             dados[s.removesuffix(".SA")] = df
+    return dados
+
+
+def baixar(tickers: list[str], periodo: str = "2y") -> dict[str, pd.DataFrame]:
+    """Baixa candles diários do Yahoo Finance. Devolve {ticker: DataFrame OHLCV}."""
+    simbolos = [f"{t.strip().upper()}.SA" for t in tickers if t.strip()]
+    if not simbolos:
+        return {}
+    try:
+        bruto = yf.download(simbolos, period=periodo, interval="1d", group_by="ticker",
+                            auto_adjust=False, progress=False, threads=True)
+    except Exception:
+        bruto = pd.DataFrame()
+    dados = _separar(bruto, simbolos)
+
+    # Falha pontual (ex.: "database is locked" no cache do yfinance): tenta de novo só essas, uma de cada vez.
+    # Se faltar muita coisa, é bloqueio do Yahoo: vai direto para a reserva.
+    de_novo = [s for s in simbolos if s.removesuffix(".SA") not in dados]
+    if de_novo and len(de_novo) <= 5:
+        try:
+            dados.update(_separar(yf.download(de_novo, period=periodo, interval="1d", group_by="ticker",
+                                              auto_adjust=False, progress=False, threads=False), de_novo))
+        except Exception:
+            pass
 
     # Reserva: o que o Yahoo não entregou (limite de acesso, erro) vem do Investidor10.
     faltam = [s.removesuffix(".SA") for s in simbolos if s.removesuffix(".SA") not in dados]

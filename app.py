@@ -42,17 +42,26 @@ VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos),
 from pathlib import Path
 
 from PIL import Image
-import streamlit.components.v1 as components
 
 _ICONE = Path(__file__).parent / "static" / "icone-512.png"
 st.set_page_config(page_title="Quedas B3", page_icon=Image.open(_ICONE) if _ICONE.exists() else "📈",
                    layout="wide", initial_sidebar_state="auto")
 
+def _script(html: str) -> None:
+    """Executa um <script> na página (sem nada visível). st.iframe substitui components.html, que o Streamlit vai
+    remover; nas versões antigas, sem st.iframe, usa o recurso anterior."""
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=1)
+    else:
+        import streamlit.components.v1 as components
+        components.html(html, height=0)
+
+
 # Ícone e nome para "Adicionar à Tela de Início" no iPhone. No Streamlit Cloud o app roda dentro de uma
 # página externa (mesmo domínio); o Safari lê o apple-touch-icon dessa página, então o inserimos lá.
 URL_ICONE = ("https://raw.githubusercontent.com/direitopenaldofato-ship-it/analisador-quedas-b3/main/"
              "static/icone-180.png?v=3")
-components.html(f"""<script>
+_script(f"""<script>
 for (const w of [window.parent, window.top]) {{
   try {{
     const d = w.document, h = d.head;
@@ -87,7 +96,7 @@ for (const w of [window.parent, window.top]) {{
     }}
   }} catch (e) {{}}
 }}
-</script>""", height=0)
+</script>""")
 
 # Detecta celular pelo navegador (iPhone, Android) para simplificar o layout.
 try:
@@ -6067,7 +6076,7 @@ def sincronizar_carteira():
     nonce = "" if st.session_state.get("cart_auth") else st.session_state.setdefault("_ct_n", 0)
     if not st.session_state.get("cart_auth"):
         st.session_state["_ct_n"] += 1
-    components.html(f"""<script>
+    _script(f"""<script>
 (function () {{
   const K = "{ct.COOKIE}", auth = {auth}, val = "{v}", n_ = "{nonce}";
   let W = window, D = document;
@@ -6116,7 +6125,7 @@ def sincronizar_carteira():
   gravar(fim);
   entregar(fim);
 }})();
-</script>""", height=0)
+</script>""")
 
 
 # ---------------- Painel do topo ----------------
@@ -8576,8 +8585,8 @@ def _of_autorizado(cfg) -> bool:
 def _of_cookie(valor):
     """Grava (ou apaga) o cookie do aparelho autorizado."""
     idade = 34560000 if valor else 0
-    components.html(f"""<script>(function(){{let D=document;try{{D=window.parent.document}}catch(e){{}}
-D.cookie="{OF_COOKIE}={valor or ''}; path=/; SameSite=Lax; Secure; max-age={idade}";}})();</script>""", height=0)
+    _script(f"""<script>(function(){{let D=document;try{{D=window.parent.document}}catch(e){{}}
+D.cookie="{OF_COOKIE}={valor or ''}; path=/; SameSite=Lax; Secure; max-age={idade}";}})();</script>""")
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
