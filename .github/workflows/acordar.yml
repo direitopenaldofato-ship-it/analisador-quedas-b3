@@ -2,17 +2,24 @@ name: Manter o app acordado
 
 # O Streamlit Community Cloud põe o app para dormir depois de 12 horas sem visitas; aí ele demora a abrir.
 # Um navegador abre o app (e o acorda, se for preciso). Agendado a cada 2 horas porque o GitHub atrasa e pula horários.
+# Depois, o vigia (robos.py) confere os outros robôs e avisa no iPhone se algum parou ou falhou.
 on:
   schedule:
     - cron: "23 */2 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      testar:
+        description: "Mandar um aviso de teste ao iPhone"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write             # para salvar alertas/vigia.json (só quando manda um aviso)
+  actions: read               # para ver as execuções dos outros robôs
 
 concurrency:
   group: acordar
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   acordar:
@@ -20,6 +27,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -28,6 +37,7 @@ jobs:
           npm install --no-save --prefix .github/scripts playwright@1
           npx --prefix .github/scripts playwright install --with-deps chromium
       - name: Abrir o app
+        id: abrir
         run: node .github/scripts/acordar.js "https://mf3w3eg8vb2if7gqsqeq7w.streamlit.app/"
       - name: Guardar a tela, se falhou
         if: failure()
@@ -36,3 +46,26 @@ jobs:
           name: tela-acordar
           path: acordar.png
           if-no-files-found: ignore
+      - name: Vigiar os outros robôs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ABRIU: ${{ steps.abrir.outcome }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC || 'quedas-b3-fb2ecbbaba94' }}
+          TESTAR: ${{ inputs.testar }}
+        run: |
+          if [ "$TESTAR" = "true" ]; then python3 robos.py testar; fi
+          python3 robos.py vigiar
+      - name: Salvar o que já foi avisado
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f alertas/vigia.json ]; then git add alertas/vigia.json; fi
+          if git diff --cached --quiet; then echo "Nada a salvar"; exit 0; fi
+          git commit -m "Vigia: aviso de $(TZ=America/Sao_Paulo date '+%d/%m %H:%M')"
+          for i in 1 2 3; do
+            if git pull --rebase --quiet && git push; then exit 0; fi
+            sleep 10
+          done
+          echo "Não consegui salvar no GitHub."; exit 1

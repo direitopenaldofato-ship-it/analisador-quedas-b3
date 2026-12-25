@@ -5,6 +5,7 @@ import recomendacao as rc
 import sr_mercado as sm
 import dividendos as dv
 import ranking as rk
+import robos as rbs
 import hoje as hj
 import oficiais as of
 import openfinance as ofn
@@ -35,7 +36,7 @@ import pipeline as pl
 
 # O Streamlit Cloud recarrega o app.py a cada atualização, mas mantém os módulos auxiliares na memória.
 # Recarregar aqui garante que uma nova versão publicada use sempre o código novo.
-for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn):
+for _m in (do, i10, a, g, gd, bd, bz, pl, pc, rc, sm, dv, rk, se, lv, fi, pm, ptl, ct, qd, of, rb, hj, ofn, rbs):
     importlib.reload(_m)
 VERSAO_DADOS = 6   # mude ao alterar os dados baixados (preços ou fundamentos), para invalidar o cache
 
@@ -435,6 +436,37 @@ with sb.expander("⚙️ Exibição e dados"):
         st.toast("Buscando dados novos…")
     st.button("↩️ Restaurar padrões", on_click=_sb_restaurar, width="stretch",
               help="Volta ao BESST, renda fixa de 12%, yield mínimo de 6% e sem filtros.")
+
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def _robos_execucoes():
+    return rbs.execucoes()
+
+
+def _quadro_robos():
+    """Última execução de cada robô do GitHub (regras em robos.py, as mesmas do vigia que avisa no iPhone)."""
+    from datetime import datetime
+    from html import escape
+    estado, _ = carregar_alertas()
+    sit = rbs.situacao(datetime.now(rbs.BRT), (estado or {}).get("atualizado"), do.atualizado("b3"),
+                       _robos_execucoes())
+    ruins = sum(s["estado"] in ("atrasado", "falhou") for s in sit)
+    with sb.expander("🤖 Robôs" + (f" · 🔴 {ruins} com problema" if ruins else "")):
+        icone = {"ok": "🟢", "atrasado": "🔴", "falhou": "🔴", "sem": "⚪"}
+        st.markdown('<div class="sbs">' + "".join(
+            f'<div class="ln"><span>{icone[s["estado"]]} {escape(s["nome"])}</span></div>'
+            f'<div class="ln" style="margin-bottom:7px"><span style="opacity:.7">{escape(s["ultima"])}</span>'
+            f'<span class="{"av" if s["estado"] in ("atrasado", "falhou") else "ok" if s["estado"] == "ok" else ""}">'
+            f'{s["texto"]}</span></div>' for s in sit) + '</div>', unsafe_allow_html=True)
+        st.caption("Última execução, no horário de Brasília. Se um robô parar ou falhar, você recebe um aviso no "
+                   "iPhone pelo mesmo tópico do ntfy dos alertas.")
+
+
+try:
+    _quadro_robos()
+except Exception:                    # o quadro é só informativo: nunca derruba o app
+    pass
 
 with sb.expander("❓ Como usar"):
     st.markdown(
@@ -8826,7 +8858,7 @@ if aba_graham.open:
         lista_sr_mercado(tab, dados, _ib, hist, novas)
         with st.expander("🔔 Receber alertas no iPhone"):
             st.markdown(
-                "Um robô no GitHub confere a lista **em todo dia útil às 13h17 e às 18h23** (horário de Brasília) e "
+                "Um robô no GitHub confere a lista **em todo dia útil, uma vez durante o pregão e outra depois do fechamento,** e "
                 "avisa quando uma ação dos **5 setores do BESST** entra na lista do Sr. Mercado deprimido. Para receber no iPhone:\n"
                 "1. Instale o app gratuito **ntfy** na App Store.\n"
                 "2. Abra o ntfy, toque em **+**, cole o tópico abaixo e toque em **Subscribe**. Não precisa de conta.\n"

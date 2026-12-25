@@ -219,7 +219,7 @@ gráficos menores e que não "prendem" o dedo ao rolar. Dá para ligar e desliga
 Para ficar leve no celular, **só a aba aberta é calculada e enviada** (cada toque responde em cerca de meio segundo),
 e a aba fica no endereço: tocar num ticker abre a análise e mantém você na mesma aba. Uma linha no topo mostra se
 os dados estão em dia (cotações, proventos da B3, balanços da CVM) ou o que está atrasado e o que isso afeta. O
-workflow `acordar.yml` abre o app a cada 4 horas, para o Streamlit Cloud não colocá-lo para dormir (o que faz a
+workflow `acordar.yml` abre o app a cada 2 horas, para o Streamlit Cloud não colocá-lo para dormir (o que faz a
 primeira abertura demorar).
 
 Para abrir no iPhone em qualquer lugar, publique de graça no **Streamlit Community Cloud**:
@@ -234,7 +234,10 @@ abra o endereço "Network URL" que o terminal mostra (ex.: `http://192.168.0.10:
 
 ## Alertas no iPhone
 
-Um robô no GitHub Actions (`.github/workflows/alertas.yml`) roda `alertas.py` em todo dia útil às 13h17 e às 18h23 (horário de Brasília). Quando uma ação dos 5 setores do BESST **entra** na lista do Sr. Mercado deprimido, ele manda uma notificação pelo [ntfy](https://ntfy.sh). O estado da lista fica em `alertas/estado.json` e o histórico em `alertas/historico.csv`.
+Um robô no GitHub Actions (`.github/workflows/alertas.yml`) roda `alertas.py` em todo dia útil, uma vez durante o pregão e outra depois do fechamento (há vários horários, porque o GitHub atrasa; `turno.py` deixa rodar só um por janela). Quando uma ação dos 5 setores do BESST **entra** na lista do Sr. Mercado deprimido, ele manda uma notificação pelo [ntfy](https://ntfy.sh). O estado da lista fica em `alertas/estado.json` e o histórico em `alertas/historico.csv`.
+
+**Vigia:** o `acordar.yml` também roda `robos.py`, que confere os outros robôs e avisa no iPhone (mesmo tópico do ntfy) se algum
+parar ou falhar, no máximo uma vez por dia para cada um. O quadro **Robôs**, na barra lateral, mostra a última execução.
 
 Para receber os avisos: instale o app **ntfy** na App Store, toque em **+** e assine o tópico `quedas-b3-fb2ecbbaba94`. Para usar um tópico privado, crie o secret `NTFY_TOPIC` no repositório.
 
@@ -247,7 +250,7 @@ Para receber os avisos: instale o app **ntfy** na App Store, toque em **+** e as
 | Dividendos dos anos anteriores | Yahoo Finance | Investidor10 |
 | Cotações, LPA e VPA | Yahoo Finance | Investidor10 |
 
-Os dados da CVM e da B3 são baixados todo dia às 6h37 (Brasília) pelo workflow `.github/workflows/dados.yml`,
+Os dados da CVM e da B3 são baixados uma vez por dia, a partir das 5h (Brasília), pelo workflow `.github/workflows/dados.yml`,
 que roda `atualizar_dados.py` e salva `data/cvm_fundamentos.json` e `data/proventos_b3.json` no repositório.
 O app e os alertas só leem esses arquivos, então ficam rápidos e não dependem de a CVM ou a B3 estarem no ar.
 Como a B3 mostra só cerca de um ano de proventos, o arquivo vai acumulando o histórico a cada execução.
