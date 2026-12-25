@@ -2629,7 +2629,7 @@
 "0m": [
 2,
 3,
-9,
+8,
 0,
 0
 ]
@@ -2679,8 +2679,8 @@
 },
 "UGPA3": {
 "alvo_maior": 46.0,
-"alvo_mediano": 38.5,
-"alvo_medio": 38.7,
+"alvo_mediano": 39.0,
+"alvo_medio": 38.75,
 "alvo_menor": 29.5,
 "indicacoes": {
 "-1m": [
@@ -2712,7 +2712,7 @@
 0
 ]
 },
-"n_analistas": 16,
+"n_analistas": 15,
 "nota_media": 2.25,
 "recomendacao": "buy"
 },
@@ -2756,10 +2756,10 @@
 "recomendacao": "hold"
 },
 "VALE3": {
-"alvo_maior": 115.34,
-"alvo_mediano": 79.3,
-"alvo_medio": 80.6,
-"alvo_menor": 57.61,
+"alvo_maior": 115.23,
+"alvo_mediano": 79.22,
+"alvo_medio": 80.52,
+"alvo_menor": 57.55,
 "indicacoes": {
 "-1m": [
 2,
@@ -3029,6 +3029,6 @@
 "recomendacao": "buy"
 }
 },
-"atualizado": "2026-12-24",
+"atualizado": "2026-12-25",
 "fonte": "Yahoo Finance · consenso de analistas"
 }
