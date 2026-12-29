@@ -1,35 +1,35 @@
 {
- "atualizado": "2026-12-28T17:23-03:00",
+ "atualizado": "2026-12-28T22:18-03:00",
  "universo": "BESST",
  "lista": {
   "ABCB4": {
    "ticker": "ABCB4",
    "selo": "Graham + Bazin",
-   "preco": 23.64,
-   "da_max_52s": -20.8,
-   "margem_graham": 122.2,
+   "preco": 23.58,
+   "da_max_52s": -21.0,
+   "margem_graham": 122.7,
    "preco_teto_bazin": 33.89,
-   "margem_bazin": 43.3,
+   "margem_bazin": 43.7,
    "dy_3a": 8.6
   },
   "CMIG4": {
    "ticker": "CMIG4",
    "selo": "Graham + Bazin",
-   "preco": 10.77,
-   "da_max_52s": -22.0,
-   "margem_graham": 83.7,
+   "preco": 10.8,
+   "da_max_52s": -21.8,
+   "margem_graham": 80.9,
    "preco_teto_bazin": 22.07,
-   "margem_bazin": 104.9,
+   "margem_bazin": 104.3,
    "dy_3a": 12.3
   },
   "BBAS3": {
    "ticker": "BBAS3",
    "selo": "Graham",
-   "preco": 14.54,
-   "da_max_52s": -47.3,
-   "margem_graham": 156.0,
+   "preco": 14.55,
+   "da_max_52s": -47.2,
+   "margem_graham": 155.8,
    "preco_teto_bazin": 29.25,
-   "margem_bazin": 101.2,
+   "margem_bazin": 101.0,
    "dy_3a": 12.1
   },
   "BBDC3": {
@@ -45,41 +45,41 @@
   "BBDC4": {
    "ticker": "BBDC4",
    "selo": "Graham",
-   "preco": 14.33,
+   "preco": 14.34,
    "da_max_52s": -37.1,
-   "margem_graham": 118.4,
+   "margem_graham": 118.3,
    "preco_teto_bazin": 23.56,
-   "margem_bazin": 64.4,
+   "margem_bazin": 64.3,
    "dy_3a": 9.9
   },
   "ITSA4": {
    "ticker": "ITSA4",
    "selo": "Graham",
-   "preco": 12.84,
-   "da_max_52s": -22.4,
-   "margem_graham": 42.0,
+   "preco": 12.86,
+   "da_max_52s": -22.2,
+   "margem_graham": 41.8,
    "preco_teto_bazin": 15.92,
-   "margem_bazin": 24.0,
+   "margem_bazin": 23.8,
    "dy_3a": 7.4
   },
   "EGIE3": {
    "ticker": "EGIE3",
    "selo": "Graham",
-   "preco": 26.06,
+   "preco": 26.04,
    "da_max_52s": -32.2,
-   "margem_graham": 27.5,
+   "margem_graham": 27.6,
    "preco_teto_bazin": 29.33,
-   "margem_bazin": 12.6,
+   "margem_bazin": 12.7,
    "dy_3a": 6.8
   },
   "ITUB4": {
    "ticker": "ITUB4",
    "selo": "Graham",
-   "preco": 39.32,
+   "preco": 39.34,
    "da_max_52s": -22.1,
-   "margem_graham": 13.2,
+   "margem_graham": 13.1,
    "preco_teto_bazin": 42.81,
-   "margem_bazin": 8.9,
+   "margem_bazin": 8.8,
    "dy_3a": 6.5
   }
  }
