@@ -736,8 +736,8 @@
 },
 "CSMG3": {
 "alvo_maior": 91.0,
-"alvo_mediano": 76.3,
-"alvo_medio": 76.39,
+"alvo_mediano": 76.8,
+"alvo_medio": 76.55,
 "alvo_menor": 65.0,
 "indicacoes": {
 "-1m": [
@@ -1042,7 +1042,7 @@
 "ENGI11": {
 "alvo_maior": 93.0,
 "alvo_mediano": 66.4,
-"alvo_medio": 68.97,
+"alvo_medio": 69.36,
 "alvo_menor": 55.0,
 "indicacoes": {
 "-1m": [
@@ -1081,7 +1081,7 @@
 "EQTL3": {
 "alvo_maior": 69.0,
 "alvo_mediano": 51.9,
-"alvo_medio": 53.28,
+"alvo_medio": 53.35,
 "alvo_menor": 44.0,
 "indicacoes": {
 "-1m": [
@@ -1972,8 +1972,8 @@
 ]
 },
 "n_analistas": 10,
-"nota_media": 2.2,
-"recomendacao": "buy"
+"nota_media": null,
+"recomendacao": "none"
 },
 "PRIO3": {
 "alvo_maior": 80.0,
@@ -2362,14 +2362,14 @@
 ]
 },
 "n_analistas": 11,
-"nota_media": null,
-"recomendacao": "none"
+"nota_media": 3.36364,
+"recomendacao": "hold"
 },
 "SBSP3": {
 "alvo_maior": 38.0,
 "alvo_mediano": 35.0,
-"alvo_medio": 34.73,
-"alvo_menor": 32.0,
+"alvo_medio": 34.79,
+"alvo_menor": 32.8,
 "indicacoes": {
 "-1m": [
 5,
@@ -2401,8 +2401,8 @@
 ]
 },
 "n_analistas": 16,
-"nota_media": null,
-"recomendacao": "none"
+"nota_media": 1.3125,
+"recomendacao": "strong_buy"
 },
 "SLCE3": {
 "alvo_maior": 23.0,
@@ -2756,10 +2756,10 @@
 "recomendacao": "hold"
 },
 "VALE3": {
-"alvo_maior": 115.26,
-"alvo_mediano": 79.25,
-"alvo_medio": 80.55,
-"alvo_menor": 57.57,
+"alvo_maior": 115.65,
+"alvo_mediano": 79.51,
+"alvo_medio": 80.82,
+"alvo_menor": 57.76,
 "indicacoes": {
 "-1m": [
 2,
@@ -3029,6 +3029,6 @@
 "recomendacao": "buy"
 }
 },
-"atualizado": "2026-12-28",
+"atualizado": "2026-12-29",
 "fonte": "Yahoo Finance · consenso de analistas"
 }
