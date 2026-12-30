@@ -5862,18 +5862,35 @@ background:linear-gradient(170deg,var(--t) 0%,rgba(128,128,128,0) 42%);box-shado
 .hjk .v{font-size:2.05rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .hjk .pl{border-radius:999px;padding:3px 10px;color:#fff;font-weight:800;font-size:.86rem;font-variant-numeric:tabular-nums}
 .hjk .dd{font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
-.hjk .mvh{display:flex;justify-content:space-between;font-size:.66rem;opacity:.6;font-weight:800;text-transform:uppercase;
-letter-spacing:.05em;margin-bottom:2px}
-.hjk .mr{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 60px;align-items:center;gap:8px;padding:5px 0;
-text-decoration:none!important;color:inherit!important;border-bottom:1px solid rgba(128,128,128,.1)}
-.hjk .mr:last-child{border-bottom:none}
-.hjk .mr b{font-size:.8rem;font-weight:800}
-.hjk .br{position:relative;height:10px;border-radius:5px;background:rgba(128,128,128,.09)}
-.hjk .br:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid rgba(128,128,128,.45)}
-.hjk .br i{position:absolute;top:0;bottom:0;border-radius:5px;min-width:3px}
-.hjk .vl{font-size:.8rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
-.hjk .mr small{font-size:.7rem;opacity:.62;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.hjk .nt{font-size:.68rem;opacity:.58;margin-top:4px}
+.hjk .mvt{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.62;margin-top:2px}
+.hjk .mvx{font-size:.74rem;opacity:.68;line-height:1.35;margin-top:1px}
+.hjk .mvf{font-size:.86rem;line-height:1.45;margin:7px 0 6px}
+.hjk .mvs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.hjk .mvs span{border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .mvc,.hjk .mr,.hjk .mvo{display:grid;grid-template-columns:64px minmax(0,1fr) 68px;align-items:center;gap:8px}
+.hjk .mvc{font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;opacity:.55;padding-bottom:4px;
+border-bottom:1px solid rgba(128,128,128,.16)}
+.hjk .mvc .ax{display:grid;grid-template-columns:1fr 1fr}
+.hjk .mvc .ax em{font-style:normal;white-space:nowrap}
+.hjk .mvc .ax em:first-child{text-align:right;padding-right:6px}
+.hjk .mvc .ax em:last-child{padding-left:6px}
+.hjk .mvc>span:last-child{text-align:right}
+.hjk .mr{padding:6px 0;text-decoration:none!important;color:inherit!important;border-bottom:1px solid rgba(128,128,128,.1)}
+.hjk .mvl .mr:last-child{border-bottom:none}
+.hjk .mr .tk{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.hjk .mr .tk b{font-size:.8rem;font-weight:800}
+.hjk .mr .tk small{font-size:.68rem;opacity:.62;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.hjk .br{position:relative;height:12px;border-radius:3px;background:rgba(128,128,128,.08)}
+.hjk .br:before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1.5px solid rgba(128,128,128,.5)}
+.hjk .br i{position:absolute;top:0;bottom:0;min-width:2px}
+.hjk .br i.p{border-radius:0 4px 4px 0}
+.hjk .br i.n{border-radius:4px 0 0 4px}
+.hjk .vl{font-size:.84rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hjk .mvo{padding:8px 0 2px;border-top:1.5px solid rgba(128,128,128,.38)}
+.hjk .mvo span{grid-column:1/3;font-size:.8rem;font-weight:800}
+.hjk .mvo small{font-weight:600;opacity:.62;margin-left:4px}
+.hjk .mvd{font-size:.78rem;line-height:1.5;border-radius:12px;padding:8px 11px;margin-top:9px;background:rgba(124,58,237,.07)}
+.hjk .mvd+.mvd{margin-top:6px}
 .hjk .t2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .hjk .tl{display:block;border-radius:15px;padding:10px 11px;text-decoration:none!important;color:inherit!important;min-width:0;
 border:1px solid rgba(128,128,128,.12)}
@@ -5939,6 +5956,107 @@ text-decoration:none!important;border:1px solid}
 _DIAS_SEM = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 _MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
               "novembro", "dezembro"]
+
+
+def _quem_mexeu(mv, dia, tab_c, esc, link_acao, _rs) -> str:
+    """Gráfico "Quem mexeu na carteira": a barra de cada ação é o quanto ela somou ou tirou do valor da carteira,
+    em reais. A soma das linhas fecha com o saldo do dia, e uma dica explica a variação grande que pesou pouco
+    (ou o contrário) e a queda de ação que ficou ex-dividendo."""
+    VERDE, VERM, CINZA = "#1f8a4c", "#c23b3b", "#8a8f98"
+    sinal = lambda x: "" if abs(x) < 0.005 else "+" if x > 0 else "−"
+    rs = lambda x: _rs(x).replace(" ", "\u00a0")           # "R$ 1,64" nunca quebra entre o R$ e o número
+    reais = lambda x: f"{sinal(x)}{rs(x)}"
+    cor = lambda x: VERDE if x >= 0.005 else VERM if x <= -0.005 else CINZA
+    peso = lambda p: "menos de 1%" if pd.notna(p) and p < 1 else f"{_br(p, 0)}%" if pd.notna(p) else "—"
+
+    # ação que ficou ex-dividendo no dia: a data com foi o pregão anterior ao da cotação
+    exdiv = {}
+    try:
+        datas = tab_c.set_index("Ticker")["Data"]
+        for _, r in mv.iterrows():
+            t_ = r["Ticker"]
+            if t_ not in datas.index or float(r["Dia %"]) >= 0:
+                continue
+            ant = fer.pregao_anterior(pd.Timestamp(datas[t_]).date()).isoformat()
+            v_ = sum(float(i[1]) for i in (do.proventos(t_) or {}).get("itens", []) if i[0] == ant)
+            if v_ > 0:
+                ontem = float(r["Preço (R$)"]) / (1 + float(r["Dia %"]) / 100)
+                exdiv[t_] = (ant, v_, (float(r["Preço (R$)"]) + v_) / ontem * 100 - 100)
+    except Exception:
+        exdiv = {}
+
+    sub = mv[mv["R$ dia"] >= 0.005]
+    cai = mv[mv["R$ dia"] <= -0.005]
+    linhas = [r for _, r in mv.iterrows()]
+    outras = None
+    if len(linhas) > 8:                                    # as 4 que mais somaram, as 4 que mais tiraram e o resto junto
+        meio = mv.iloc[4:-4]
+        outras = (len(meio), float(meio["R$ dia"].sum()))
+        linhas = linhas[:4] + [None] + linhas[-4:]
+    escala = max([abs(float(r["R$ dia"])) for r in linhas if r is not None] + ([abs(outras[1])] if outras else []) + [0.01])
+
+    def barra(x):
+        w = abs(x) / escala * 50
+        lado = f"left:50%;width:{w:.1f}%" if x >= 0 else f"left:{50 - w:.1f}%;width:{w:.1f}%"
+        return f'<span class="br"><i class="{"p" if x >= 0 else "n"}" style="{lado};background:{cor(x)}"></i></span>'
+
+    # frase do dia: quem mais tirou e quem mais somou
+    partes = []
+    if len(cai):
+        r = cai.iloc[-1]
+        partes.append(f'<b>{esc(r["Ticker"])}</b> foi quem mais tirou (<b style="color:{VERM}">{reais(r["R$ dia"])}</b>)')
+    if len(sub):
+        r = sub.iloc[0]
+        partes.append(f'<b>{esc(r["Ticker"])}</b> {"quem" if partes else "foi quem"} mais somou '
+                      f'(<b style="color:{VERDE}">{reais(r["R$ dia"])}</b>)')
+    frase = (" e ".join(partes) + ".") if partes else "Nenhuma ação mexeu na carteira."
+    chips = ""
+    if len(sub):
+        chips += (f'<span style="background:{_rgba_hex(VERDE, .12)};color:{VERDE}">▲ {len(sub)} '
+                  f'subi{"ram" if len(sub) > 1 else "u"} · {reais(sub["R$ dia"].sum())}</span>')
+    if len(cai):
+        chips += (f'<span style="background:{_rgba_hex(VERM, .12)};color:{VERM}">▼ {len(cai)} '
+                  f'caí{"ram" if len(cai) > 1 else "u"} · {reais(cai["R$ dia"].sum())}</span>')
+    paradas = len(mv) - len(sub) - len(cai)
+    if paradas:
+        chips += f'<span style="background:rgba(128,128,128,.12)">＝ {paradas} sem mudança</span>'
+
+    h = (f'<div class="mv"><div class="mvt">Quem mexeu na carteira {ROT_DIA}</div>'
+         '<div class="mvx">A barra mostra quanto cada ação somou ou tirou do valor da carteira, em reais.</div>'
+         f'<div class="mvf">{frase}</div><div class="mvs">{chips}</div>'
+         '<div class="mvc"><span>Ação</span><span class="ax"><em>◀ tirou</em><em>somou ▶</em></span><span>R$ no dia</span></div>'
+         '<div class="mvl">')
+    for r in linhas:
+        if r is None:
+            n_, x_ = outras
+            h += (f'<div class="mr" style="opacity:.75"><span class="tk"><b>Outras {n_}</b><small>somadas</small></span>{barra(x_)}'
+                  f'<span class="vl" style="color:{cor(x_)}">{reais(x_)}</span></div>')
+            continue
+        x_ = float(r["R$ dia"])
+        h += (f'<a class="mr" href="{link_acao(r["Ticker"])}" target="_self"><span class="tk"><b>{esc(r["Ticker"])}</b>'
+              f'<small>{_pct(float(r["Dia %"]), 1)}{" · ex" if r["Ticker"] in exdiv else ""}</small></span>{barra(x_)}'
+              f'<span class="vl" style="color:{cor(x_)}">{reais(x_)}</span></a>')
+    h += (f'</div><div class="mvo"><span>Saldo do dia<small>soma das linhas</small></span>'
+          f'<b class="vl" style="color:{cor(dia)}">{reais(dia)}</b></div>')
+
+    # dicas
+    for t_, (dc_, v_, aj_) in list(exdiv.items())[:2]:
+        h += (f'<div class="mvd">💡 <b>{esc(t_)}</b> ficou ex-dividendo: quem tinha a ação em '
+              f'{pd.Timestamp(dc_):%d/%m} recebe R$\u00a0{_br(v_, 2 if v_ >= 0.1 else 4)} por ação, e o preço costuma cair '
+              f'mais ou menos esse valor. Descontado o provento, a variação foi de {_pct(aj_, 1)}.</div>')
+    if len(mv) > 1:
+        rp = mv.loc[mv["Dia %"].abs().idxmax()]              # maior variação
+        rr = mv.loc[mv["R$ dia"].abs().idxmax()]             # maior efeito em reais
+        if rp["Ticker"] != rr["Ticker"] and abs(rp["Dia %"]) >= 1.5 * abs(rr["Dia %"]) and rp["Ticker"] not in exdiv:
+            vp = "subiu" if rp["Dia %"] > 0 else "caiu"
+            vr = "subiu" if rr["Dia %"] > 0 else "caiu"
+            ep = "somou" if rp["R$ dia"] > 0 else "tirou"
+            er = "somou" if rr["R$ dia"] > 0 else "tirou"
+            h += (f'<div class="mvd">💡 <b>{esc(rp["Ticker"])}</b> {vp} mais ({_br(abs(rp["Dia %"]), 1)}%), mas é só '
+                  f'{peso(rp.get("Peso %"))} da carteira: {ep} {rs(rp["R$ dia"])}. <b>{esc(rr["Ticker"])}</b> {vr} só '
+                  f'{_br(abs(rr["Dia %"]), 1)}% e {er} mais ({rs(rr["R$ dia"])}), porque é {peso(rr.get("Peso %"))} '
+                  'da carteira. O que mexe na carteira é a variação vezes o peso de cada ação.</div>')
+    return h + '</div>'
 
 
 def o_que_fazer_hoje():
@@ -6057,26 +6175,12 @@ def o_que_fazer_hoje():
              f'<div class="r2"><span class="v">R$ {_br(valor, 0)}</span>'
              f'<span class="pl" style="background:{cor_}">{"▲" if sobe_ else "▼"} {_pct(pct_d, 2)}</span>'
              f'<span class="dd" style="color:{cor_}">{"+" if sobe_ else "−"}{_rs(dia)} {ROT_DIA}</span></div>')
-        # quem mexeu na carteira hoje
+        # quem mexeu na carteira: quanto cada ação somou ou tirou, em reais (variação × quanto você tem dela)
         mv = (pos.dropna(subset=["Dia %"])
               .assign(**{"R$ dia": lambda d: d["Valor (R$)"] * d["Dia %"] / (100 + d["Dia %"])})
-              .sort_values("Dia %", ascending=False))
-        cortou = len(mv) > 8
-        if cortou:
-            mv = pd.concat([mv.head(4), mv.tail(4)])
+              .sort_values("R$ dia", ascending=False).reset_index(drop=True))
         if len(mv):
-            esc_ = max(float(mv["Dia %"].abs().max()), 1.0)
-            h += '<div class="mvh"><span>Quem mexeu na carteira</span><span>hoje</span></div><div>'
-            for _, r in mv.iterrows():
-                d_ = float(r["Dia %"])
-                w = abs(d_) / esc_ * 50
-                c_ = "#1f8a4c" if d_ > 0.05 else "#c23b3b" if d_ < -0.05 else "#8a8f98"
-                barra = f"left:50%;width:{w:.1f}%" if d_ >= 0 else f"left:{50 - w:.1f}%;width:{w:.1f}%"
-                h += (f'<a class="mr" href="{link_acao(r["Ticker"])}" target="_self"><b>{esc(r["Ticker"])}</b>'
-                      f'<span class="br"><i style="{barra};background:{c_}"></i></span>'
-                      f'<span class="vl" style="color:{c_}">{_pct(d_, 1)}</span>'
-                      f'<small>{"+" if r["R$ dia"] >= 0 else "−"}{_rs(r["R$ dia"])}</small></a>')
-            h += '</div>' + ('<div class="nt">As 4 que mais subiram e as 4 que mais caíram.</div>' if cortou else "")
+            h += _quem_mexeu(mv, dia, tab_c, esc, link_acao, _rs)
         # proventos e atenção
         cv_, ca_ = "#1f8a4c", ("#c23b3b" if n_at else "#1f8a4c")
         h += (f'<div class="t2"><a class="tl" href="?aba={quote("Minha carteira")}{par_}" target="_self" '
