@@ -24,10 +24,10 @@
     const var_ = (v[v.length - 1] / v[0] - 1) * 100;
     return `<div class="cartao"><div class="linha"><div class="tit">📈 Preço</div><div class="dir peq ${S.cls(var_)}"><b>${S.pct(var_)}</b> no período</div></div>
       <div class="seg" style="margin-top:6px">${["1M", "6M", "1A", "2A", "5A"].map((p) => `<button class="${p === per ? "on" : ""}" data-st="aper=${p}">${p}</button>`).join("")}</div>
-      ${S.grafLinhas({ datas: ds, series: [{ nome: det.ticker, cor: "var(--roxo)", v, area: true }], fmt: (x) => S.num(x, x < 10 ? 2 : x < 100 ? 1 : 0), fmtTip: (x) => S.brl(x),
-        refs: [{ v: l["Nº de Graham (R$)"], cor: "var(--azul)", nome: "nº de Graham" }, { v: l["Preço teto Bazin (R$)"], cor: "var(--verde)", nome: "teto Bazin" }],
+      ${S.grafLinhas({ datas: ds, series: [{ nome: det.ticker, cor: "var(--roxo)", v, area: true }], fmt: (x) => S.num(x, x < 10 ? 2 : x < 100 ? 1 : 0), fmtTip: (x) => S.brl(x), fmtFim: (x) => S.num(x, 2),
+        refs: [{ v: l["Nº de Graham (R$)"], nome: "nº de Graham" }, { v: l["Preço teto Bazin (R$)"], nome: "teto Bazin" }],
         h: 240, rotulo: "Preço de " + det.ticker })}
-      <p class="cap" style="margin:6px 0 0">Linhas tracejadas: número de Graham (azul) e preço teto de Bazin (verde), quando aparecem na escala.</p></div>`;
+      <p class="cap" style="margin:6px 0 0">Linhas tracejadas: número de Graham e preço teto de Bazin, quando aparecem na escala. Toque no gráfico para ver o preço de cada dia.</p></div>`;
   }
 
   function detalheHtml(tk, det) {

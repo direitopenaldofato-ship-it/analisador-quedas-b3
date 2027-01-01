@@ -103,10 +103,10 @@
         <div style="display:grid;grid-template-columns:70px 1fr 64px;gap:3px 8px;align-items:center;font-size:.8rem;margin-top:5px">
         <span>Carteira</span>${barra(a, "var(--roxo)")}<b class="num ${S.cls(a)}" style="text-align:right">${S.pct(a)}</b>
         <span class="mut">CDI</span>${barra(b, "var(--cinza)")}<span class="num" style="text-align:right">${S.pct(b)}</span>
-        ${S.ok(i) ? `<span class="mut">Ibovespa</span>${barra(i, "var(--azul)")}<span class="num" style="text-align:right">${S.pct(i)}</span>` : ""}</div></div>`;
+        ${S.ok(i) ? `<span class="mut">Ibovespa</span>${barra(i, "var(--laranja)")}<span class="num" style="text-align:right">${S.pct(i)}</span>` : ""}</div></div>`;
     }).join("");
     const graf = S.grafLinhas({ datas: J.datas, series: [{ nome: "CDI", cor: "var(--cinza)", v: J.cdi, tracejado: true },
-      { nome: "Carteira", cor: "var(--roxo)", v: J.cart, area: true, base: 0, larg: 2.4 }].concat(J.ib ? [{ nome: "Ibovespa", cor: "var(--azul)", v: J.ib }] : []),
+      { nome: "Carteira", cor: "var(--roxo)", v: J.cart, area: true, base: 0, larg: 2.4 }].concat(J.ib ? [{ nome: "Ibovespa", cor: "var(--laranja)", v: J.ib }] : []),
       fmt: (v) => S.num(v, Math.abs(v) < 10 ? 1 : 0) + "%", fmtTip: (v) => S.pct(v, 1), zero: true, h: 240, rotulo: "Carteira × CDI × Ibovespa" });
     return `<div class="cartao tom" style="--c:${cor}"><div class="tit" style="color:${cor}">${tit} em ${J.nome.toLowerCase()}</div>
       <p class="peq mut" style="margin:3px 0 8px">${S.brl(J.v0, 0)} aplicados em ${S.dmyy(J.ini)} viraram:</p>

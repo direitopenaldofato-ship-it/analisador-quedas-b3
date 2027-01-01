@@ -76,6 +76,8 @@ h3{font-size:.98rem;margin:14px 0 6px}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:700;
   background:color-mix(in srgb,var(--c,#6b7280) 13%,transparent);color:var(--c,var(--cinza));white-space:nowrap;line-height:1.5}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{max-width:100%}
+.chips .chip{white-space:normal}
 .tk{font-weight:800;letter-spacing:.01em}
 .linha{display:flex;align-items:center;gap:10px}
 .linha .dir{margin-left:auto;text-align:right}
@@ -93,8 +95,8 @@ ul.lim li{margin:2px 0}
 
 /* barras */
 .bar{height:8px;border-radius:999px;background:var(--ln2);overflow:hidden;position:relative}
-.bar>span{position:absolute;top:0;bottom:0;left:0;border-radius:999px;background:var(--c,var(--azul))}
-.bar.c>span{left:auto}
+.bar>span{position:absolute;top:0;bottom:0;left:0;border-radius:0 4px 4px 0;background:var(--c,var(--azul))}
+.bar.c>span{left:auto;right:0;border-radius:4px 0 0 4px}
 .bl{display:grid;grid-template-columns:minmax(64px,auto) 1fr auto;gap:4px 9px;align-items:center;font-size:.84rem}
 .bl .bar{height:9px}
 .bl .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;min-width:52px}
@@ -168,7 +170,7 @@ table.calor td:first-child{color:var(--tx)}
 .gl text{fill:var(--mut);font-size:11px}
 .gl .eixo{stroke:var(--ln);stroke-width:1}
 .gl .grade-l{stroke:var(--ln2);stroke-width:1}
-.gl .cruz{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;opacity:0}
+.gl .cruz{stroke:var(--mut);stroke-width:1;opacity:0}
 .gl .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--ln);border-radius:10px;
   padding:6px 9px;font-size:.76rem;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.14);opacity:0;white-space:nowrap;z-index:3}
 .gl .tip i{display:inline-block;width:9px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
@@ -178,7 +180,7 @@ table.calor td:first-child{color:var(--tx)}
 .leg i.tr{background:none!important;border-top:2px dashed var(--c)}
 .cols{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:16px}
 .cols>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
-.cols>div>span{display:block;width:100%;max-width:34px;border-radius:5px 5px 2px 2px;background:var(--c,var(--verde));min-height:2px}
+.cols>div>span{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--c,var(--verde));min-height:2px}
 .cols>div>em{font-style:normal;font-size:.66rem;color:var(--mut);margin-top:3px;white-space:nowrap}
 .cols>div>u{text-decoration:none;font-size:.62rem;color:var(--mut);margin-bottom:2px;white-space:nowrap}
 
@@ -216,7 +218,7 @@ table.calor td:first-child{color:var(--tx)}
   .topo .t1{font-size:1.4rem}
   .topo .ic{width:48px;height:48px;font-size:1.7rem;border-radius:15px}
   .cartao{padding:12px 13px}
-  .grade,.grade.g2{grid-template-columns:1fr}
+  .grade,.grade.g2{grid-template-columns:minmax(0,1fr)}
 }
 @media print{.abas,.btn-aj,.gaveta,.veu{display:none}}
 
@@ -313,3 +315,120 @@ html.app a,html.app button,html.app .btn,html.app .chip{-webkit-touch-callout:no
   width:max-content;max-width:min(92vw,520px);box-shadow:0 10px 28px rgba(10,8,25,.35);transition:opacity .25s,transform .25s;
   border:1px solid rgba(255,255,255,.1);z-index:60;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ================= app do iPhone: cara de app nativo (tudo abaixo só vale com html.app; o site fica igual) =================
+   Cabeçalho fixo com o título da tela, barra de abas embaixo, folha "Mais", letras maiores e toques de 44 px. */
+:root{--laranja:#e0661f}
+@media (prefers-color-scheme:dark){:root{--laranja:#e7762f}}
+.tit-app,.barra,.folha,.so-app-i{display:none}
+html.app{font-size:17.5px;-webkit-tap-highlight-color:transparent}
+html.app body{font-size:16px;line-height:1.5}
+html.app body::before{display:none}
+html.app .casca{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}
+html.app .sub,html.app #status,html.app .abas,html.app .topo .nome{display:none}
+
+/* cabeçalho */
+html.app .topo{position:sticky;top:0;z-index:30;gap:12px;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));
+  padding:calc(env(safe-area-inset-top,0px) + 8px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));
+  background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);
+  border-bottom:1px solid transparent;transition:border-color .2s}
+html.app.rolou .topo{border-bottom-color:var(--ln)}
+html.app .topo .ic{width:42px;height:42px;border-radius:12px;font-size:1.4rem;box-shadow:none}
+html.app .tit-app{display:block;flex:1;min-width:0}
+html.app .tit-app h1{margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.app #stApp{display:block;max-width:100%;border:0;background:none;padding:3px 0 0;margin:0;font-size:13px;font-weight:600;color:var(--mut);
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+html.app #stApp i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cinza);margin-right:6px;vertical-align:1px}
+html.app #stApp i.on{background:var(--verde);box-shadow:0 0 0 3px color-mix(in srgb,var(--verde) 25%,transparent)}
+html.app .btn-aj{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--tx)}
+html.app .so-app-i{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.app #pagina{padding-top:8px}
+html.app #pagina.entra{animation:smEntra .22s ease-out}
+@keyframes smEntra{from{opacity:0;transform:translateY(8px)}}
+
+/* barra de abas */
+html.app .barra{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;
+  padding:5px max(6px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 3px) max(6px,env(safe-area-inset-left,0px));
+  background:color-mix(in srgb,var(--card) 93%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);
+  border-top:1px solid var(--ln)}
+.barra a,.barra button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:0;border:0;
+  border-radius:12px;background:none;color:var(--mut);font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer;transition:transform .12s}
+.barra a:hover{text-decoration:none}
+.barra svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.barra .on{color:var(--roxo)}
+.barra .on svg{fill:color-mix(in srgb,var(--roxo) 16%,transparent);stroke-width:2}
+.barra a:active,.barra button:active{transform:scale(.92)}
+html.app .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
+
+/* folha "Mais" (sobe de baixo, como no iOS) */
+html.app .folha{display:block;position:fixed;left:0;right:0;bottom:0;z-index:42;max-height:86vh;overflow-y:auto;background:var(--bg);
+  border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(10,8,25,.25);visibility:hidden;transform:translateY(104%);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
+html.app .folha.on{visibility:visible;transform:none;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.folha .alca{width:38px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 12px}
+.folha .ft{display:block;font-size:20px;font-weight:800;margin:0 4px 10px}
+.folha .lista{background:var(--card);border:1px solid var(--ln2);border-radius:16px;overflow:hidden;margin-bottom:14px}
+.folha .lista a{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:62px;color:var(--tx);text-decoration:none}
+.folha .lista a+a{border-top:1px solid var(--ln2)}
+.folha .lista a::after{content:"›";margin-left:auto;padding-left:6px;color:var(--mut);font-size:24px;line-height:1}
+.folha .lista a.on{background:color-mix(in srgb,var(--roxo) 8%,var(--card))}
+.folha .lista a:active{background:var(--card2)}
+.folha .lista i{flex:none;width:36px;height:36px;border-radius:10px;background:var(--c);display:flex;align-items:center;justify-content:center}
+.folha .lista i svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.folha .lista span{min-width:0}
+.folha .lista b{display:block;font-size:16px;line-height:1.3}
+.folha .lista small{display:block;font-size:13px;color:var(--mut);line-height:1.35}
+
+/* Ajustes: a marca do Sr. Mercado fica aqui no app */
+.gaveta .marca{display:flex;align-items:center;gap:12px;margin-top:14px}
+.gaveta .marca .ic{width:50px;height:50px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;
+  background:linear-gradient(145deg,rgba(124,58,237,.18),rgba(214,69,69,.14))}
+.gaveta .marca b{display:block;font-size:1.1rem;line-height:1.2}
+.gaveta .marca small{display:block;font-size:.8rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent}
+html.app .gaveta{z-index:43;width:min(400px,100vw)}
+
+/* cartões, números e controles no tamanho de dedo */
+html.app .cartao,html.app details.dobra,html.app .tbw{border-radius:18px}
+html.app .cartao{padding:14px 15px}
+html.app .cartao.tom{border-left-width:1px;border-color:color-mix(in srgb,var(--c,var(--cinza)) 34%,var(--ln));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c,var(--cinza)) 8%,var(--card)),var(--card) 150px)}
+html.app .k>div{border-radius:14px;padding:10px 12px}
+html.app .k.k3m b{font-size:.95rem}
+html.app .seg{border-radius:13px}
+html.app .seg button{padding:8px 14px;min-height:36px;border-radius:10px}
+html.app .fch{padding:8px 13px;min-height:36px}
+html.app .btn{padding:11px 17px;border-radius:13px}
+html.app .btn.mini{padding:7px 12px}
+html.app textarea{font-size:16px}
+html.app table.tb th{text-transform:none;letter-spacing:0;font-size:.76rem}
+html.app .gl text{font-size:12px}
+html.app a:active,html.app .btn:active,html.app .seg button:active,html.app .fch:active{opacity:.65}
+@media (prefers-reduced-motion:reduce){html.app #pagina.entra{animation:none}html.app .folha,html.app .gaveta,.barra a,.barra button{transition:none}}
+
+/* figura principal (uma por tela), minigráfico largo e barra dividida fina (subiram · estáveis · caíram) */
+.heroi{font-size:clamp(40px,12vw,52px);font-weight:800;line-height:1.02;letter-spacing:-.025em;margin:2px 0 2px}
+.heroi small{font-size:.36em;font-weight:700;color:var(--mut);letter-spacing:0}
+.spk{margin:10px 0 2px}
+.spk svg{display:block;width:100%;height:auto;overflow:visible}
+.segbar{display:flex;gap:2px;height:8px;margin:12px 0 6px}
+.segbar span{display:block;min-width:4px;background:var(--c)}
+.segbar span:first-child{border-radius:999px 0 0 999px}
+.segbar span:last-child{border-radius:0 999px 999px 0}
+.segbar span:only-child{border-radius:999px}
+html.app #pagina>h2.sec.dup{display:none}
+.tit-app .cnt{font-size:13px;font-weight:800;border-radius:999px;padding:2px 9px;background:rgba(124,58,237,.12);color:var(--roxo);
+  vertical-align:6px;letter-spacing:0}
+
+/* gráficos de linha: método de gráficos (fio de grade, referência tracejada cinza, ponto e valor no fim, foco pelo teclado) */
+.gl:focus{outline:none}
+.gl:focus-visible{outline:2px solid var(--roxo);outline-offset:4px;border-radius:8px}
+.gl text{font-variant-numeric:tabular-nums}
+.gl line.zero{stroke:var(--mut);stroke-width:1;opacity:.45}
+.gl line.ref{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 4}
+.gl text.ref{fill:var(--mut);font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.gl .fimpt,.gl .pt{stroke:var(--card);stroke-width:2}
+.gl text.fimv{fill:var(--tx);font-weight:700}
+.gl .tip b{font-size:.86rem}

@@ -243,6 +243,7 @@ struct SiteView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        config.userContentController.add(Toque(), name: "toque")
         if let site = Bundle.main.url(forResource: "site", withExtension: nil) {
             config.setURLSchemeHandler(ArquivosDoSite(raiz: site), forURLScheme: ArquivosDoSite.esquema)
         }
@@ -259,6 +260,18 @@ struct SiteView: UIViewRepresentable {
     }
 
     func updateUIView(_ web: WKWebView, context: Context) {}
+}
+
+// MARK: - vibração leve ao trocar de aba (js/base.js chama S.toque, que manda "aba" ou "leve")
+@MainActor
+final class Toque: NSObject, WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if (message.body as? String) == "aba" {
+            UISelectionFeedbackGenerator().selectionChanged()
+        } else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
 }
 
 // MARK: - dados novos, links, avisos do site e arquivos baixados (CSV da carteira)
@@ -327,7 +340,7 @@ final class Navegacao: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     private func recarregar(aviso: String?, mesmoOcupado: Bool = false) {
         guard let web else { return }
         let js = "(function(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))" +
-            "||!!document.querySelector('.gaveta.on')})()"
+            "||!!document.querySelector('.gaveta.on,.folha.on')})()"
         web.evaluateJavaScript(js) { [weak self] ocupado, _ in
             guard let self, let web = self.web else { return }
             if !mesmoOcupado, (ocupado as? Bool) == true {

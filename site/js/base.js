@@ -9,6 +9,11 @@
   S.oSite = S.app ? "o app" : "o site";
   S.aqui = S.app ? "neste aparelho" : "neste navegador";
 
+  // vibração leve do iPhone (o Swift escuta "toque"; no navegador não faz nada)
+  S.toque = (tipo) => {
+    try { if (S.app && window.webkit) window.webkit.messageHandlers.toque.postMessage(tipo || "leve"); } catch (e) { /* sem vibração */ }
+  };
+
   // aviso rápido no pé da tela (o app do iPhone usa para contar que baixou dados novos)
   S.toast = (txt) => {
     let t = document.getElementById("toast");
@@ -157,11 +162,21 @@
     const f = bruto / mag;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
   }
-  /** Linhas no tempo, todas no mesmo eixo. series: [{nome, cor, v:[...], tracejado, area, larg}] */
+  /** Linhas no tempo, todas no mesmo eixo. series: [{nome, cor, v:[...], tracejado, area, larg}]
+      Segue o método de gráficos: linhas de 2 px, grade em fio, referência tracejada cinza com nome e valor,
+      ponto e valor no fim de cada linha (o texto fica na cor do texto; o ponto colorido diz de quem é). */
   S.grafLinhas = (o) => {
     const id = "g" + ++nG, W = o.w || S.largura(o.folga), H = o.h || 220;
-    const pl = o.padL || 48, pr = 10, pt = 10, pb = 24, iw = W - pl - pr, ih = H - pt - pb;
     const n = o.datas.length;
+    const fmt = o.fmt || ((v) => S.num(v, 0)), fmtFim = o.fmtFim || o.fmtTip || fmt;
+    const fins = o.fim === false ? [] : o.series.map((s, si) => {
+      let u = -1;
+      s.v.forEach((x, i) => { if (S.ok(x)) u = i; });
+      return u < 0 ? null : { si, i: u, v: s.v[u], txt: String((s.fmtFim || fmtFim)(s.v[u])) };
+    }).filter(Boolean);
+    const largTxt = (t) => t.length * 6.9 + 4;
+    const pl = o.padL || 48, pr = fins.length ? 14 + Math.max(...fins.map((f) => largTxt(f.txt))) : 10;
+    const pt = 12, pb = 24, iw = W - pl - pr, ih = H - pt - pb;
     let vals = [];
     o.series.forEach((s) => s.v.forEach((x) => S.ok(x) && vals.push(x)));
     (o.refs || []).forEach((r) => S.ok(r.v) && vals.push(r.v));
@@ -171,17 +186,16 @@
     if (o.ymin == null) lo = Math.floor(lo / st) * st;
     if (o.ymax == null) hi = Math.ceil(hi / st) * st;
     const X = (i) => pl + (n > 1 ? (i / (n - 1)) * iw : iw / 2), Y = (v) => pt + ih - ((v - lo) / (hi - lo)) * ih;
-    const fmt = o.fmt || ((v) => S.num(v, 0));
-    let g = "";
+    let g = "", topo = "";
     (o.faixas || []).forEach((f) => {
       const y1 = Y(Math.min(hi, f.ate)), y2 = Y(Math.max(lo, f.de));
       if (y2 > y1) g += `<rect x="${pl}" y="${y1.toFixed(1)}" width="${iw}" height="${(y2 - y1).toFixed(1)}" fill="${f.cor}" opacity=".09"/>`;
     });
     for (let v = lo; v <= hi + st / 1e6; v += st) {
-      g += `<line class="grade-l" x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>` +
-        `<text x="${pl - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${S.esc(fmt(v, true))}</text>`;
+      g += `<line class="grade-l" x1="${pl}" x2="${pl + iw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>` +
+        `<text x="${pl - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${S.esc(fmt(v, true))}</text>`;
     }
-    if (o.zero && lo < 0 && hi > 0) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-width="1" opacity=".5"/>`;
+    if (o.zero && lo < 0 && hi > 0) g += `<line class="zero" x1="${pl}" x2="${pl + iw}" y1="${Y(0)}" y2="${Y(0)}"/>`;
     const nx = Math.max(2, Math.min(5, Math.floor(iw / 95)));
     const span = n > 1 ? S.dias(o.datas[0], o.datas[n - 1]) : 0;
     for (let k = 0; k < nx; k++) {
@@ -189,10 +203,12 @@
       const txt = span > 400 ? S.mesAno(d) : span > 60 ? S.dm(d) + "/" + d.slice(2, 4) : S.dm(d);
       g += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${k === 0 ? "start" : k === nx - 1 ? "end" : "middle"}">${txt}</text>`;
     }
-    (o.refs || []).forEach((r) => {
-      if (!S.ok(r.v) || r.v < lo || r.v > hi) return;
-      g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(r.v).toFixed(1)}" y2="${Y(r.v).toFixed(1)}" stroke="${r.cor}" stroke-width="1.5" stroke-dasharray="5 4"/>` +
-        `<text x="${W - pr - 2}" y="${(Y(r.v) - 4).toFixed(1)}" text-anchor="end" style="fill:${r.cor};font-weight:700">${S.esc(r.nome)}</text>`;
+    // referências: por baixo das linhas de dados; o rótulo (nome e valor) vai por cima, com contorno, para não ser riscado
+    const refs = (o.refs || []).filter((r) => S.ok(r.v) && r.v >= lo && r.v <= hi).map((r) => Object.assign({ y: Y(r.v) }, r)).sort((a, b) => a.y - b.y);
+    refs.forEach((r, k) => {
+      const abaixo = k > 0 && r.y - refs[k - 1].y < 17;
+      g += `<line class="ref" x1="${pl}" x2="${pl + iw}" y1="${r.y.toFixed(1)}" y2="${r.y.toFixed(1)}"/>`;
+      topo += `<text class="ref" x="${(pl + iw - 2).toFixed(1)}" y="${(abaixo ? r.y + 14 : r.y - 5).toFixed(1)}" text-anchor="end">${S.esc(r.nome + " " + (r.fmt || fmtFim)(r.v))}</text>`;
     });
     o.series.forEach((s, si) => {
       let d = "", ab = false, primeiro = null, ult = null;
@@ -208,22 +224,31 @@
         g += `<path d="${d}L${X(ult).toFixed(1)} ${base}L${X(primeiro).toFixed(1)} ${base}Z" fill="${s.cor}" opacity=".1"/>`;
       }
       g += `<path d="${d}" fill="none" stroke="${s.cor}" stroke-width="${s.larg || 2}" stroke-linejoin="round" stroke-linecap="round"${s.tracejado ? ' stroke-dasharray="4 4"' : ""}/>`;
-      g += `<circle class="pt${si}" r="4" fill="${s.cor}" stroke="var(--card)" stroke-width="2" opacity="0"/>`;
     });
+    // fim das linhas: ponto com anel da cor do cartão e o último valor; se dois valores se encostam, fica só o da linha principal
+    const princ = o.series.reduce((m, s, si) => ((s.larg || 2) > (o.series[m].larg || 2) ? si : m), 0);
+    const mostrar = [];
+    fins.slice().sort((a, b) => (a.si === princ ? -1 : b.si === princ ? 1 : a.si - b.si)).forEach((f) => {
+      if (mostrar.every((m) => Math.abs(Y(m.v) - Y(f.v)) >= 14)) mostrar.push(f);
+    });
+    fins.forEach((f) => {
+      topo += `<circle class="fimpt" cx="${X(f.i).toFixed(1)}" cy="${Y(f.v).toFixed(1)}" r="4" fill="${o.series[f.si].cor}"/>`;
+      if (mostrar.includes(f)) topo += `<text class="fimv" x="${(X(f.i) + 8).toFixed(1)}" y="${(Y(f.v) + 4).toFixed(1)}">${S.esc(f.txt)}</text>`;
+    });
+    g += topo;
+    o.series.forEach((s, si) => { g += `<circle class="pt pt${si}" r="4" fill="${s.cor}" opacity="0"/>`; });
     g += `<line class="cruz" x1="0" x2="0" y1="${pt}" y2="${pt + ih}"/>`;
     S._g[id] = { o, X, Y, W, pl, iw, n, fmt };
     const leg = o.legenda === false || o.series.length < 2 ? "" : `<div class="leg">${o.series.map((s) =>
       `<span><i class="${s.tracejado ? "tr" : ""}" style="background:${s.cor};--c:${s.cor}"></i>${S.esc(s.nome)}</span>`).join("")}</div>`;
-    return `<div class="gl" data-g="${id}"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${S.esc(o.rotulo || "gráfico")}">${g}</svg><div class="tip"></div></div>${leg}`;
+    const resumo = (o.rotulo || "gráfico") + (fins.length ? ". Último valor: " + fins.map((f) => o.series[f.si].nome + " " + f.txt).join(", ") : "") +
+      (refs.length ? ". Referências: " + refs.map((r) => r.nome + " " + (r.fmt || fmtFim)(r.v)).join(", ") : "");
+    return `<div class="gl" data-g="${id}" tabindex="0" aria-label="${S.esc(resumo)}. Use as setas para ler os valores."><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${S.esc(resumo)}">${g}</svg><div class="tip" aria-live="polite"></div></div>${leg}`;
   };
-  function moverGrafico(ev) {
-    const el = ev.target.closest && ev.target.closest(".gl");
-    if (!el) return;
-    const G = S._g[el.dataset.g];
-    if (!G) return;
+  // cruz e dica: o dedo (ou o mouse) só precisa chegar perto da data; as setas do teclado andam dia a dia
+  function mostrarEm(el, G, i) {
     const svg = el.querySelector("svg"), r = svg.getBoundingClientRect(), esc = G.W / r.width;
-    const x = (ev.clientX - r.left) * esc;
-    const i = S.clip(Math.round(((x - G.pl) / G.iw) * (G.n - 1)), 0, G.n - 1);
+    el._i = i;
     const xi = G.X(i), cruz = svg.querySelector(".cruz");
     cruz.setAttribute("x1", xi); cruz.setAttribute("x2", xi); cruz.style.opacity = 1;
     let linhas = "";
@@ -231,7 +256,7 @@
       const c = svg.querySelector(".pt" + si), v = s.v[i];
       if (S.ok(v)) {
         c.setAttribute("cx", xi); c.setAttribute("cy", G.Y(v)); c.style.opacity = 1;
-        linhas += `<div><i style="background:${s.cor}"></i>${S.esc(s.nome)}: <b>${S.esc((s.fmtTip || G.o.fmtTip || G.fmt)(v))}</b></div>`;
+        linhas += `<div><i style="background:${s.cor}"></i><b>${S.esc((s.fmtTip || G.o.fmtTip || G.fmt)(v))}</b> <span class="mut">${S.esc(s.nome)}</span></div>`;
       } else c.style.opacity = 0;
     });
     const tip = el.querySelector(".tip");
@@ -241,22 +266,50 @@
     tip.style.left = (px + 12 + larg > r.width ? Math.max(0, px - larg - 12) : px + 12) + "px";
     tip.style.top = "4px";
   }
+  function moverGrafico(ev) {
+    const el = ev.target.closest && ev.target.closest(".gl");
+    if (!el) return;
+    const G = S._g[el.dataset.g];
+    if (!G) return;
+    const r = el.querySelector("svg").getBoundingClientRect(), x = (ev.clientX - r.left) * (G.W / r.width);
+    mostrarEm(el, G, S.clip(Math.round(((x - G.pl) / G.iw) * (G.n - 1)), 0, G.n - 1));
+  }
   function sairGrafico(ev) {
     const el = ev.target.closest && ev.target.closest(".gl");
     if (!el) return;
     el.querySelector(".tip").style.opacity = 0;
-    S.$$("circle,.cruz", el).forEach((c) => (c.style.opacity = 0));
+    S.$$(".pt,.cruz", el).forEach((c) => (c.style.opacity = 0));
   }
+  document.addEventListener("keydown", (ev) => {
+    const el = ev.target.closest && ev.target.closest(".gl");
+    const G = el && S._g[el.dataset.g];
+    if (!G || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+    ev.preventDefault();
+    const i = el._i == null ? G.n - 1 : el._i, passo = ev.shiftKey ? 10 : 1;
+    mostrarEm(el, G, S.clip(ev.key === "Home" ? 0 : ev.key === "End" ? G.n - 1 : i + (ev.key === "ArrowLeft" ? -passo : passo), 0, G.n - 1));
+  });
+  document.addEventListener("focusin", (ev) => {
+    const el = ev.target.classList && ev.target.classList.contains("gl") ? ev.target : null;
+    const G = el && S._g[el.dataset.g];
+    if (G) mostrarEm(el, G, el._i == null ? G.n - 1 : el._i);
+  });
+  document.addEventListener("focusout", (ev) => { if (ev.target.classList && ev.target.classList.contains("gl")) sairGrafico(ev); });
   document.addEventListener("pointermove", moverGrafico);
   document.addEventListener("pointerdown", moverGrafico);
   document.addEventListener("pointerout", (ev) => { if (ev.pointerType === "mouse") sairGrafico(ev); });
 
-  S.spark = (vals, cor, w = 120, h = 34) => {
+  /** Minigráfico de linha. fim = ponto no último valor (com anel da cor do cartão) e véu de área a 10%. */
+  S.spark = (vals, cor, w = 120, h = 34, fim = false) => {
     const v = vals.filter(S.ok);
     if (v.length < 2) return "";
-    const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
-    const pts = v.map((x, i) => `${((i / (v.length - 1)) * (w - 2) + 1).toFixed(1)},${(h - 2 - ((x - lo) / r) * (h - 4)).toFixed(1)}`).join(" ");
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+    const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1, m = fim ? 6 : 1;
+    const xy = v.map((x, i) => [(i / (v.length - 1)) * (w - 2 * m) + m, h - m - ((x - lo) / r) * (h - 2 * m)]);
+    const pts = xy.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+    const [ux, uy] = xy[xy.length - 1];
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">` +
+      (fim ? `<polygon points="${m},${h} ${pts} ${ux.toFixed(1)},${h}" fill="${cor}" opacity=".1"/>` : "") +
+      `<polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="${fim ? 2 : 1.8}" stroke-linejoin="round" stroke-linecap="round"/>` +
+      (fim ? `<circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="4" fill="${cor}" stroke="var(--card)" stroke-width="2"/>` : "") + "</svg>";
   };
   /** Colunas verticais em HTML: itens [{r: rótulo, v: valor, c: cor, t: texto do topo}] */
   S.colunas = (itens, fmt, altura) => {

@@ -51,11 +51,14 @@
         : "Nenhuma ação está em promoção pelos livros: Graham e Bazin esperariam na renda fixa.";
       const [est, txtP] = S.fer.pregao();
       let h = `<div class="cartao" style="background:linear-gradient(135deg,color-mix(in srgb,var(--roxo) 9%,var(--card)),var(--card))">
-        <div class="linha"><div><div class="mut peq" style="font-weight:700">IBOVESPA</div><div style="font-size:1.7rem;font-weight:800;line-height:1.15">${S.num(ibV, 0)} <span class="peq mut" style="white-space:nowrap">pts${passado ? " em " + S.dm(ibData) : ""}</span></div>
-        <div class="${S.cls(ibD)}" style="font-weight:800">${S.pct(ibD, 2)} ${passado ? "no último pregão" : "hoje"}</div></div>
-        <div class="dir">${S.spark((ib.v || []).slice(-66), S.cv(ibD), 130, 44)}<div class="peq mut">3 meses</div></div></div>
-        <div class="bar" style="margin:10px 0 4px;height:9px;display:flex"><span style="position:static;width:${dia.length ? (sobem / dia.length) * 100 : 0}%;--c:var(--verde);border-radius:999px 0 0 999px"></span><span style="position:static;width:${dia.length ? ((dia.length - sobem - caem) / dia.length) * 100 : 0}%;--c:var(--ln)"></span><span style="position:static;width:${dia.length ? (caem / dia.length) * 100 : 0}%;--c:var(--verm);border-radius:0 999px 999px 0"></span></div>
-        <div class="peq mut">▲ ${sobem} subiram · ▼ ${caem} caíram · ${dia.length - sobem - caem} estáveis (ações do app ${passado ? "em " + S.dm(ibData) : "hoje"})</div>
+        <div class="mut peq" style="font-weight:700">Ibovespa${passado ? " · fechamento de " + S.dm(ibData) : " agora"}</div>
+        <div class="heroi">${S.num(ibV, 0)} <small>pts</small></div>
+        <div class="${S.cls(ibD)}" style="font-weight:800">${S.pct(ibD, 2)} ${passado ? "no último pregão" : "hoje"}</div>
+        <div class="spk">${S.spark((ib.v || []).slice(-66), S.cv(ibD), S.largura(32), 58, true)}</div>
+        <div class="peq mut linha"><span>há 3 meses</span><span class="dir">${passado ? S.dm(ibData) : "hoje"}</span></div>
+        <div class="segbar" role="img" aria-label="${sobem} subiram, ${dia.length - sobem - caem} estáveis, ${caem} caíram">${[[sobem, "var(--verde)"], [dia.length - sobem - caem, "var(--cinza)"], [caem, "var(--verm)"]]
+          .filter(([n]) => n > 0).map(([n, c]) => `<span style="flex:${n};--c:${c}"></span>`).join("")}</div>
+        <div class="peq mut">▲ ${sobem} subiram · ▼ ${caem} caíram · ${S.plural(dia.length - sobem - caem, "estável", "estáveis")} (ações do app ${passado ? "em " + S.dm(ibData) : "hoje"})</div>
         <p style="margin:10px 0 0">${S.md(frase)}</p>
         ${S.aviso(`${est === "aberto" ? "🟢" : "⚪"} ${S.esc(txtP)}. <span class="mut">${S.app ? "O app" : "O site"} mostra os dados gerados em ${S.dm(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.</span>`, est === "aberto" ? "var(--verde)" : "var(--cinza)")}</div>`;
 

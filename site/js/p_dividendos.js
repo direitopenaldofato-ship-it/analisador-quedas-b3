@@ -140,7 +140,7 @@
         ${S.k([{ r: `Reinvestindo, em ${bn} anos`, v: S.brlc(fS.pat), i: `renda de ${S.brlc(fS.renda)}/mês`, c: "var(--verde)" }, { r: "Sacando os dividendos", v: S.brlc(fN.pat), i: `+ ${S.brlc(fN.caixa)} sacados` },
           { r: "Você aplicou", v: S.brlc(fS.inv), i: `${S.num(fS.pat / fS.inv, 1)}× o que aplicou` }], "3m")}
         ${S.grafLinhas({ datas, series: [{ nome: "Reinvestindo", cor: "var(--verde)", v: bn_.sim.map((x) => x.pat), area: true, base: 0 }, { nome: "Sacando", cor: "var(--azul)", v: bn_.nao.map((x) => x.pat) },
-          { nome: "Aplicado", cor: "var(--cinza)", v: bn_.sim.map((x) => x.inv), tracejado: true }], ymin: 0, fmt: (v) => S.brlc(v).replace("R$ ", ""), fmtTip: S.brlc, h: 230, padL: 58,
+          { nome: "Aplicado", cor: "var(--cinza)", v: bn_.sim.map((x) => x.inv), tracejado: true }], ymin: 0, fmt: (v) => S.brlc(v).replace("R$ ", ""), fmtTip: S.brlc, fmtFim: (v) => S.brlc(v).replace("R$ ", ""), h: 230, padL: 58,
           extraTip: (i) => `· ano ${bn_.sim[i].ano}`, rotulo: "Bola de neve" })}</div>`;
 
       // viver de dividendos
