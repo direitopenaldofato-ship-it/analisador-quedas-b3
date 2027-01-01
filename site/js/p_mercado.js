@@ -4,6 +4,13 @@
   const S = window.S, E = S.estado;
 
   // ---------------------------------------------------------------- comuns
+  const HUMOR_CURTO = {
+    "Eufórico": "Quase tudo subiu. Para Graham, hora de cautela, não de pressa.",
+    "Otimista": "Promoções são raras: compre só abaixo do preço máximo.",
+    "Indeciso": "As oportunidades aparecem ação por ação.",
+    "Pessimista": "Boas empresas começam a aparecer com desconto.",
+    "Deprimido": "Para Graham, o melhor momento para quem tem caixa.",
+  };
   S.hoje = () => S.agoraSP().iso;
   S.indicadas = () => {
     const uni = new Set(S.tks());
@@ -50,22 +57,61 @@
       frase += ind.length ? `**${ind.length}** ${ind.length === 1 ? "ação está" : "ações estão"} em promoção pelos livros; destaque: **${destaque}**.`
         : "Nenhuma ação está em promoção pelos livros: Graham e Bazin esperariam na renda fixa.";
       const [est, txtP] = S.fer.pregao();
-      let h = `<div class="cartao" style="background:linear-gradient(135deg,color-mix(in srgb,var(--roxo) 9%,var(--card)),var(--card))">
-        <div class="mut peq" style="font-weight:700">Ibovespa${passado ? " · fechamento de " + S.dm(ibData) : " agora"}</div>
-        <div class="heroi">${S.num(ibV, 0)} <small>pts</small></div>
-        <div class="${S.cls(ibD)}" style="font-weight:800">${S.pct(ibD, 2)} ${passado ? "no último pregão" : "hoje"}</div>
-        <div class="spk">${S.spark((ib.v || []).slice(-66), S.cv(ibD), S.largura(32), 58, true)}</div>
-        <div class="peq mut linha"><span>há 3 meses</span><span class="dir">${passado ? S.dm(ibData) : "hoje"}</span></div>
-        <div class="segbar" role="img" aria-label="${sobem} subiram, ${dia.length - sobem - caem} estáveis, ${caem} caíram">${[[sobem, "var(--verde)"], [dia.length - sobem - caem, "var(--cinza)"], [caem, "var(--verm)"]]
-          .filter(([n]) => n > 0).map(([n, c]) => `<span style="flex:${n};--c:${c}"></span>`).join("")}</div>
-        <div class="peq mut">▲ ${sobem} subiram · ▼ ${caem} caíram · ${S.plural(dia.length - sobem - caem, "estável", "estáveis")} (ações do app ${passado ? "em " + S.dm(ibData) : "hoje"})</div>
-        <p style="margin:10px 0 0">${S.md(frase)}</p>
-        ${S.aviso(`${est === "aberto" ? "🟢" : "⚪"} ${S.esc(txtP)}. <span class="mut">${S.app ? "O app" : "O site"} mostra os dados gerados em ${S.dm(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.</span>`, est === "aberto" ? "var(--verde)" : "var(--cinza)")}</div>`;
+      // ---- painel do topo, igual ao do app principal: Ibovespa, humor do Sr. Mercado e as ações do app no dia
+      const iv = ib.v || [], idt = ib.datas || [], cD = S.ok(ibD) && ibD < 0 ? "var(--verm)" : "var(--verde)";
+      const rel = (k) => (nI > k ? (iv[nI - 1] / iv[nI - 1 - k] - 1) * 100 : NaN);
+      const ibMes = rel(21), ibAno = nI > 253 ? rel(252) : NaN, ibMax = nI ? (ibV / Math.max(...iv.slice(-252)) - 1) * 100 : NaN;
+      const ptsD = nI > 1 ? iv[nI - 1] - iv[nI - 2] : NaN, rotIb = passado ? "em " + S.dm(ibData) : "hoje";
+      const [chipP, ...restoP] = txtP.split(":"), notaP = restoP.join(":").trim();
+      const cor = (x) => (S.ok(x) && x < 0 ? "var(--verm)" : "var(--verde)");
+      let h = `<div class="ibx" style="--t:${nI ? cD : "var(--cinza)"}"><div class="r1"><span class="lb">Ibovespa</span>
+        <span class="pg${est === "aberto" ? " on" : ""}"><i></i>${S.esc(chipP.trim())}</span></div>`;
+      if (nI > 22) {
+        const PER = [["1M", 22, "Último mês", S.dm, S.dm], ["3M", 63, "Últimos 3 meses", S.dm, S.dm],
+          ["1A", 253, "Últimos 12 meses", S.dmyy, S.mesAno], ["5A", 1260, "Últimos 5 anos", S.dmyy, (d) => d.slice(0, 4)]];
+        const per = PER.find((x) => x[0] === E.ibper) || PER[1];
+        h += `<div class="r2"><span class="ix">${S.num(ibV, 0)}</span><span class="dv" style="background:${cD}">${ibD >= 0 ? "▲" : "▼"} ${S.pct(ibD, 2)}</span>
+          <span class="pts" style="color:${cD}">${ptsD >= 0 ? "+" : "−"}${S.num(Math.abs(ptsD), 0)} pts ${rotIb}</span></div>
+          <div class="st3"><div><small>1 mês</small><b style="color:${cor(ibMes)}">${S.pct(ibMes, 1)}</b></div>
+          <div><small>12 meses</small><b style="color:${S.ok(ibAno) ? cor(ibAno) : "inherit"}">${S.ok(ibAno) ? S.pct(ibAno, 1) : "—"}</b></div>
+          <div><small>Da máxima (1 ano)</small><b style="color:${ibMax < -0.05 ? cor(ibMax) : "inherit"}">${ibMax < -0.05 ? S.pct(ibMax, 1) : "na máxima"}</b></div></div>
+          <div class="ibt" role="tablist" aria-label="Período do gráfico">${PER.map((x) => `<button type="button" role="tab" aria-selected="${x === per}" class="${x === per ? "on" : ""}" data-st="ibper=${x[0]}">${x[0]}</button>`).join("")}</div>
+          ${S.ibGraf(iv.slice(-per[1]), idt.slice(-per[1]), per[2], per[3], per[4])}`;
+      } else h += `<div class="r2"><span class="ix">—</span></div><div class="nt">Sem dados do índice agora.</div>`;
+      h += `<div class="nt">${S.esc(notaP ? notaP[0].toUpperCase() + notaP.slice(1) : txtP)}${m.ultimo_pregao ? " · última cotação " + S.dmy(m.ultimo_pregao) : ""}</div>`;
+      if (hum.faixa) {
+        const dif = S.ok(hum.um_mes) ? hum.valor - hum.um_mes : NaN;
+        const comp = !S.ok(dif) ? "" : Math.abs(dif) < 1 ? " · igual a 1 mês atrás" : ` · ${dif > 0 ? "▲" : "▼"} ${S.num(Math.abs(dif), 0)} em 1 mês`;
+        h += `<div class="sec hu"><div class="gm">${S.medidor(hum.valor, S.D.faixas_humor)}</div><div>
+          <div class="lb">Humor do Sr. Mercado</div><div class="hn" style="color:${hum.cor}">${S.esc(hum.faixa)}</div>
+          <div class="hv2">${S.num(hum.valor, 0)} de 100${comp}</div><div class="ihl">${S.esc(HUMOR_CURTO[hum.faixa] || "")}</div></div></div>`;
+      }
+      if (dia.length) {
+        const dd = L.filter((l) => S.ok(l["Dia %"])).map((l) => [l.Ticker, l["Dia %"]]).sort((x, y) => x[1] - y[1]);
+        const estaveis = dia.length - sobem - caem;
+        const quedas = dd.slice(0, 3).filter((x) => x[1] < 0), altas = dd.slice(-3).reverse().filter((x) => x[1] > 0);
+        const chips = (rot, l, cls) => l.length ? `<div class="ch"><span>${rot}</span><div>${l.map(([t, v]) => `<a class="${cls}" href="#acao/${encodeURIComponent(t)}">${S.esc(t)} ${S.pct(v, 1)}</a>`).join("")}</div></div>` : "";
+        h += `<div class="sec"><div class="sh"><b>Ações do app ${rotIb}</b><span>mediana ${S.pct(S.mediana(dia), 2)}</span></div>
+          <div class="am" role="img" aria-label="${sobem} sobem, ${estaveis} ${estaveis === 1 ? "estável" : "estáveis"}, ${caem} caem">${[[sobem, "var(--verde)"], [estaveis, "rgba(128,128,128,.4)"], [caem, "var(--verm)"]]
+            .filter(([q]) => q > 0).map(([q, c]) => `<span style="flex:${q} 1 0;background:${c}"></span>`).join("")}</div>
+          <div class="aml"><span class="pos">▲ ${sobem} sobem</span><span class="est">${estaveis} ${estaveis === 1 ? "estável" : "estáveis"}</span><span class="neg">▼ ${caem} caem</span></div>
+          ${chips("Mais caem", quedas, "dn")}${chips("Mais sobem", altas, "up")}
+          <details class="mp"${E.ibmapa ? " open" : ""} data-dobra="ibmapa"><summary>Ver o mapa das ${dd.length} ações <i>▾</i></summary><div class="mpg">${dd.map(([t, v]) => {
+            if (Math.abs(v) < 0.05) return `<a href="#acao/${encodeURIComponent(t)}" style="background:rgba(128,128,128,.14)"><b>${S.esc(t)}</b><small>${S.pct(v, 1)}</small></a>`;
+            const al = 0.13 + 0.72 * Math.min(Math.abs(v) / 3, 1);
+            return `<a href="#acao/${encodeURIComponent(t)}" style="background:color-mix(in srgb,${v > 0 ? "var(--verde)" : "var(--verm)"} ${Math.round(al * 100)}%,transparent);color:${al >= 0.62 ? "#fff" : v > 0 ? "var(--vt)" : "var(--rt)"}"><b>${S.esc(t)}</b><small>${S.pct(v, 1)}</small></a>`;
+          }).join("")}</div><div class="mpl"><span>◀ caíram mais</span><span>cor mais forte = variação maior</span><span>subiram mais ▶</span></div></details></div>`;
+      }
+      const ic = S.ok(ibD) && ibD >= 0.3 ? "📈" : S.ok(ibD) && ibD <= -0.3 ? "📉" : "⚖️";
+      const fr = destaque ? S.md(frase).replace(`<b>${S.esc(destaque)}</b>`, `<a href="#acao/${encodeURIComponent(destaque)}">${S.esc(destaque)}</a>`) : S.md(frase);
+      h += `<div class="fr"><span class="ifi" aria-hidden="true">${ic}</span><div>${fr}</div></div></div>`;
 
-      h += S.k([{ r: "🏷️ Em promoção", v: ind.length, i: "passam nos livros e estão baratas", c: "var(--verde)" },
-        { r: "🎭 Sr. Mercado deprimido", v: dep.length, i: "caíram e têm valor por trás", c: "var(--roxo)" },
-        { r: "🌡️ Humor do mercado", v: hum.faixa ? `${Math.round(hum.valor)} · ${hum.faixa}` : "—", i: "0 eufórico · 100 deprimido", c: hum.cor },
-        { r: "📉 Queda mediana", v: S.pct(S.mediana(L.map((l) => l["Da máx. 52s %"])), 0), i: "desde a máxima de 52 semanas" }], 4);
+      const ambos = ind.filter((t) => S.L(t)["Aprovada Graham"] && S.L(t)["Bazin aprovada"]).length;
+      const c20 = L.filter((l) => S.ok(l["Da máx. 52s %"]) && l["Da máx. 52s %"] <= -20).length;
+      h += S.k([{ r: "🏷️ Em promoção", v: ind.length, i: "indicadas pelos livros", c: "var(--verde)" },
+        { r: "📚 Os dois livros", v: ambos, i: "aprovadas por Graham e Bazin", c: "var(--azul)" },
+        { r: "🎭 Sr. Mercado deprimido", v: dep.length, i: "caíram e têm valor", c: "var(--roxo)" },
+        { r: "📉 Caíram 20% ou mais", v: c20, i: "desde a máxima de 52 semanas", c: "var(--verm)" }], 4);
 
       // carteira
       const cart = S.cart.carregar();

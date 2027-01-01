@@ -332,6 +332,77 @@
     g += `<text x="16" y="${H - 2}" style="font-size:10px">eufórico</text><text x="${W - 16}" y="${H - 2}" text-anchor="end" style="font-size:10px">deprimido</text>`;
     return `<div class="gl" style="max-width:240px;margin:0 auto"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Humor ${Math.round(v)} de 100">${g}</svg></div>`;
   };
+  /** Gráfico de área do Ibovespa (igual ao do app principal): máxima, mínima, datas embaixo e toque para ver o valor de cada dia. */
+  let nIb = 0;
+  S._ib = {};
+  const txIb = (x) => (x < 10 ? 4 : x > 90 ? 96 : 50);          // rótulos perto das bordas não saem do gráfico
+  S.ibGraf = (v, ds, tit, fdat, fx) => {
+    const n = v.length;
+    if (n < 2) return "";
+    const lo = Math.min(...v), hi = Math.max(...v), rng = hi - lo || 1;
+    const xs = v.map((_, i) => (i / (n - 1)) * 100), ys = v.map((x) => 8 + ((hi - x) / rng) * 84);
+    const chg = (v[n - 1] / v[0] - 1) * 100, cor = chg >= 0 ? "var(--verde)" : "var(--verm)", id = "ib" + ++nIb;
+    const pts = xs.map((x, i) => (x * 10).toFixed(1) + "," + ys[i].toFixed(2)).join(" ");
+    const imx = v.indexOf(hi), imn = v.indexOf(lo);
+    S._ib[id] = { v, ds, xs, ys, fdat };
+    let h = `<div class="igh"><span>${S.esc(tit)}</span><b style="--c:${cor}">${S.pct(chg, 1)}</b></div>
+      <div class="igp" data-ib="${id}" role="img" aria-label="${S.esc(`Ibovespa, ${tit.toLowerCase()}: ${S.pct(chg, 1)}; máxima ${S.num(hi, 0)} em ${fdat(ds[imx])}, mínima ${S.num(lo, 0)} em ${fdat(ds[imn])}`)}">
+      <div class="igl" style="top:8%"></div><div class="igl" style="top:50%"></div><div class="igl" style="top:92%"></div>
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}g" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" style="stop-color:${cor};stop-opacity:.3"/><stop offset="1" style="stop-color:${cor};stop-opacity:0"/></linearGradient></defs>
+      <polygon points="0,100 ${pts} 1000,100" fill="url(#${id}g)"/>
+      <polyline points="${pts}" fill="none" style="stroke:${cor}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+    [[imx, "máx", true], [imn, "mín", false]].forEach(([j, rot, cima]) => {
+      h += `<i class="dt" style="left:${xs[j].toFixed(2)}%;top:${ys[j].toFixed(2)}%"></i><span class="mk" style="left:${xs[j].toFixed(2)}%;top:${ys[j].toFixed(2)}%;` +
+        `transform:translate(-${txIb(xs[j])}%,${cima ? "calc(-100% - 7px)" : "7px"})">${rot} ${S.num(v[j], 0)}</span>`;
+    });
+    h += `<i class="dt f" style="left:100%;top:${ys[n - 1].toFixed(2)}%;background:${cor}"></i>`;
+    [0.1, 0.37, 0.63, 0.9].forEach((f) => {
+      const j = Math.round(f * (n - 1));
+      h += `<span class="xl" style="left:${xs[j].toFixed(2)}%;transform:translateX(-${txIb(xs[j])}%)">${S.esc(fx(ds[j]))}</span>`;
+    });
+    return h + `<i class="hvl"></i><i class="hvd" style="background:${cor}"></i><b class="hvb"></b></div>`;
+  };
+  function ibToque(ev) {
+    const el = ev.target.closest && ev.target.closest(".igp");
+    if (!el) {
+      if (ev.type === "pointerdown") S.$$(".igp.ver").forEach((e) => e.classList.remove("ver"));
+      return;
+    }
+    const G = S._ib[el.dataset.ib];
+    if (!G) return;
+    const r = el.getBoundingClientRect(), i = Math.round(S.clip((ev.clientX - r.left) / r.width, 0, 1) * (G.v.length - 1));
+    const x = G.xs[i].toFixed(2) + "%";
+    el.classList.add("ver");
+    el.querySelector(".hvl").style.left = x;
+    const d = el.querySelector(".hvd");
+    d.style.left = x; d.style.top = G.ys[i].toFixed(2) + "%";
+    const b = el.querySelector(".hvb");
+    b.style.left = x; b.style.transform = `translateX(-${txIb(G.xs[i])}%)`;
+    b.textContent = G.fdat(G.ds[i]) + " · " + S.num(G.v[i], 0);
+  }
+  document.addEventListener("pointerdown", ibToque);
+  document.addEventListener("pointermove", ibToque);
+  document.addEventListener("pointerout", (ev) => {
+    const el = ev.pointerType === "mouse" && ev.target.closest && ev.target.closest(".igp");
+    if (el && !el.contains(ev.relatedTarget)) el.classList.remove("ver");
+  });
+
+  /** Medidor em semicírculo do humor (0 = eufórico à esquerda, 100 = deprimido à direita), igual ao do app principal. */
+  S.medidor = (valor, faixas) => {
+    const cx = 60, cy = 60, r = 48;
+    const pt = (ang, rr = r) => { const a = (ang * Math.PI) / 180; return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)]; };
+    let h = `<svg viewBox="0 0 120 72" role="img" aria-label="Humor ${Math.round(valor)} de 100">`;
+    faixas.forEach((f, k) => {
+      const [x1, y1] = pt(180 - k * 36 - 1.6), [x2, y2] = pt(180 - (k + 1) * 36 + 1.6);
+      h += `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}" fill="none" stroke="${f[2]}" stroke-width="11" opacity=".9"/>`;
+    });
+    const [xn, yn] = pt(180 - S.clip(valor, 0, 100) * 1.8, r - 15);
+    return h + `<line x1="${cx}" y1="${cy}" x2="${xn.toFixed(2)}" y2="${yn.toFixed(2)}" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="5.5" fill="currentColor"/><text x="4" y="71" font-size="7.5" fill="currentColor" opacity=".6">eufórico</text>` +
+      `<text x="116" y="71" font-size="7.5" fill="currentColor" opacity=".6" text-anchor="end">deprimido</text></svg>`;
+  };
+
   /** Radar das 6 notas: vals e med em 0–100 */
   S.radar = (eixos, vals, med) => {
     const W = 300, H = 250, cx = 150, cy = 125, R = 80, n = eixos.length;

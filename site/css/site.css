@@ -408,16 +408,6 @@ html.app .gl text{font-size:12px}
 html.app a:active,html.app .btn:active,html.app .seg button:active,html.app .fch:active{opacity:.65}
 @media (prefers-reduced-motion:reduce){html.app #pagina.entra{animation:none}html.app .folha,html.app .gaveta,.barra a,.barra button{transition:none}}
 
-/* figura principal (uma por tela), minigráfico largo e barra dividida fina (subiram · estáveis · caíram) */
-.heroi{font-size:clamp(40px,12vw,52px);font-weight:800;line-height:1.02;letter-spacing:-.025em;margin:2px 0 2px}
-.heroi small{font-size:.36em;font-weight:700;color:var(--mut);letter-spacing:0}
-.spk{margin:10px 0 2px}
-.spk svg{display:block;width:100%;height:auto;overflow:visible}
-.segbar{display:flex;gap:2px;height:8px;margin:12px 0 6px}
-.segbar span{display:block;min-width:4px;background:var(--c)}
-.segbar span:first-child{border-radius:999px 0 0 999px}
-.segbar span:last-child{border-radius:0 999px 999px 0}
-.segbar span:only-child{border-radius:999px}
 html.app #pagina>h2.sec.dup{display:none}
 .tit-app .cnt{font-size:13px;font-weight:800;border-radius:999px;padding:2px 9px;background:rgba(124,58,237,.12);color:var(--roxo);
   vertical-align:6px;letter-spacing:0}
@@ -432,3 +422,94 @@ html.app #pagina>h2.sec.dup{display:none}
 .gl .fimpt,.gl .pt{stroke:var(--card);stroke-width:2}
 .gl text.fimv{fill:var(--tx);font-weight:700}
 .gl .tip b{font-size:.86rem}
+
+/* ================= Hoje: painel do Ibovespa igual ao do app principal (Streamlit) ================= */
+:root{--vt:#11532e;--rt:#8a1f1f;--mr:#d64545}
+@media (prefers-color-scheme:dark){:root{--vt:#a8ebc4;--rt:#ffc2c2;--mr:#ff7a7a}}
+.ibx{border:1px solid rgba(128,128,128,.22);border-radius:20px;padding:15px 15px 13px;margin:2px 0 12px;
+  background:linear-gradient(170deg,color-mix(in srgb,var(--t) 10%,transparent) 0%,transparent 38%),var(--card);box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.ibx .r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ibx .lb{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.62}
+.ibx .pg{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px 4px 10px;font-size:.74rem;font-weight:700;
+  background:rgba(128,128,128,.13);white-space:nowrap}
+.ibx .pg i{width:7px;height:7px;border-radius:50%;background:#8a8f98;flex:none}
+.ibx .pg.on{background:color-mix(in srgb,var(--verde) 13%,transparent);color:var(--verde)}
+.ibx .pg.on i{background:var(--verde);animation:ibpl 1.6s ease-out infinite}
+@keyframes ibpl{0%{box-shadow:0 0 0 0 rgba(31,138,76,.55)}100%{box-shadow:0 0 0 7px rgba(31,138,76,0)}}
+.ibx .r2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px}
+.ibx .ix{font-size:2.25rem;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.ibx .dv{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 11px;color:#fff;font-weight:800;font-size:.9rem;
+  font-variant-numeric:tabular-nums}
+.ibx .pts{font-size:.8rem;font-weight:700;opacity:.8;font-variant-numeric:tabular-nums}
+.ibx .st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.ibx .st3 div{border-radius:12px;background:rgba(128,128,128,.08);padding:7px 9px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px}
+.ibx .st3 small{display:block;font-size:.68rem;opacity:.65;font-weight:600;line-height:1.25}
+.ibx .st3 b{font-size:.98rem;font-variant-numeric:tabular-nums}
+.ibx .ibt{display:flex;gap:2px;background:rgba(128,128,128,.12);border-radius:11px;padding:3px;margin:0 0 10px}
+.ibx .ibt button{flex:1;border:0;background:none;font-size:.78rem;font-weight:700;padding:6px 0;border-radius:9px;cursor:pointer;opacity:.72;
+  color:inherit;transition:background .15s}
+.ibx .ibt button.on{background:var(--card);color:var(--mr);opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.13)}
+.ibx .igh{display:flex;justify-content:space-between;align-items:center;font-size:.8rem}
+.ibx .igh span{opacity:.65}
+.ibx .igh b{border-radius:999px;padding:1px 9px;font-size:.78rem;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}
+.ibx .igp{position:relative;height:104px;margin:22px 2px 32px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.ibx .igp svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.ibx .igl{position:absolute;left:0;right:0;border-top:1px dashed rgba(128,128,128,.2)}
+.ibx .mk{position:absolute;font-size:.68rem;font-weight:800;white-space:nowrap;line-height:1;opacity:.8;font-variant-numeric:tabular-nums}
+.ibx .dt{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#8a8f98;box-shadow:0 0 0 2px var(--card)}
+.ibx .dt.f{width:10px;height:10px;margin:-5px 0 0 -5px}
+.ibx .xl{position:absolute;bottom:-26px;font-size:.68rem;opacity:.58;white-space:nowrap}
+.ibx .hvl,.ibx .hvd,.ibx .hvb{display:none;position:absolute;pointer-events:none}
+.ibx .igp.ver .hvl,.ibx .igp.ver .hvd,.ibx .igp.ver .hvb{display:block}
+.ibx .hvl{top:0;bottom:0;border-left:1px dashed rgba(128,128,128,.75)}
+.ibx .hvd{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;box-shadow:0 0 0 2px var(--card)}
+.ibx .hvb{top:-26px;background:#1f2430;color:#fff;font-size:.72rem;font-weight:700;border-radius:8px;padding:3px 8px;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
+.ibx .nt{font-size:.74rem;opacity:.62;margin-top:2px;line-height:1.5}
+.ibx .sec{border-top:1px solid rgba(128,128,128,.16);margin-top:12px;padding-top:12px}
+.ibx .hu{display:flex;align-items:center;gap:12px}
+.ibx .hu .gm{color:var(--tx);flex:none}
+.ibx .hu svg{display:block;width:118px;overflow:visible}
+.ibx .hu .hn{font-size:1.3rem;font-weight:800;line-height:1.1;margin:2px 0}
+.ibx .hu .hv2{font-size:.8rem;font-weight:700;opacity:.8}
+.ibx .hu .ihl{font-size:.8rem;opacity:.72;line-height:1.35;margin-top:3px}
+.ibx .sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ibx .sh b{font-size:.95rem}
+.ibx .sh span{font-size:.76rem;opacity:.65;white-space:nowrap}
+.ibx .am{display:flex;gap:3px;height:12px;margin:8px 0 6px}
+.ibx .am span{display:block;height:12px;border-radius:6px;min-width:6px}
+.ibx .aml{display:flex;justify-content:space-between;font-size:.82rem;font-weight:700}
+.ibx .aml .est{opacity:.6;font-weight:600}
+.ibx .ch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;margin-top:8px;align-items:start;font-size:.78rem}
+.ibx .ch>span{opacity:.62;min-width:68px;padding-top:3px}
+.ibx .ch>div{display:flex;flex-wrap:wrap;gap:5px}
+.ibx .ch a{border-radius:10px;padding:3px 9px;text-decoration:none;font-weight:700;font-size:.78rem;font-variant-numeric:tabular-nums}
+.ibx .ch .dn{background:color-mix(in srgb,var(--verm) 11%,transparent);color:var(--verm)}
+.ibx .ch .up{background:color-mix(in srgb,var(--verde) 11%,transparent);color:var(--verde)}
+.ibx details.mp{margin-top:12px}
+.ibx details.mp summary{list-style:none;cursor:pointer;font-size:.8rem;font-weight:700;color:var(--mr);display:inline-flex;align-items:center;gap:4px;
+  min-height:32px}
+.ibx details.mp summary::-webkit-details-marker{display:none}
+.ibx details.mp summary i{font-style:normal;transition:transform .2s;display:inline-block}
+.ibx details.mp[open] summary i{transform:rotate(180deg)}
+.ibx .mpg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}
+@media (min-width:700px){.ibx .mpg{grid-template-columns:repeat(10,minmax(0,1fr))}}
+.ibx .mpg a{border-radius:9px;padding:7px 2px 6px;text-align:center;text-decoration:none;line-height:1.15;min-width:0;color:var(--tx)}
+.ibx .mpg a b{display:block;font-size:.72rem;letter-spacing:-.01em}
+.ibx .mpg a small{font-size:.68rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ibx .mpl{display:flex;justify-content:space-between;gap:6px;font-size:.64rem;opacity:.6;margin-top:5px}
+.ibx .mpl span{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ibx .mpl span:first-child,.ibx .mpl span:last-child{flex:none}
+.ibx .fr{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:11px 13px;margin-top:12px;background:rgba(128,128,128,.07);
+  font-size:.9rem;line-height:1.5}
+.ibx .fr .ifi{font-size:1.3rem;line-height:1.2}
+.ibx .fr a{font-weight:800;text-decoration:none;color:var(--mr)}
+@media (prefers-reduced-motion:reduce){.ibx .pg.on i{animation:none}.ibx details.mp summary i,.ibx .ibt button{transition:none}}
+/* no iPhone: número, selo e pontos cabem na mesma linha, como no app principal */
+html.app .ibx{padding:14px 14px 12px}
+html.app .ibx .ix{font-size:30px}
+html.app .ibx .r2{gap:4px 6px}
+html.app .ibx .dv{font-size:13px;padding:3px 9px}
+html.app .ibx .pts{font-size:12px}
+html.app .ibx .ch a{font-size:12.5px;padding:3px 8px}
+html.app .ibx .ch{font-size:13px}
