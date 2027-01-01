@@ -3,7 +3,7 @@
 App nativo para iPhone (SwiftUI + WebKit). As telas do Senhor Mercado vão **guardadas dentro do app**:
 
 - ícone próprio na tela de início;
-- abre sem internet;
+- abre sem internet e baixa dados novos sozinho quando tem internet;
 - a carteira fica só no aparelho;
 - não há tela de login (o iPhone já tem o bloqueio dele);
 - páginas de fora (CVM, B3, RI) abrem numa janela dentro do app.
@@ -47,7 +47,9 @@ Se o time não for encontrado, rode `TEAM=SEUTIME bash ios/instalar-no-iphone.sh
 - **Primeira vez neste iPhone:**
   - se aparecer "Desenvolvedor não confiável", vá em Ajustes › Geral › VPN e Gerenciamento de Dispositivos › confiar;
   - no iOS 16 ou mais novo, ative também Ajustes › Privacidade e Segurança › **Modo de Desenvolvedor**.
-- **Dados:**
-  - o app leva uma fotografia das cotações e balanços do dia em que foi compilado;
-  - para atualizar, gere os dados (`python site/gerar_dados.py`) e instale de novo.
+- **Dados novos sozinhos:**
+  - o robô `.github/workflows/dados-app.yml` (no branch `main`) roda a análise várias vezes por dia em dia de pregão e publica o resultado no branch `dados-app`;
+  - ao abrir ou voltar para o app, ele confere se há dados novos (no máximo a cada 15 minutos) e baixa cerca de 1 MB;
+  - **puxe a tela para baixo** para buscar na hora;
+  - sem internet, continuam os últimos dados baixados ou os que vieram dentro do app.
 - **Achar erros:** com o iPhone no cabo, abra Safari › Desenvolvedor › *iPhone* › Senhor Mercado.

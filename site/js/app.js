@@ -81,7 +81,7 @@
       <div class="cartao fino peq">Cotações do pregão de <b>${S.dmy(m.ultimo_pregao)}</b>, geradas em ${S.dmy(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.
         <br>${m.n} de ${m.pedidas} ações baixadas${m.faltando.length ? ` (faltaram ${m.faltando.join(", ")})` : ""}.
         <br>Balanços da CVM: ${m.cvm ? S.dmy(m.cvm.slice(0, 10)) : "—"} · Proventos da B3: ${m.b3 ? S.dmy(m.b3.slice(0, 10)) : "—"} · CDI: ${m.cdi ? S.dmy(m.cdi.slice(0, 10)) : "—"}</div>
-      <p class="cap">${S.app ? "Os dados vêm guardados no app: é uma fotografia desse pregão. Para atualizar, instale a versão nova pelo Mac." : "O site mostra uma fotografia dos dados. Para atualizar, rode <code>python site/gerar_dados.py</code> e recarregue a página."}</p>
+      <p class="cap">${S.app ? S.textoAtualizacao() : "O site mostra uma fotografia dos dados. Para atualizar, rode <code>python site/gerar_dados.py</code> e recarregue a página."}</p>
       <h3>❓ Como usar</h3>
       <ul class="lim"><li>Comece em <b>Ações em promoção</b>: são as que os dois livros comprariam hoje.</li>
       <li>Toque num ticker para abrir a <b>análise completa</b>, com nota, Graham, Bazin e gráfico.</li>
@@ -92,6 +92,16 @@
 
   S.acoes.gaveta = () => gaveta();
   S.acoes.sair = () => S.acesso.sair();
+
+  // app do iPhone: de onde vieram os dados e quando foi a última busca
+  S.textoAtualizacao = () => {
+    const a = window.SM_APP || {};
+    const quando = a.busca ? new Date(a.busca) : null;
+    const hora = quando && !isNaN(quando) ? quando.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    return (a.origem === "internet" ? "📥 Dados baixados da internet. " : "📦 Dados que vieram dentro do app. ") +
+      "O app busca dados novos sozinho quando tem internet: o robô do GitHub gera várias vezes por dia em dia de pregão. " +
+      "<b>Puxe a tela para baixo</b> para buscar agora." + (hora ? ` Última busca: ${hora.replace(",", " às")}.` : "");
+  };
   S.acoes.uni = (el) => {
     S.uni = el.dataset.v;
     localStorage.setItem("site_uni", S.uni);

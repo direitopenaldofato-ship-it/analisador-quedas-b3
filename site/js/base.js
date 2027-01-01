@@ -9,6 +9,16 @@
   S.oSite = S.app ? "o app" : "o site";
   S.aqui = S.app ? "neste aparelho" : "neste navegador";
 
+  // aviso rápido no pé da tela (o app do iPhone usa para contar que baixou dados novos)
+  S.toast = (txt) => {
+    let t = document.getElementById("toast");
+    if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.textContent = txt;
+    t.classList.add("on");
+    clearTimeout(S._toast);
+    S._toast = setTimeout(() => t.classList.remove("on"), 4500);
+  };
+
   // ---------------------------------------------------------------- DOM e texto
   S.$ = (q, el = document) => el.querySelector(q);
   S.$$ = (q, el = document) => Array.from(el.querySelectorAll(q));

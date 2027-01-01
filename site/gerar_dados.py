@@ -4,12 +4,14 @@
 Roda a mesma análise do app (Yahoo + CVM + B3, Graham + Bazin) sem o Streamlit e grava:
   site/dados/dados.js          tudo o que as abas precisam (window.DADOS = {...})
   site/dados/acoes/TICKER.js   detalhes de cada ação, carregados só quando a análise individual abre
+  site/dados/versao.json       quando os dados foram gerados e o formato (o app do iPhone compara com o da internet)
 
 Os arquivos são .js (e não .json) para o site abrir até com dois cliques no index.html, sem servidor.
 
 Uso:
   python site/gerar_dados.py                       # padrões do app: renda fixa 12%, yield 6%, receita R$ 4 bi
   python site/gerar_dados.py --rf 13.25 --dy 6 --extras CASH3,LWSA3
+  python site/gerar_dados.py --pacote /tmp/pub    # também grava versao.json + pacote.json para o app baixar
 """
 from __future__ import annotations
 
@@ -46,6 +48,9 @@ import sr_mercado as sm  # noqa: E402
 SP = ZoneInfo("America/Sao_Paulo")
 SAIDA = AQUI / "dados"
 DIAS_PX = 420          # pregões de cotação no arquivo principal (carteira, gráficos pequenos)
+# Suba este número quando mudar os dados de um jeito que as telas antigas não entendam: o app do iPhone
+# só baixa pacotes do mesmo formato que veio com ele (site/dados/versao.json).
+FORMATO = 1
 
 
 # ---------------------------------------------------------------- conversão para JSON
@@ -92,6 +97,18 @@ def gravar_js(caminho: Path, antes: str, obj, depois: str) -> int:
     txt = json.dumps(limpo(obj), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     caminho.write_text(f"{antes}{txt}{depois}\n", encoding="utf-8")
     return len(txt)
+
+
+def gravar_pacote(pasta: Path, versao: dict) -> int:
+    """Junta site/dados num pacote.json (um download só) e grava versao.json ao lado, para o app do iPhone."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    arquivos = {p.relative_to(SAIDA).as_posix(): p.read_text(encoding="utf-8")
+                for p in sorted(SAIDA.rglob("*.js"))}
+    pacote = {**versao, "arquivos": arquivos}
+    txt = json.dumps(pacote, ensure_ascii=False, separators=(",", ":"))
+    (pasta / "pacote.json").write_text(txt, encoding="utf-8")
+    (pasta / "versao.json").write_text(json.dumps(versao, ensure_ascii=False, indent=1), encoding="utf-8")
+    return len(txt.encode("utf-8"))
 
 
 def tentar(rotulo: str, fn, padrao=None):
@@ -162,6 +179,7 @@ def main() -> int:
     ap.add_argument("--dy", type=float, default=pl.DY_MIN, help="dividend yield mínimo de Bazin, %% a.a.")
     ap.add_argument("--receita", type=float, default=pl.RECEITA_MIN / 1e9, help="receita mínima, R$ bilhões")
     ap.add_argument("--extras", default="", help="tickers extras separados por vírgula (ex.: CASH3,LWSA3)")
+    ap.add_argument("--pacote", default="", help="pasta onde gravar versao.json + pacote.json (dados do app do iPhone)")
     arg = ap.parse_args()
     rf, dy, rec = arg.rf, arg.dy, arg.receita * 1e9
     extras = [t.strip().upper().replace(".SA", "") for t in arg.extras.replace(";", ",").split(",") if t.strip()]
@@ -344,8 +362,15 @@ def main() -> int:
             velho.unlink()
     tam = gravar_js(SAIDA / "dados.js", "window.DADOS = ", principal, ";")
     tam_d = sum(gravar_js(pasta_acoes / f"{tk}.js", "window.ACAO_CARREGADA(", det, ");") for tk, det in detalhes.items())
+    meta = principal["meta"]
+    versao = {"formato": FORMATO, "gerado": meta["gerado"], "ultimo_pregao": str(meta["ultimo_pregao"]),
+              "acoes": len(detalhes)}
+    (SAIDA / "versao.json").write_text(json.dumps(versao, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Pronto em {time.time() - t0:.0f}s: {len(acoes)} ações; dados.js {tam / 1024:.0f} KB, "
           f"detalhes {tam_d / 1024 / 1024:.1f} MB.")
+    if arg.pacote:
+        tam_p = gravar_pacote(Path(arg.pacote), versao)
+        print(f"Pacote do app: {Path(arg.pacote) / 'pacote.json'} ({tam_p / 1024 / 1024:.1f} MB).")
     print("Para ver o site: python -m http.server 8000 -d site  e abra http://localhost:8000")
     return 0
 
