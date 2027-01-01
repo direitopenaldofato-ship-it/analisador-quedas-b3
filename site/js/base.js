@@ -3,6 +3,11 @@
   "use strict";
   const S = (window.S = { estado: {}, paginas: {}, acoes: {}, _g: {}, _det: {}, _pend: {} });
   S.D = window.DADOS || null;
+  // Dentro do app do iPhone (ios/), o Swift marca window.SM_APP antes de tudo carregar.
+  S.app = !!window.SM_APP;
+  if (S.app) document.documentElement.classList.add("app");
+  S.oSite = S.app ? "o app" : "o site";
+  S.aqui = S.app ? "neste aparelho" : "neste navegador";
 
   // ---------------------------------------------------------------- DOM e texto
   S.$ = (q, el = document) => el.querySelector(q);

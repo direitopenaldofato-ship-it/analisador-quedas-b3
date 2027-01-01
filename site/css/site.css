@@ -292,3 +292,17 @@ body.trancado .casca,body.trancado .gaveta,body.trancado .veu{display:none}
 @keyframes lgSai{to{opacity:0;transform:scale(1.015)}}
 @media (max-width:480px){.lg-t1{font-size:1.9rem}.lg-ic{width:80px;height:80px;font-size:2.7rem;border-radius:24px}.lg-cartao{padding:20px}}
 @media (prefers-reduced-motion:reduce){.treme,.lg-sai{animation:none}}
+
+/* ---------------- app do iPhone: respeita o entalhe e a barra de status (no navegador os recuos valem 0) ---------------- */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:35;pointer-events:none}
+.casca{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));
+  padding-bottom:max(60px,calc(env(safe-area-inset-bottom,0px) + 40px))}
+.topo{padding-top:calc(20px + env(safe-area-inset-top,0px))}
+.abas{top:env(safe-area-inset-top,0px)}
+.gaveta{padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+
+/* dentro do app: textos próprios e toque de app (sem menu de "copiar link" ao segurar) */
+.so-app{display:none}
+html.app .so-site{display:none}
+html.app .so-app{display:inline}
+html.app a,html.app button,html.app .btn,html.app .chip{-webkit-touch-callout:none}

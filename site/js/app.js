@@ -63,7 +63,7 @@
     g.classList.toggle("on", on); v.classList.toggle("on", on);
     if (!on) return;
     const m = S.D.meta, nB = S.D.universos.besst.tickers.length, nT = S.D.universos.todos.tickers.length;
-    const ss = S.acesso && S.acesso.config() && S.acesso.sessao();
+    const ss = !S.app && S.acesso && S.acesso.config() && S.acesso.sessao();
     g.innerHTML = `<div class="linha"><b style="font-size:1.1rem">⚙️ Ajustes</b><button class="btn sec2 mini dir" data-ac="gaveta">Fechar ✕</button></div>
       ${ss ? `<h3>🔐 Acesso</h3><div class="cartao fino peq"><div class="linha"><div>Você entrou como <b>${S.esc(ss.u)}</b>.
         <br><span class="mut">${ss.lembrar ? "Este aparelho fica conectado por 30 dias." : "A sessão termina quando você fecha a aba."}</span></div>
@@ -76,18 +76,18 @@
       <h3>📚 Contas dos livros</h3>
       <div class="cartao fino"><div class="peq">📘 <b>Graham:</b> rendimento dos lucros comparado com <b>${S.num(m.rf, 2)}%</b> da renda fixa; empresa de bom tamanho fatura ao menos <b>${S.brlc(m.receita)}</b>.</div>
       <div class="peq" style="margin-top:6px">📗 <b>Bazin:</b> preço teto = dividendo anual × <b>${S.num(100 / m.dy, 2)}</b> (para render ${S.num(m.dy, 1)}% ao ano).</div></div>
-      <p class="cap">Para mudar essas taxas, gere os dados de novo com, por exemplo,<br><code>python site/gerar_dados.py --rf 13.25 --dy 6</code></p>
+      ${S.app ? "" : `<p class="cap">Para mudar essas taxas, gere os dados de novo com, por exemplo,<br><code>python site/gerar_dados.py --rf 13.25 --dy 6</code></p>`}
       <h3>🗂️ Dados</h3>
       <div class="cartao fino peq">Cotações do pregão de <b>${S.dmy(m.ultimo_pregao)}</b>, geradas em ${S.dmy(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.
         <br>${m.n} de ${m.pedidas} ações baixadas${m.faltando.length ? ` (faltaram ${m.faltando.join(", ")})` : ""}.
         <br>Balanços da CVM: ${m.cvm ? S.dmy(m.cvm.slice(0, 10)) : "—"} · Proventos da B3: ${m.b3 ? S.dmy(m.b3.slice(0, 10)) : "—"} · CDI: ${m.cdi ? S.dmy(m.cdi.slice(0, 10)) : "—"}</div>
-      <p class="cap">O site mostra uma fotografia dos dados. Para atualizar, rode <code>python site/gerar_dados.py</code> e recarregue a página.</p>
+      <p class="cap">${S.app ? "Os dados vêm guardados no app: é uma fotografia desse pregão. Para atualizar, instale a versão nova pelo Mac." : "O site mostra uma fotografia dos dados. Para atualizar, rode <code>python site/gerar_dados.py</code> e recarregue a página."}</p>
       <h3>❓ Como usar</h3>
       <ul class="lim"><li>Comece em <b>Ações em promoção</b>: são as que os dois livros comprariam hoje.</li>
       <li>Toque num ticker para abrir a <b>análise completa</b>, com nota, Graham, Bazin e gráfico.</li>
       <li>Em <b>Sr. Mercado × valor</b> veja quem caiu muito e ainda tem margem de segurança.</li>
       <li><b>Dividendos (Bazin)</b> mostra o preço teto e a renda; <b>Lições</b> explica os conceitos.</li>
-      <li>Sua carteira fica guardada só neste navegador (nada é enviado para fora).</li></ul>`;
+      <li>Sua carteira fica guardada só ${S.aqui} (nada é enviado para fora).</li></ul>`;
   }
 
   S.acoes.gaveta = () => gaveta();
@@ -147,6 +147,6 @@
     status();
     S.render(false);
   };
-  if (S.acesso && !S.acesso.liberado()) S.acesso.mostrar(iniciar);   // tela de entrada antes do site
+  if (S.acesso && !S.app && !S.acesso.liberado()) S.acesso.mostrar(iniciar);   // tela de entrada antes do site (o app abre direto)
   else iniciar();
 })();

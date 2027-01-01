@@ -173,13 +173,13 @@
     render() {
       const fl = E.lfl || "Todas", LS = S.D.licoes, hoje = S.U().licoes || [];
       let h = S.sec("📚 Lições dos livros", LS.length);
-      h += S.cap("Cada lição de Graham e Bazin ligada ao que o site mostra hoje: quais ações ilustram a lição neste momento.");
+      h += S.cap("Cada lição de Graham e Bazin ligada ao que " + S.oSite + " mostra hoje: quais ações ilustram a lição neste momento.");
       h += `<div class="seg">${["Todas", "Graham", "Bazin"].map((x) => `<button class="${x === fl ? "on" : ""}" data-st="lfl=${x}">${x === "Graham" ? "📘 " : x === "Bazin" ? "📗 " : ""}${x}</button>`).join("")}</div>`;
       h += `<div class="grade g2">${LS.map((x, i) => [x, i]).filter(([x]) => fl === "Todas" || x.livro === fl).map(([x, i]) => {
         const hj = hoje[i] || {}, cor = x.livro === "Graham" ? "var(--azul)" : "var(--verde)";
         return `<div class="cartao tom" style="--c:${cor}"><div class="linha"><span style="font-size:1.4rem">${x.emoji}</span><div><div class="tit">${S.esc(x.titulo)}</div><div class="peq mut">${x.livro === "Graham" ? "📘 O Investidor Inteligente" : "📗 Faça Fortuna com Ações"} · ${S.esc(x.cap)}</div></div></div>
           <p style="margin:8px 0 4px;font-weight:600">“${S.esc(x.frase)}”</p><p class="peq" style="margin:0 0 6px">${S.esc(x.texto)}</p>
-          <div class="peq mut">🧩 <b>No site:</b> ${S.esc(x.no_app)}</div>
+          <div class="peq mut">🧩 <b>${S.app ? "No app" : "No site"}:</b> ${S.esc(x.no_app)}</div>
           ${hj.txt ? S.aviso(`📍 <b>Hoje:</b> ${S.esc(hj.txt)}${(hj.tks || []).length ? `<div class="chips" style="margin-top:5px">${hj.tks.map((t) => `<a class="chip" style="--c:var(--roxo)" href="#acao/${t}">${t}</a>`).join("")}</div>` : ""}`, "var(--roxo)") : ""}</div>`;
       }).join("")}</div>`;
 

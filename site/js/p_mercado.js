@@ -57,7 +57,7 @@
         <div class="bar" style="margin:10px 0 4px;height:9px;display:flex"><span style="position:static;width:${dia.length ? (sobem / dia.length) * 100 : 0}%;--c:var(--verde);border-radius:999px 0 0 999px"></span><span style="position:static;width:${dia.length ? ((dia.length - sobem - caem) / dia.length) * 100 : 0}%;--c:var(--ln)"></span><span style="position:static;width:${dia.length ? (caem / dia.length) * 100 : 0}%;--c:var(--verm);border-radius:0 999px 999px 0"></span></div>
         <div class="peq mut">▲ ${sobem} subiram · ▼ ${caem} caíram · ${dia.length - sobem - caem} estáveis (ações do app ${passado ? "em " + S.dm(ibData) : "hoje"})</div>
         <p style="margin:10px 0 0">${S.md(frase)}</p>
-        ${S.aviso(`${est === "aberto" ? "🟢" : "⚪"} ${S.esc(txtP)}. <span class="mut">O site mostra os dados gerados em ${S.dm(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.</span>`, est === "aberto" ? "var(--verde)" : "var(--cinza)")}</div>`;
+        ${S.aviso(`${est === "aberto" ? "🟢" : "⚪"} ${S.esc(txtP)}. <span class="mut">${S.app ? "O app" : "O site"} mostra os dados gerados em ${S.dm(m.gerado.slice(0, 10))} às ${m.gerado.slice(11, 16)}.</span>`, est === "aberto" ? "var(--verde)" : "var(--cinza)")}</div>`;
 
       h += S.k([{ r: "🏷️ Em promoção", v: ind.length, i: "passam nos livros e estão baratas", c: "var(--verde)" },
         { r: "🎭 Sr. Mercado deprimido", v: dep.length, i: "caíram e têm valor por trás", c: "var(--roxo)" },

@@ -58,7 +58,7 @@
       if (confirm(`Substituir a carteira atual por ${cart.length} posições do arquivo?`)) { C.salvar(cart); S.render(true); }
     });
   };
-  S.acoes.climpar = () => { if (confirm("Apagar toda a carteira deste navegador?")) { localStorage.removeItem(C.CHAVE); S.render(true); } };
+  S.acoes.climpar = () => { if (confirm(`Apagar toda a carteira ${S.app ? "deste aparelho" : "deste navegador"}?`)) { localStorage.removeItem(C.CHAVE); S.render(true); } };
   S.acoes.cexemplo = () => { C.salvar(C.ler(EXEMPLO)); E.cmsg = "Carteira de exemplo carregada: edite ou apague quando quiser."; S.render(true); };
 
   function editor(cart) {
@@ -76,12 +76,12 @@
       <datalist id="c-lista">${todos.map((t) => `<option value="${t}">${S.esc(S.nome(t))}</option>`).join("")}</datalist>
       ${cart.length ? `<div class="tbw"><table class="tb"><tr><th>Ação</th><th>Qtd.</th><th>Preço médio</th><th>Comprou em</th><th></th></tr>${cart.map((c) =>
         `<tr><td>${S.lnk(c.t)}</td><td>${S.num(c.q, c.q % 1 ? 2 : 0)}</td><td>${S.brl(c.pm)}</td><td>${c.d ? S.dmy(c.d) : "—"}</td><td><button class="btn sec2 mini" data-ac="cedit" data-t="${c.t}">Editar</button> <button class="btn perigo mini" data-ac="crem" data-t="${c.t}">Remover</button></td></tr>`).join("")}</table></div>` : ""}
-      <h3>📋 Código da carteira</h3><p class="cap">O mesmo formato que o app guarda no navegador (TICKER:quantidade:preço médio:data). Cole aqui para trazer a carteira de outro aparelho.</p>
+      <h3>📋 Código da carteira</h3><p class="cap">${S.app ? "O mesmo formato do app Senhor Mercado na web" : "O mesmo formato que o app guarda no navegador"} (TICKER:quantidade:preço médio:data). Cole aqui para trazer a carteira de outro aparelho.</p>
       <textarea id="c-cod" spellcheck="false" placeholder="PETR4:10:31.5:2024-02-01|ITSA4:100:9.8">${S.esc(C.escrever(cart))}</textarea>
       <div class="filtros"><button class="btn sec2 mini" data-ac="ccodigo">Usar este código</button><button class="btn sec2 mini" data-ac="ccopiar">Copiar código</button>
       <button class="btn sec2 mini" data-ac="cbaixar">Baixar CSV</button><label class="btn sec2 mini" style="cursor:pointer">Importar CSV<input type="file" accept=".csv,text/csv" data-acm="ccsv" class="sr"></label>
       ${cart.length ? `<button class="btn perigo mini" data-ac="climpar">Apagar carteira</button>` : `<button class="btn sec2 mini" data-ac="cexemplo">Carregar um exemplo</button>`}</div>
-      <p class="cap">🔒 A carteira fica guardada só neste navegador (localStorage). Nada é enviado para servidor nenhum.</p></div></details>`;
+      <p class="cap">🔒 A carteira fica guardada só ${S.aqui}. Nada é enviado para servidor nenhum.</p></div></details>`;
   }
 
   function vsCdi(cart) {
@@ -137,7 +137,7 @@
 
       // resumo por veredito
       const grupos = [["Avaliar venda", "🔴", "confira o motivo no cartão antes de decidir"], ["Atenção", "🟠", "nada urgente: acompanhe o próximo balanço"],
-        ["Pode comprar mais", "🟢", "ainda abaixo do preço máximo dos livros"], ["Manter", "⚪", "sem sinal de compra nem de venda"], ["Sem dados", "❔", "código não encontrado nos dados do site"]];
+        ["Pode comprar mais", "🟢", "ainda abaixo do preço máximo dos livros"], ["Manter", "⚪", "sem sinal de compra nem de venda"], ["Sem dados", "❔", "código não encontrado nos dados " + (S.app ? "do app" : "do site")]];
       const dest = [];
       if (ok.length) {
         const mg = ok.reduce((a, b) => (b.res > a.res ? b : a)), mp = ok.reduce((a, b) => (b.res < a.res ? b : a)), mw = ok.reduce((a, b) => (b.peso > a.peso ? b : a));

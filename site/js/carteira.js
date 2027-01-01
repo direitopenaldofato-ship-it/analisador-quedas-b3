@@ -110,7 +110,7 @@
     const out = cart.map((c) => {
       const base = { Ticker: c.t, q: c.q, pm: c.pm, d: c.d, custo: c.q * c.pm };
       const A = S.A(c.t);
-      if (!A) return Object.assign(base, { Veredito: "Sem dados", favor: [], sinais: ["Sem cotação no site: confira o código ou gere os dados com --extras " + c.t], Setor: "—" });
+      if (!A) return Object.assign(base, { Veredito: "Sem dados", favor: [], sinais: [(S.app ? "Sem cotação no app: confira o código " + c.t + "." : "Sem cotação no site: confira o código ou gere os dados com --extras " + c.t)], Setor: "—" });
       const l = A.linha, preco = l["Preço (R$)"], valor = c.q * preco, res = (preco / c.pm - 1) * 100;
       const lim = S.limite(l);
       const [v, bons, sinais] = C.lerLivros(l, A.bazin || {}, lim, dyMin, res);
