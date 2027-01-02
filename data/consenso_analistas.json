@@ -534,8 +534,8 @@
 ]
 },
 "n_analistas": 13,
-"nota_media": 2.0,
-"recomendacao": "buy"
+"nota_media": null,
+"recomendacao": "none"
 },
 "CPFE3": {
 "alvo_maior": 58.0,
@@ -1640,8 +1640,8 @@
 ],
 "-2m": [
 4,
-7,
-3,
+8,
+2,
 0,
 0
 ],
@@ -1746,13 +1746,6 @@
 6,
 5,
 0,
-0
-],
-"-3m": [
-2,
-7,
-5,
-1,
 0
 ],
 "0m": [
@@ -1890,13 +1883,6 @@
 0,
 0
 ],
-"-3m": [
-5,
-8,
-2,
-0,
-0
-],
 "0m": [
 4,
 8,
@@ -1987,13 +1973,6 @@
 0
 ],
 "-2m": [
-5,
-10,
-0,
-1,
-0
-],
-"-3m": [
 5,
 10,
 0,
@@ -2301,10 +2280,10 @@
 "recomendacao": "hold"
 },
 "VALE3": {
-"alvo_maior": 116.75,
-"alvo_mediano": 80.27,
-"alvo_medio": 81.59,
-"alvo_menor": 58.31,
+"alvo_maior": 116.52,
+"alvo_mediano": 80.12,
+"alvo_medio": 81.43,
+"alvo_menor": 58.2,
 "indicacoes": {
 "-1m": [
 2,
@@ -2316,13 +2295,6 @@
 "-2m": [
 3,
 2,
-7,
-0,
-0
-],
-"-3m": [
-3,
-3,
 7,
 0,
 0
@@ -2532,6 +2504,6 @@
 "recomendacao": "buy"
 }
 },
-"atualizado": "2027-01-01",
+"atualizado": "2027-01-02",
 "fonte": "Yahoo Finance · consenso de analistas"
 }
